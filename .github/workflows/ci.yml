@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    name: Pipeline (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run pipeline and validator tests
+        run: |
+          shopt -s globstar
+          if compgen -G "pipeline/**/test_*.py" > /dev/null || compgen -G "validators/**/test_*.py" > /dev/null; then
+            pip install pytest
+            pytest pipeline validators
+          else
+            echo "No Python tests yet; spikes S01, S02 and S04 add the first ones."
+          fi
+
+  client:
+    name: Client (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Run client tests
+        run: |
+          if [ -f client/package.json ]; then
+            cd client
+            npm ci
+            npm test --if-present
+          else
+            echo "No client package yet; spike S09 adds it."
+          fi
+
+  contracts:
+    name: Schemas and golden vectors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate schemas and run the parity suite
+        run: echo "Schema validation arrives with T1.3.1; golden-vector parity with T4.1.1."

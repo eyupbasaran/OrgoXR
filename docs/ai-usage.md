@@ -10,3 +10,4 @@ Add one row per AI-assisted change.
 | Date | Tool | What it produced | PR / commit | Reviewed by |
 |---|---|---|---|---|
 | 2026-10-25 | Claude Code (Claude Opus 5.5) | Planning documents in `docs/plan/`; literature-review theme notes and synthesis report in `docs/lit-review/` (via research subagents); toy density fitter in `docs/lit-review/assets/`; repository skeleton | Initial commit | Pending: E and K |
+| 2026-10-25 | Claude Code (Claude Opus 5.5) | PR and issue templates, CI skeleton; repo labels, gate milestones and the W1–W2 WBS issues | Branch `chore/repo-infrastructure` | Pending: K |
