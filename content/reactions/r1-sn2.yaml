@@ -1,0 +1,37 @@
+# R1 — SN2: backside attack with inversion of configuration.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+schema: orgoxr.reaction/0.1.0
+id: r1-sn2-2-bromobutane-hydroxide
+module: R1
+title: "SN2: (S)-2-bromobutane + hydroxide"
+source: "CHEM 206 textbook, SN2 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][C@H:2]([Br:3])[CH2:4][CH3:5].[OH-:6]"
+    name: "(S)-2-bromobutane + hydroxide"
+    cip: { "2": S }
+  I1:
+    smiles: "[CH3:1][C@@H:2]([OH:6])[CH2:4][CH3:5].[Br-:3]"
+    name: "(R)-butan-2-ol + bromide"
+    cip: { "2": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: true
+    departure: true
+    hints:
+      forming: [[6, 2]]
+      breaking: [[2, 3]]
+      collinear: [6, 2, 3]
+    arrows:
+      - { from: { lone_pair: 6 }, to: { atom: 2 } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: [EX-R1-APPROACH, EX-R1-ARROWS, EX-R1-PRODUCT, EX-R1-PROFILE]

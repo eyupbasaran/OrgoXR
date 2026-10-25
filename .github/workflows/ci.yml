@@ -17,15 +17,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Run pipeline and validator tests
-        run: |
-          shopt -s globstar
-          if compgen -G "pipeline/**/test_*.py" > /dev/null || compgen -G "validators/**/test_*.py" > /dev/null; then
-            pip install pytest
-            pytest pipeline validators
-          else
-            echo "No Python tests yet; spikes S01, S02 and S04 add the first ones."
-          fi
+      - name: Install the pipeline package
+        run: pip install -e "./pipeline[dev]"
+      - name: Run pipeline tests
+        run: pytest pipeline
+      - name: Validate reaction definitions
+        run: orgoxr validate content/reactions/*.yaml
 
   client:
     name: Client (TypeScript)
@@ -51,4 +48,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Validate schemas and run the parity suite
-        run: echo "Schema validation arrives with T1.3.1; golden-vector parity with T4.1.1."
+        run: echo "The pipeline job checks both schemas; golden-vector parity arrives with T4.1.1."
