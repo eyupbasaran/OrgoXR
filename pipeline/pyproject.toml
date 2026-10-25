@@ -25,3 +25,7 @@ include = ["orgoxr*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+  # ASE 3.29 under NumPy 2.5; not ours
+  "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning",
+]

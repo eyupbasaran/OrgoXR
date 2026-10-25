@@ -23,6 +23,7 @@ Where to start reading:
 | [05 Interaction and UI](build/05-interaction-and-ui.md) | Hands, controllers, mouse; panels; onboarding |
 | [06 Roadmap](build/06-roadmap.md) | Gates G0–G5 and the weekly plan for E and K |
 | [07 Quality](build/07-quality.md) | Tests, storyboards, performance runs, visual and chemistry review |
+| [Spikes](build/spikes/) | Results of the spikes so far: [S01](build/spikes/s01-environment.md) environment, [S02](build/spikes/s02-sn2.md) SN2 transition state and IRC |
 
 ## Verification record (`plan/`)
 

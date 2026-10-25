@@ -89,3 +89,4 @@ Every lesson is computed, not drawn by hand. An offline pipeline turns a reactio
 | [06 Roadmap](06-roadmap.md) | Week by week, per person, with a demo every week |
 | [07 Quality](07-quality.md) | Tests, visual QA, performance QA, chemistry review |
 | [research/](research/) | Notes behind 03 and 04 |
+| [spikes/](spikes/) | Spike results: [S01 environment](spikes/s01-environment.md), [S02 SN2 TS and IRC](spikes/s02-sn2.md) |
