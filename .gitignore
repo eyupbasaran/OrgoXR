@@ -1,0 +1,49 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# Python (pipeline, validators)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Node (client)
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Pipeline outputs: calculation scratch and built lesson packages (published as release assets instead)
+runs/
+build/
+packages/
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Study data must never be committed (KVKK; docs/plan/09-evaluation-plan.md §3.8)
+study/data/
+study/**/*.csv
+study/**/*.xlsx
+
+# Unity, only if ADR-02 falls back to option C
+client/[Ll]ibrary/
+client/[Tt]emp/
+client/[Oo]bj/
+client/[Ll]ogs/
+client/[Uu]ser[Ss]ettings/
+client/[Bb]uild/
+
+# The proposal PDF contains personal phone numbers and student IDs, so it stays out of version history
+COMP491_Proposal_OrgoXR.pdf

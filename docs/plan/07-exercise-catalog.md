@@ -1,0 +1,128 @@
+# Exercise catalog
+
+Part of the [master plan](00-master-plan.md). It makes objective O3 ("≥30 exercise types with automatic validators") measurable.
+
+Definition (ADR-12): an **exercise type** is a unique combination of template, topic and validator configuration, with at least one authored instance that passes its golden vectors. **Variants** are generated instances of a type.
+
+Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
+
+## 1. Templates (proposal §2.1)
+
+| Code | Template | What the student does |
+|---|---|---|
+| ORI | Orient | Rotates the molecule into a required view |
+| LAB | Label | Assigns a descriptor (R/S, E/Z) |
+| SUP | Superimpose | Moves one molecule onto another, or decides it cannot be done |
+| MOD | Modify | Changes the structure (e.g., swaps two substituents) |
+| CON | Set a conformation | Rotates about a bond or flips a ring |
+| ARR | Draw arrows | Pinch-drags from an electron source to a sink |
+| APP | Choose an approach vector | Brings the reagent in from a direction |
+| PRD | Predict a product | Picks or builds the product |
+| RNK | Rank | Orders items |
+| PRO | Identify a point on the energy profile | Picks a frame on the scrubber |
+
+## 2. Validators
+
+All validators are pure functions of geometry and of answer keys precomputed by the compiler. Each one is implemented in Python (reference), and in C# and/or TypeScript depending on ADR-02. All implementations are checked against the shared golden vectors (ADR-08).
+
+| Validator | Check | Default tolerance |
+|---|---|---|
+| VAL-CIP | Chosen R/S labels equal the RDKit labels from the new CIP labeler | exact |
+| VAL-EZ | Chosen E/Z label equals the RDKit label | exact |
+| VAL-ORIENT | Angle between the stereocenter→lowest-priority-atom vector and the viewing direction | ≤ 25° |
+| VAL-RMSD | RMSD between corresponding atoms after the student's placement (no automatic alignment) | ≤ 0.5 Å |
+| VAL-DIHEDRAL | Dihedral angle inside a target window | per exercise (e.g., 180° ± 20°) |
+| VAL-AXEQ | Substituent axial vs equatorial: angle between the C–X bond and the local ring normal | axial if ≤ 30° |
+| VAL-APPROACH | Angle between the approach vector and a reference axis. SN2: Nu–C–LG ≥ 160°. Bromonium opening: anti, ≥ 150°. Bürgi–Dunitz: Nu···C=O angle in 95°–120°, and ≤ 30° from the carbonyl-plane normal | per exercise |
+| VAL-ARROW | Apply the student's arrows to the reactant bond-electron matrix and compare with the next intermediate, modulo the declared equivalent arrow sets (both cyclic directions for Diels–Alder; ADR-04). Checks on the way: every source holds electrons, every target is adjacent or bond-forming, no valence violations. Feedback has three levels: canonical, accepted alternative, or wrong with the error type (arrow from no electrons, electrons moved to a non-adjacent atom, valence violation, missing arrow) | exact |
+| VAL-CHOICE | Selection equals the answer key | exact |
+| VAL-RANK | Ordering equals the answer key | exact |
+| VAL-PROFILE | Chosen frame within ±k frames of the target feature (TS = energy maximum of the step; intermediate = local minimum between steps) | k = 3 |
+| VAL-FACE | The sign of the approach vector against the trigonal-center normal (oriented by CIP priorities) gives Re or Si, and so the product configuration | exact |
+| VAL-POSE | Rotation angle between the student's orientation of the molecule and a target orientation (quaternion distance); optionally only about the viewing axis | ≤ 20° |
+
+Every exercise gives the same feedback loop on both platforms: check → hint (two levels) → retry → show answer after three attempts. Telemetry records attempts, time and hints.
+
+**Design principles from the literature** (chemistry-education theme):
+
+1. **Predict, then check against the model.** In the model-use studies (Stull, Hegarty and colleagues), the active ingredient is students checking their own drawing or prediction against a model; verbal feedback alone did not help. So each exercise first asks for a committed answer (a label, a drawing, a choice), then lets the student verify it in 3D.
+2. **Translate between representations.** Gains are strongest for translating wedge-dash ↔ Newman ↔ 3D. The hardest documented tasks are wedge-dash → rotated Newman and rotations about out-of-plane axes. Hence EX-S08 and EX-C04.
+3. **Make the energy plot part of the task.** Students confuse transition states with intermediates and ignore the energy axis. Given several representations at once, they tend to ignore the non-visual one. Profile exercises (EX-R1-PROFILE, EX-R2-PROFILE) and explicit TS/intermediate labels on the scrubber make reading the plot unavoidable.
+4. **Target known arrow errors.** Arrow feedback names the documented error types (ADR-04). Correct-looking arrows on the page are a poor gauge of understanding.
+5. **Teach rules as well as rotation.** Experts assign R/S mostly by rules rather than by mental rotation. Hints teach the CIP procedure alongside the 3D view.
+6. **The input device is not what makes the difference.** Virtual and concrete models worked equally well, and how natural the input was did not matter. The web version may teach as well as the headset. This is one more reason the study measures usability, not learning.
+
+## 3. Core types (30)
+
+"Auto" = variants come from the RDKit variant generator (T4.2.1, ≥ 20 per type). "Study" marks types proposed for the usability study set; the final set is fixed in the [evaluation plan](09-evaluation-plan.md).
+
+### Stereochemistry (8)
+
+| ID | Template | Task | Validator | Variants | Study |
+|---|---|---|---|---|---|
+| EX-S01 | LAB | Assign R/S to the stereocenter | VAL-CIP | Auto | ✓ |
+| EX-S02 | ORI | Rotate so the lowest-priority group points away from you | VAL-ORIENT | Auto | ✓ |
+| EX-S03 | RNK | Rank the four substituents by CIP priority | VAL-RANK | Auto | |
+| EX-S04 | LAB | Assign R/S to both stereocenters | VAL-CIP | Auto | |
+| EX-S05 | SUP | Superimpose A onto B, or state that it is impossible | VAL-RMSD + VAL-CHOICE | Auto | ✓ |
+| EX-S06 | PRD | Identical, enantiomers, diastereomers or meso? | VAL-CHOICE | Auto | |
+| EX-S07 | MOD | Swap two substituents to reach the target configuration | VAL-CIP | Auto | |
+| EX-S08 | ORI | Rotate the 3D model until it matches the wedge-dash drawing on the panel | VAL-POSE | Auto | ✓ |
+
+### Conformation (5)
+
+| ID | Template | Task | Validator | Variants | Study |
+|---|---|---|---|---|---|
+| EX-C01 | CON | Rotate C2–C3 of butane to the anti conformation | VAL-DIHEDRAL (180° ± 15°) | Auto (substituted ethanes) | ✓ |
+| EX-C02 | CON | Make a gauche conformation | VAL-DIHEDRAL (45°–75°) | Auto | |
+| EX-C03 | PRO | Point to the highest-energy conformation on the torsion profile | VAL-PROFILE | Auto | |
+| EX-C04 | CON | Set the conformation and the view so the 3D model matches the given Newman projection | VAL-DIHEDRAL + VAL-POSE | Auto | ✓ |
+| EX-C05 | CON | Flip the chair so the substituent is equatorial | VAL-AXEQ | Auto (substituents) | |
+
+### Reactions (17)
+
+| ID | Module | Template | Task | Validator | Study |
+|---|---|---|---|---|---|
+| EX-R1-APPROACH | SN2 | APP | Bring the nucleophile in so the reaction can proceed | VAL-APPROACH (≥ 160°) | ✓ |
+| EX-R1-ARROWS | SN2 | ARR | Draw the arrows for the step | VAL-ARROW | ✓ |
+| EX-R1-PRODUCT | SN2 | LAB | Configuration of the product | VAL-CIP | ✓ |
+| EX-R1-PROFILE | SN2 | PRO | Mark the transition state | VAL-PROFILE | |
+| EX-R2-PROFILE | SN1 | PRO | Mark the rate-determining step and the carbocation intermediate | VAL-PROFILE (two picks) | |
+| EX-R2-FACES | SN1 | PRD | Product(s) when water attacks each face | VAL-CHOICE | |
+| EX-R3-ANTI | E2 | CON | Rotate into the anti-periplanar conformation; elimination plays only then | VAL-DIHEDRAL (H–C–C–Br 180° ± 20°) | ✓ |
+| EX-R3-PRODUCT | E2 | PRD | E or Z alkene from this conformer? | VAL-EZ | |
+| EX-R3-ARROWS | E2 | ARR | Draw the three arrows | VAL-ARROW | |
+| EX-R4-APPROACH | Br₂ | APP | Bring bromide in to open the bromonium ion | VAL-APPROACH (anti, ≥ 150°) | |
+| EX-R4-PRODUCT | Br₂ | PRD | Relative configuration of the product | VAL-CHOICE | |
+| EX-R5-REGIO | Hydroboration | PRD | Which carbon gets boron? | VAL-CHOICE | |
+| EX-R5-SYN | Hydroboration | PRD | Relative stereochemistry of the alcohol after oxidation | VAL-CHOICE | |
+| EX-R6-ENDO | Diels–Alder | PRD | Endo or exo product? | VAL-CHOICE | |
+| EX-R6-ARROWS | Diels–Alder | ARR | Draw the three arrows (either cyclic direction) | VAL-ARROW (direction-agnostic) | |
+| EX-R7-REGIO | Epoxide | PRD | Which carbon is attacked under base, and which under acid? | VAL-CHOICE (two picks) | |
+| EX-R8-APPROACH | Carbonyl | APP | Bring cyanide in along the Bürgi–Dunitz trajectory | VAL-APPROACH (95°–120°) | ✓ |
+
+Validator coverage across the 30 types: VAL-CIP, VAL-EZ (via EX-R3-PRODUCT), VAL-ORIENT, VAL-POSE, VAL-RMSD, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-ARROW, VAL-CHOICE, VAL-RANK (via EX-S03) and VAL-PROFILE. VAL-FACE appears only in stretch types.
+
+## 4. Stretch types
+
+These are cheap once the module is compiled, because they reuse existing validators.
+
+| ID | Task | Validator |
+|---|---|---|
+| EX-R2-ARROWS, EX-R4-ARROWS, EX-R5-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS | Arrows for the remaining modules | VAL-ARROW |
+| EX-R6-SCIS | Rotate butadiene into the s-cis conformation | VAL-DIHEDRAL (0° ± 30°) |
+| EX-R7-PRODUCT | Product structure under acid and under base | VAL-CHOICE |
+| EX-R8-FACE | Attack the Re or Si face → product configuration | VAL-FACE |
+| EX-C06 | Find the half-chair TS on the chair-flip profile | VAL-PROFILE |
+| EX-S09 | Assign E/Z to an alkene (moved from core; little 3D benefit) | VAL-EZ |
+| EX-C07 | Rank anti, gauche and eclipsed by energy (moved from core) | VAL-RANK |
+| EX-D-COMPARE | Compare drawn arrows with the density change (WP5 T5.3; required if G2 = go) | VAL-ARROW + region overlap with density depletion and accumulation |
+
+## 5. Open points
+
+- **Matched sets for the within-subjects study.** S and C types can use different generated variants per condition. Reaction types cannot (one compiled substrate per module). Options:
+  - pair modules of similar difficulty across conditions;
+  - accept repeated items and counterbalance order.
+  Decided in the [evaluation plan](09-evaluation-plan.md).
+- **Tolerances.** Tune in pilots. Log every attempt's measured value, so tolerances can be checked afterwards.
+- **Hand vs mouse.** The web version uses the same validators. Only the input differs: dragging with a mouse replaces grabbing and pinching.

@@ -1,0 +1,153 @@
+# Reaction catalog (draft for instructor review)
+
+Part of the [master plan](00-master-plan.md). This is what we will ask the CHEM 206/207 instructor to sign off at T1.1.3 (spike S12). It also sizes the compiler work: effort scales with elementary steps, not with modules (CH10).
+
+Status: **draft v0.1**. Substrates are textbook-standard defaults chosen to stay small (≤ ~26 atoms incl. explicit solvent), so GFN2-xTB runs take minutes. The instructor may replace any of them with the example used in lectures.
+
+Step kinds:
+
+- **irc**: transition state + intrinsic reaction coordinate.
+- **scan**: constrained scan along a bond distance, used when there is no clean TS in implicit solvent. The profile is labeled qualitative.
+- **summary**: structures and arrows only, no computed path, labeled as such.
+
+## 1. Summary
+
+| Module | Default example (solvent) | Steps | irc | scan | summary | Max atoms | Expected difficulty | Density (O4) |
+|---|---|---|---|---|---|---|---|---|
+| R1 SN2 | (S)-2-bromobutane + HO⁻ (water) | 1 | 1 | – | – | 16 | Low | **Yes** |
+| R2 SN1 | tert-butyl bromide in water | 3 | – | 3 | – | 20 | High (qualitative) | – |
+| R3 E2 | 2-bromobutane + EtO⁻ (ethanol) | 1 | 1 | – | – | 22 | Medium | – |
+| R4 Br₂ addition | cyclopentene + Br₂ (CH₂Cl₂) | 2 | 1–2 | 0–1 | – | 15 | Medium–high | – |
+| R5 Hydroboration | 1-methylcyclopentene + BH₃ (THF) | 2 | 1 | – | 1 | 20 | Medium | – |
+| R6 Diels–Alder | cyclopentadiene + maleic anhydride | 1 (+1 exo, optional) | 1 (+1) | – | – | 20 | Low | **Yes** |
+| R7a Epoxide, base | 2,2-dimethyloxirane + CH₃O⁻ (methanol) | 2 | 1 | 1 | – | 24 | Medium | – |
+| R7b Epoxide, acid | 2,2-dimethyloxirane + CH₃OH / H⁺ (methanol) | 3 | 1 | 2 | – | 26 | Medium–high | – |
+| R8 Carbonyl addition | CN⁻ + acetaldehyde (water) | 2 | 1 | 1 | – | 12 | Low–medium | – |
+| **Total** | | **17** | **8–10** | **7–8** | **1** | | | |
+
+Non-reaction content (conformation and stereochemistry modules, §3) adds two path computations: a butane torsion scan and a cyclohexane chair flip.
+
+Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R8 step 2) are scans with one explicit water or methanol if S03 shows this works; otherwise they become summary steps. This choice changes the scan count by up to 5.
+
+## 2. Modules
+
+### R1 — SN2
+- **Example.** (S)-2-bromobutane + HO⁻ → (R)-butan-2-ol + Br⁻, in water.
+- **Step 1 (irc).** Concerted backside attack.
+  - TS hints: forming O–C2, breaking C2–Br, O–C2–Br collinear.
+  - In implicit water the ion–dipole complexes are shallow.
+- **Teaching points.** Backside attack; inversion of configuration (Walden); a single transition state; bond making and breaking at the same time.
+- **Exercises.** EX-R1-APPROACH, EX-R1-ARROWS, EX-R1-PRODUCT, EX-R1-PROFILE.
+- **Density.** Total, deformation and difference views (O4).
+- **For the instructor.** Is hydroxide in water fine, or should we use a polar aprotic example (e.g., cyanide or iodide in acetone or DMSO) as taught in lectures?
+
+### R2 — SN1
+- **Example.** tert-Butyl bromide + H₂O → tert-butanol + HBr. The stereochemistry exercise uses a static chiral tertiary substrate, (R)-3-bromo-3-methylhexane → racemic 3-methylhexan-3-ol, without a computed path.
+- **Steps.**
+  1. Ionization: C–Br heterolysis → tert-butyl cation + Br⁻ (scan along C–Br).
+  2. Capture: H₂O + carbocation → oxonium ion (scan along O–C; often barrierless).
+  3. Deprotonation by a second water (scan along O–H, explicit water).
+- **Expected issues.** Charge separation in implicit solvent makes the ionization energy unreliable, so the whole profile is labeled qualitative.
+- **Teaching points.** Carbocation intermediate; the rate-determining step is ionization; a planar cation is attacked from both faces, giving a racemic product.
+- **Exercises.** EX-R2-PROFILE, EX-R2-FACES (stretch: EX-R2-ARROWS).
+
+### R3 — E2
+- **Example.** 2-Bromobutane + EtO⁻ → (E)-but-2-ene (main path) + EtOH + Br⁻, in ethanol. HO⁻ is a smaller alternative (16 atoms).
+- **Step 1 (irc).** Concerted.
+  - TS hints: H–C3–C2–Br dihedral 180° (anti-periplanar); forming O–H; breaking C3–H and C2–Br.
+  - The guess must enforce E2 geometry, because the SN2 TS competes.
+- **Optional.** The Z-forming TS from the other anti-periplanar conformer, for comparison.
+- **Teaching points.** The anti-periplanar requirement; one concerted step; stereospecificity: which H is anti to Br decides E vs Z.
+- **Exercises.** EX-R3-ANTI (the proposal's demo scenario), EX-R3-PRODUCT, EX-R3-ARROWS.
+
+### R4 — Bromine addition to an alkene
+- **Example.** Cyclopentene + Br₂ → trans-1,2-dibromocyclopentane (racemic), in CH₂Cl₂.
+- **Steps.**
+  1. Br₂ + alkene → bromonium ion + Br⁻, via a π complex. Try a TS first; if that fails, scan along Br–Br with constraints (qualitative).
+  2. Br⁻ attacks one bromonium carbon anti to the bridge (irc).
+- **Expected issues.** Step 1 separates charge in a low-polarity solvent and is the hardest step in the catalog (spike S03). In nonpolar solvents a second Br₂ often assists the heterolysis by forming Br₃⁻, and computing it that way may be the only route to a TS. An extra Br₂ would confuse students, so the lesson shows the textbook one-Br₂ step as a qualitative scan or a summary step.
+- **Teaching points.** The bridged bromonium ion; anti addition; stereospecificity.
+- **Exercises.** EX-R4-APPROACH, EX-R4-PRODUCT (stretch: EX-R4-ARROWS).
+- **For the instructor.** Which arrow convention do you use for bromonium formation (two or three arrows)?
+
+### R5 — Hydroboration (–oxidation)
+- **Example.** 1-Methylcyclopentene + BH₃ → (2-methylcyclopentyl)borane, in THF. B adds to C2 and H to C1, syn. Oxidation with H₂O₂/NaOH then gives trans-2-methylcyclopentan-1-ol with retention.
+- **Steps.**
+  1. Concerted four-center addition (irc; π complex → TS → alkylborane).
+  2. Oxidation (**summary**): the hydroperoxide adduct, the 1,2-alkyl shift with retention, and hydrolysis, shown as structures and arrows only.
+- **Expected issues.**
+  - A shallow π complex.
+  - Free BH₃ is used; the THF complex and B₂H₆ are ignored, as in most textbooks.
+  - MMFF94 has no standard boron parameters, so starting geometries use UFF before the GFN2-xTB optimization.
+  - Two arrow sets pass electron bookkeeping, but they are not equivalent. Only the textbook set is kept (ADR-04).
+- **Teaching points.** Anti-Markovnikov regiochemistry; syn addition; a concerted four-center TS; retention in the oxidation.
+- **Exercises.** EX-R5-REGIO, EX-R5-SYN (stretch: EX-R5-ARROWS).
+- **For the instructor.** Is a summary step for the oxidation acceptable?
+
+### R6 — Diels–Alder
+- **Example.** Cyclopentadiene + maleic anhydride → endo adduct (cis-5-norbornene-*endo*-2,3-dicarboxylic anhydride). Neutral, so gas phase or implicit toluene.
+- **Step 1 (irc).** Concerted endo TS. The exo TS is an optional second computation.
+- **Expected issues.** GFN2-xTB may not reproduce the endo preference quantitatively. The endo/exo exercise is validated against the textbook answer, not against computed energies.
+- **Teaching points.** A concerted pericyclic reaction; the s-cis diene; suprafacial addition; the endo rule; stereospecificity.
+- **Exercises.** EX-R6-ENDO, EX-R6-ARROWS (either cyclic direction accepted). Stretch: EX-R6-SCIS uses butadiene, because cyclopentadiene is locked s-cis.
+- **Density.** Total, deformation and difference views (O4).
+- **For the instructor.** Is either cyclic arrow direction accepted in your grading?
+
+### R7 — Epoxide ring opening under basic and acidic conditions
+One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because its regiochemistry is clean (primary vs tertiary carbon); inversion is already taught in R1.
+
+- **R7a — base.** CH₃O⁻ attacks the less hindered CH₂ → 1-methoxy-2-methylpropan-2-olate → protonation by methanol → 1-methoxy-2-methylpropan-2-ol.
+  - Steps: 1 SN2 opening (irc); 2 proton transfer (scan or summary).
+- **R7b — acid.**
+  1. Protonation of the epoxide oxygen (scan or summary).
+  2. CH₃OH attacks the more substituted carbon (irc; a loose SN2 TS with SN1 character).
+  3. Deprotonation (scan or summary).
+  - Product: 2-methoxy-2-methylpropan-1-ol.
+- **Expected issues.** Step 2 of R7b has a loose TS. GFN2-xTB's preference may differ from experiment; the regiochemistry comes from the definition, and the path is constrained to it.
+- **Teaching points.** Steric control under basic conditions vs electronic control (partial positive charge on the more substituted carbon) under acidic conditions.
+- **Exercises.** EX-R7-REGIO (stretch: EX-R7-ARROWS, EX-R7-PRODUCT).
+- **For the instructor.** Do you want a chiral substrate as well, to show inversion at the attacked carbon (e.g., (R)-2-ethyl-2-methyloxirane)?
+
+### R8 — Nucleophilic addition to a carbonyl
+- **Example.** CN⁻ + acetaldehyde → alkoxide → protonation by water → 2-hydroxypropanenitrile (racemic), in water. Alternative if preferred: NaBH₄ reduction of butan-2-one.
+- **Steps.** 1 addition along the Bürgi–Dunitz trajectory (irc); 2 protonation of the alkoxide (scan or summary).
+- **Expected issues.** In implicit water the alkoxide may be only weakly bound and the barrier small. Check in S03.
+- **Teaching points.** The ~107° Bürgi–Dunitz angle; sp² → sp³; Re and Si faces → racemic product.
+- **Exercises.** EX-R8-APPROACH (stretch: EX-R8-ARROWS, EX-R8-FACE).
+- **For the instructor.** Cyanohydrin formation or hydride reduction?
+
+## 3. Non-reaction modules
+
+### Conformation (C)
+- **C1 Butane rotation.** A relaxed C1–C2–C3–C4 dihedral scan from 0° to 360° in 10° steps (GFN2-xTB). It gives the torsional profile and the frames for the Newman exercises.
+- **C2 Cyclohexane chair flip (methylcyclohexane, axial ↔ equatorial).**
+  - Path: chair → half-chair → twist-boat → chair, computed as a chain-of-states or a constrained scan.
+  - If too costly, a schematic interpolation labeled schematic. This is item 6 on the cut list.
+- **Exercises.** EX-C01 to EX-C05 ([exercise catalog](07-exercise-catalog.md)).
+
+### Stereochemistry (S)
+Static molecules, with geometries optimized by MMFF and then GFN2-xTB. No reaction path. The scaffold library for generated variants:
+
+- butan-2-ol and 2-bromobutane;
+- alanine and lactic acid;
+- glyceraldehyde;
+- 2,3-dibromobutane (meso form and the chiral pair);
+- tartaric acid;
+- cis/trans-1,2-dimethylcyclohexane;
+- (E)/(Z)-but-2-ene;
+- substituted halo-alkanes produced by the variant generator (T4.2.1).
+
+Exercises: EX-S01 to EX-S08.
+
+## 4. Questions for the instructor (meeting checklist, S12)
+
+1. Which textbook and edition does CHEM 206/207 use? We follow its arrow and stereo conventions.
+2. Approve each default substrate above, or name the one used in lectures.
+3. SN2: hydroxide in water, or a polar aprotic example?
+4. Bromonium formation: two or three arrows?
+5. Proton transfers: show as separate steps, or summarize?
+6. Hydroboration: is the oxidation as a summary step acceptable?
+7. Diels–Alder: is either cyclic arrow direction accepted?
+8. Carbonyl addition: cyanohydrin or NaBH₄ reduction?
+9. Epoxide opening: 2,2-dimethyloxirane only, or add a chiral example?
+10. Could you review the compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? Could you help us reach students for the study (W6–W7 announcement)?
