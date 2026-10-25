@@ -9,6 +9,8 @@
 | Advisor | Barış Akgün |
 | Source | [Project proposal](../../COMP491_Proposal_OrgoXR.pdf) |
 
+> **25 Oct 2026 — priorities changed.** The team decided to build first: correct reactions, excellent animations and premium 3D rendering. The ethics application and the formal usability study are parked. The current plan is the [build plan](../build/README.md). This document remains the record of the verification work, and its decisions still apply. The schedule, capacity and WBS sections (§7–§10, [01-wbs.md](01-wbs.md), [02-schedule.md](02-schedule.md)) are superseded by the [build roadmap](../build/06-roadmap.md).
+
 ## 1. Purpose and how to read this
 
 This plan turns the proposal into a schedule we can execute and check. It records where planning changed the proposal and why. Every estimate, date and technical claim traces back to one of three places: a task in the [WBS](01-wbs.md), a spike in the [verification plan](04-verification-plan.md), or a source in the [literature review](../lit-review/).
@@ -288,4 +290,5 @@ A sketch of the lesson package and the reaction definition is in [ADR-06](05-dec
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 25 Oct 2026 | First draft from the proposal, the machine check and planning analysis. |
+| 0.3 | 25 Oct 2026 | Priorities changed: build first; ethics and the usability study parked. Schedule and WBS superseded by [docs/build/](../build/README.md). |
 | 0.2 | 25 Oct 2026 | Findings of all seven literature themes folded in: ADR-02 lean (one WebXR app); ADR-03 engine (ASE + tblite + Sella); arrow timing and benchmark; density formulation and metrics; translation exercise types; **ethics fast track (submit Wed 28 Oct)**; evaluation instruments and KVKK requirements; WBS and schedule rebuilt. |

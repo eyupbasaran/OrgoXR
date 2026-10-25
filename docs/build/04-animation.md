@@ -1,0 +1,192 @@
+# Animation
+
+Part of the [build plan](README.md).
+
+- **Owners:** E for the path data (pipeline), K for playback and rendering (client).
+- **Evidence:** the evidence, sources and parameter origins are in [research/animation.md](research/animation.md).
+- **Parameters:** values marked *start* are starting values to tune by eye at the Friday reviews.
+
+## 1. Principles
+
+1. **Geometry is computed; time is designed.** An IRC is a minimum-energy path, not a trajectory. Atom positions come from the calculation and are only cleaned within strict limits. How long each part takes is a design choice. The energy plot and scrubber therefore show the reaction coordinate (s_IRC), and a "true spacing" toggle removes the time warping.
+2. **Signals line up with events.** Arrows grow exactly while their bond changes. Learning research finds cues help when they are coordinated in space and time with the events they point to.
+3. **Honest and readable.** Never edit the reactive core beyond the smoothing limits. Badge anything interpolated or simplified. Avoid encodings that suggest things that are not there:
+   - glows and lighting effects;
+   - electron particles running along arrows;
+   - a reactant that "homes in" on its target.
+4. **Novices see everything.** Spectators are toned down, not hidden. Focus mode is opt-in.
+
+## 2. From IRC to frames
+
+Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline.md) stages 5–10). The client only interpolates (ADR-15).
+
+| # | Step | Settings |
+|---|---|---|
+| 1 | Optimize the TS with an exact Hessian, run the IRC both ways, optimize both ends. Keep the TS index and the energies | Sella IRC `dx` 0.05–0.1 Å·√amu, up to 1,000 steps, then a separate minimization. pysisyphus fallback: `step_length` 0.05, `max_cycles` 300 for shallow complexes |
+| 2 | Order the frames reactant → TS → product. Attach the optimized minima with short geodesic bridges, never with raw optimizer steps | geodesic-interpolate (MIT) |
+| 3 | Keep one atom order for the whole mechanism. Relabel equivalent spectator hydrogens (CH₃, CH₂) | Hungarian assignment (`scipy.optimize.linear_sum_assignment`). Without it, interpolation spins the rotors |
+| 4 | Remove drift and rotation: mass-weighted Kabsch alignment applied sequentially outward from the TS. Pin the reactive centre by translation only, never by weighted rotation | `Rotation.align_vectors(..., weights=masses)` after removing centroids. This preserves the IRC's own Eckart frame |
+| 5 | Resample by visual arc length to 150 frames, with the TS frame kept exact | Weights: heavy atoms and reacting H = 1, spectator H = 0.25 (*start*). Mass weighting would make H transfers look too fast and Br too slow |
+| 6 | Smooth integrator noise only, with a tapered filter | x′ = x + τ(SG(x) − x); Savitzky–Golay window 9, order 3; τ = 0 at both ends and at the TS, with 5-frame ramps. Gates: per-atom shift ≤ 0.03 Å; no pair closer than its raw distance − 0.05 Å; energy change ≤ 0.3 kcal/mol; TS still the maximum. If a gate fails, halve the window. A turn of > 45° between consecutive displacements flags oscillation: rerun with a smaller step |
+| 7 | Approach and departure: a relaxed scan of the distance between the fragments out to 6–7 Å, densified to 30 frames each, then aligned | GFN2-xTB/ALPB, 0.25 Å steps, geodesic densification. Labelled "scan" on the energy plot, or dashed "interpolated" when geodesic only |
+| 8 | Join steps. Merge intermediates closer than 0.05 Å RMSD; otherwise insert a 10–20-image geodesic bridge labelled "conformational adjustment (interpolated)". Align step k+1 to step k | — |
+| 9 | Per frame: tblite bond orders and charges with the same solvent; normalized bond progress p; fragment charges; arrow progress | ADR-04 |
+| 10 | Build the time map: importance warping, holds, easing at the boundaries (§3). Store t per frame | — |
+| 11 | Store the preferred view (§6) and each arrow's bulge frame (§5) | — |
+| 12 | Write positions (float32) plus per-frame s_IRC, t, energy, bond orders, charges, AO; bonds, arrows, labels and provenance | About 210 frames per step: 150 for the path + 30 approach + 30 departure |
+| 13 | QA: scrub at 0.25× and 2× looking for kinks and flicker; storyboard; instructor sign-off | [07-quality.md](07-quality.md) |
+
+**Client interpolation.**
+
+- Positions use uniform Catmull–Rom between stored frames, with the end frames duplicated. Linear interpolation kinks the velocity at every stored frame, which is visible at 0.25×.
+- Bond orders, charges, progress and energy are interpolated linearly.
+
+## 3. Timing and playback
+
+**Budget per step at 1× speed** (≈ 7 s, *start*):
+
+| Phase | Duration |
+|---|---|
+| Reactant hold | 0.5 s |
+| Approach | 1.0 s |
+| Reactive segment (around the TS) | 3.5 s |
+| Departure | 1.0 s |
+| Product hold | 0.8 s |
+| Intermediate between steps | 1.5 s hold, with its name shown |
+
+- **Importance warping.** The time step of each frame is Δt ∝ 1 + 2r/r_max, where r is the summed bond-order change of the changing bonds at that frame. The weights are Gaussian-smoothed (σ = 8 frames), so the slowest part is at most 3× slower, and the slow-down never starts abruptly.
+- **Easing.** Only where playback starts and stops: t′ = 2t² for t ≤ ½, 1 − 2(1 − t)² after. Easing inside the motion would misrepresent it.
+- **No pause on the TS by default.** Students confuse transition states with intermediates, and a pause makes the TS look like a resting point. The TS passes in slow motion with its ‡ marker instead. The controls offer "jump to ‡", and an optional pause there.
+- **Speeds and navigation.** 0.25×, 0.5×, 1×, 2×. Jump between R, ‡, I and P keyframes. Free scrubbing.
+- **Looping is forward only:** 1 s hold at the end, then a 0.3 s cross-fade to the start. There is no automatic ping-pong, because playing backwards with forward arrows contradicts what the arrows mean. Scrubbing backwards un-draws the arrows.
+
+## 4. Visual encodings
+
+### Bonds
+
+- **Unchanged bonds** (order changes by < 0.3 over the step) show their integer Lewis order as solid cylinders. They are never driven by the Wiberg bond order, so they cannot flicker.
+  - Double bonds are two thinner cylinders (0.6× radius, ±0.12 Å apart, in the π plane) (*start*).
+- **Changing bonds** use the smoothed bond order b:
+  - floor(b) solid cylinders, plus one **dashed** cylinder for the fraction f = b − floor(b);
+  - dash duty = clamp((f − 0.1)/0.8, 0, 1);
+  - for f from 0.10 to 0.20 the dashes grow in radius from 0 to full. They stay opaque ([03-visual-design.md §6](03-visual-design.md#6-partial-bonds-arrows-lone-pairs-charges)).
+- **Forming and breaking bonds share one dashed style**, as in the textbook transition-state convention. Each is tinted about 40% towards the arrow colour. The radius is constant, and bond order is never shown by colour.
+
+### Charges
+
+- **At stationary points** (reactant, intermediates, product), formal charges ⊕/⊖ from the bond-electron matrix.
+- **During a step**, δ+/δ− from tblite charges summed per fragment, in three levels:
+  - nothing below 0.15 e;
+  - "δ" from 0.15 to 0.6 e;
+  - a full glyph above 0.6 e.
+- Charges are drawn as a soft halo plus a glyph. Atoms are never recoloured, because red and blue clash with O and N.
+
+### Lone pairs
+
+- Lone pairs are shown only on the atom currently giving electrons. They appear as a lobe pair about 0.6 Å out, along the VSEPR direction, or pointing at the electrophile for a bare anion.
+- They fade as they are used. At most 8 lobes at a time.
+
+### Transition state
+
+- **Square brackets with ‡** appear around the molecule on frames within 1 kcal/mol of the TS energy, as in a textbook.
+- The energy plot marks the peak.
+- No glow, no colour change.
+
+### Spectators and focus mode
+
+- **Real motion stays.** Methyl rotations along the path are kept, but de-emphasized. An optional "simplified spectators" mode moves rotor hydrogens smoothly between the endpoint conformations (RMS change ≤ 0.15 Å) and shows a badge.
+- **Core atoms are never edited:** atoms in bonds that change by ≥ 0.3, plus their neighbours. This keeps the SN2 inversion visible.
+- **Focus mode** (toggle):
+  - everything outside the core is desaturated by ~70% and drawn at 0.8× scale;
+  - opacity stays ≥ 0.5, but desaturation and scale do the work, because transparency reads poorly over passthrough;
+  - only spectator C–H hydrogens are hidden;
+  - atoms that change or invert are never hidden.
+- **Default for novices:** everything visible, spectators mildly desaturated.
+
+### Representation changes
+
+Radii and bond visibility interpolate over 0.4 s with ease-in-out. This is a UI transition, not reaction time.
+
+## 5. Curved arrows
+
+- **Anchors**, recomputed every frame from the current atom positions (*start*):
+
+| End | Anchor |
+|---|---|
+| Source: lone pair | Atom + 0.6 Å along the lone pair |
+| Source: bond | Bond midpoint + 0.2 Å towards the bulge side |
+| Sink: forming bond | 45% of the way from the source atom to the target |
+| Sink: lone pair being formed | 0.5 Å outside the atom, away from the breaking partner |
+
+- **Shape.** A cubic Bézier from P0 to P3, with chord d and length L = |d|:
+  - P1 = P0 + 0.33d + h·n̂ and P2 = P0 + 0.67d + h·n̂;
+  - h = clamp(0.35L, 0.3 Å, 1.0 Å);
+  - for a lone-pair source, P1 = P0 + 0.4L·û, where û is the lone-pair direction.
+- **Bulge direction n̂** is chosen in the pipeline, at the TS:
+  - Try 24 rotations about the chord.
+  - Score each by clearance from the atom spheres along 24 samples of the curve, plus a preference for bulging away from the core and for being seen in profile.
+  - Store the winner in a local frame attached to the anchor atoms. The arrow then moves with the atoms but never jitters.
+  - In cyclic steps (Diels–Alder, hydroboration, bromonium), all arrows bulge outward from the ring centroid, with one rotation sense.
+- **Rendering**, with no allocation per frame:
+  - One static tube mesh per arrow slot, with attributes for position along the curve and for angle. The vertex shader evaluates the Bézier and its frame from four control-point uniforms.
+  - **Draw-on:** vertices past the growth fraction g collapse onto the tip, so no `discard` is needed.
+  - **Head:** an instanced cone, 0.3 Å long, 0.15 Å radius, riding the tip.
+  - **Occlusion:** a second pass with `depthFunc = GreaterDepth` at ~30% opacity shows any part hidden behind atoms (the "x-ray" pass), so an arrow is never lost.
+- **Timing:**
+  1. The step's arrows appear as 20%-opacity ghosts 0.8 s before their window.
+  2. Each grows as g = smoothstep((p − 0.1)/0.8), where p is the normalized progress of its anchor bond. The head rides the tip.
+  3. After completing, it holds 0.4 s, then fades to a 30% trail.
+
+  Asynchronous steps, such as E2, then show their arrow order without any extra logic.
+- **Style:**
+  - colour Okabe–Ito orange `#E69F00`, colour-blind safe and used by no element;
+  - full heads only, since every arrow moves an electron pair;
+  - numerals when a step has three or more arrows;
+  - tube radius 0.06 Å.
+
+## 6. Default view and placement
+
+- **View**, computed per step in the pipeline:
+  - run PCA on the core-atom positions over the reactive segment;
+  - look along the smallest axis, so the motion lies in the image plane, with the largest axis horizontal and the incoming group on the left;
+  - roll to maximize the smallest projected distance between core atoms;
+  - lesson JSON can override it per step.
+- **Placement in MR:**
+  - 0.5–0.6 m ahead, centred just above the desk, about 20 cm below eye height (*start*, tuned in S09);
+  - the plane of motion faces the user;
+  - rotation is always free — the default view is a starting point, never a lock.
+- **Conformer:** always the IRC-connected one, labelled "reactive conformer" (e.g., anti-periplanar for E2). A different global minimum only appears in a separate, labelled dihedral-scan pre-step.
+
+## 7. Choreography by reaction
+
+What the viewer should notice, and how the default view shows it:
+
+| Module | The moment to see | Default view and staging |
+|---|---|---|
+| R1 SN2 | Hydroxide arrives behind the carbon; the substituents flip like an umbrella; Br⁻ leaves | O–C–Br axis horizontal, nucleophile from the left, side-on; two arrows grow in sync with C–O and C–Br progress |
+| R3 E2 | The base takes the anti-periplanar H as the π bond forms and Br leaves, in one concerted motion | Along C2–C3 at the start (Newman moment), then rolling to side-on; three numbered arrows |
+| R6 Diels–Alder | Both new σ bonds form slightly asynchronously; the ring closes | Diene below, dienophile from above, endo face visible; three arrows bulging outward from the ring centroid |
+| R8 Carbonyl addition | Cyanide comes in along the Bürgi–Dunitz angle; the carbon pyramidalizes | Carbonyl plane edge-on, so the approach angle is visible; optional angle readout |
+| R5 Hydroboration | B and H add to the same face in one four-centre step | The four-membered TS in the image plane; textbook arrow set |
+| R2 SN1 | Ionization, a flat carbocation (held, labelled), attack from either face, proton loss | The cation is held 1.5 s so its planarity can be seen; the "qualitative" badge stays on |
+| R4 Br₂ addition | The bridging bromonium forms; Br⁻ attacks anti | The bromonium face-on, then rotating to show the anti attack |
+| R7 Epoxide opening | Base: attack at the less hindered carbon. Acid: protonation, then attack at the more substituted carbon | The two lessons share a view, so they can be compared |
+
+## 8. Encoding rules (checklist)
+
+1. Geometry is computed and time is designed: show s_IRC and label slow motion.
+2. Never alter the reactive core beyond the smoothing limits; badge interpolated or simplified segments.
+3. Unchanged bonds: solid, integer order, never driven by bond order.
+4. Changing bonds: solid integer part plus a dashed fraction, mapped continuously.
+5. Forming and breaking bonds share one dashed style, tinted towards the arrow colour.
+6. Formal charges at stationary points; fragment δ± in three levels; halos, never recoloured atoms.
+7. Lone pairs only on the current electron source, fading as used.
+8. ‡ brackets only at the TS, in motion; intermediates are held and labelled.
+9. Arrows run from a lone pair or bond to an atom or a forming-bond midpoint, bulge away from the core, avoid atoms, and show through occluders.
+10. Arrows appear as ghosts first, then grow with their bond's progress, head at the tip.
+11. One colour-blind-safe arrow hue, used by no element; numerals for three or more arrows.
+12. No electron particles, no glows, no homing approach.
+13. Focus mode works by desaturation and scale, and hides only spectator C–H.
+14. Ease only at playback boundaries; keep the warp ≤ 3× and smooth.
+15. Default view keeps the motion in the image plane, with the incoming group on the left; rotation is always free.
+16. Loop forward only; reverse only by scrubbing, which un-draws the arrows.
