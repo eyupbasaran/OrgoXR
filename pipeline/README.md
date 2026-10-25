@@ -4,10 +4,19 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 
 ## What works today
 
-- `orgoxr validate FILE...` checks reaction definitions:
-  - against `schema/reaction.schema.json`;
-  - for chemical consistency: every heavy atom mapped, charge and hydrogen balance, bond changes matching the hints, CIP labels matching RDKit's labeler, arrows pointing at existing lone pairs, atoms and bonds.
-- `orgoxr info FILE` prints the atom order (hydrogens get stable map numbers), stereocentres and steps.
+- **Definition tools.**
+  - `orgoxr validate FILE...` checks reaction definitions:
+    - against `schema/reaction.schema.json`;
+    - for chemical consistency: every heavy atom mapped, charge and hydrogen balance, bond changes matching the hints, CIP labels matching RDKit's labeler, arrows pointing at existing lone pairs, atoms and bonds.
+  - `orgoxr info FILE` prints the atom order (hydrogens get stable map numbers), stereocentres and steps.
+- **Path stages 3–5 and 8 with GFN2-xTB/ALPB** (`orgoxr.xtb`, `orgoxr.paths`, `orgoxr.analysis`):
+  - reactant and product complexes;
+  - a TS guess from a relaxed scan;
+  - Sella saddle search and the frequency check;
+  - the IRC both ways;
+  - bond graphs, Wiberg bond orders and charges on every point.
+
+  [Spike S02](../docs/build/spikes/s02-sn2.md) runs them on SN2. There is no `orgoxr build` command yet.
 
 ## Setup
 
@@ -22,11 +31,25 @@ pipeline/.venv/Scripts/orgoxr validate content/reactions/*.yaml
 
 On Windows, Smart App Control can block RDKit's freshly installed DLLs the first time they load. A second run works.
 
-The **compute stack** (xtb, tblite, Sella, pysisyphus, PySCF) runs in WSL2 Ubuntu (ADR-01). Create the environment from inside the repository:
+The **compute stack** (xtb, tblite, Sella, pysisyphus, PySCF) runs in WSL2 Ubuntu (ADR-01). Create the environment from inside `pipeline/`, with Miniforge installed in WSL:
 
 ```bash
-conda env create -f pipeline/environment.yml
+conda env create -f environment.lock.yml
 conda activate orgoxr
 ```
 
-Exact versions get pinned into a lock file after spike S01 (#15).
+`environment.yml` lists the pinned top-level packages, and `environment.lock.yml` pins every build. See [spike S01](../docs/build/spikes/s01-environment.md) for why some pins look the way they do (xtb 6.4.1, the CPU build of jaxlib).
+
+Then, from the repository root inside WSL:
+
+```bash
+python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
+python -m pytest pipeline             # all tests, including the GFN2-xTB ones (about 15 s)
+python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
+```
+
+Tests that need tblite and Sella skip themselves where those are missing, as in CI.
+
+## Threads
+
+Calculations run on one thread by default. That makes two builds bitwise identical, and at these sizes it is no slower (S02). `ORGOXR_THREADS=n` changes it. Never leave OpenMP and OpenBLAS at their defaults on the laptop: with all 16 logical CPUs each, a force call takes 250–700 ms instead of 4 ms.

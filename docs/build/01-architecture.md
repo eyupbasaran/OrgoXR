@@ -44,14 +44,17 @@ pipeline/
   pyproject.toml, environment.yml
   orgoxr/
     definitions.py      load and validate reaction YAML
-    structures.py       RDKit 3D, atom maps (incl. mapped H), CIP labels, conformers
+    structures.py       RDKit 3D, atom maps (incl. mapped H), CIP labels (also from 3D), conformers
+    xtb.py              GFN2-xTB/ALPB through tblite: ASE calculator, single points with bond orders and charges
     paths/
-      ts.py             TS guess from hints; Sella saddle search with tblite; pysisyphus fallback
-      irc.py            IRC both directions; endpoint optimization; connectivity check
+      engine.py         calculator per copy of the atoms, Sella minimization, finite-difference Hessians
+      complexes.py      reactant and product complexes placed on the TS hints
+      ts.py             TS guess (relaxed scan or fixed lengths); Sella saddle search; frequency check
+      irc.py            IRC both directions; endpoint optimization
       scan.py           relaxed constrained scans for barrierless steps
       segments.py       approach and departure segments
     analysis/
-      bonds.py          Wiberg bond orders (full matrix), normalized progress per bond
+      bonds.py          bond graphs from Wiberg orders, cross-checked by distance; clashes; normalized progress per bond
       charges.py        partial charges per frame
       arrows.py         bond-electron matrices → arrow sets → timing windows
     animation/
@@ -64,6 +67,7 @@ pipeline/
     package.py          write and validate the lesson package
     qa/                 automated checks and storyboard renders
     cli.py              orgoxr build | qa | storyboard
+  spikes/               spike scripts with their pass criteria (S01, S02, …)
   tests/
 schema/                 reaction.schema.json, lesson.schema.json
 content/reactions/      r1-sn2.yaml, r3-e2.yaml, …
