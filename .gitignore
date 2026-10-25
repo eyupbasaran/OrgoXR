@@ -22,10 +22,13 @@ dist/
 .vite/
 coverage/
 
-# Pipeline outputs: calculation scratch and built lesson packages (published as release assets instead)
-runs/
-build/
-packages/
+# Pipeline outputs: calculation scratch and built lesson packages (published as release assets instead).
+# Anchored to the repo root so that docs/build/ stays tracked.
+/runs/
+/build/
+/packages/
+pipeline/build/
+client/public/lessons/
 
 # Secrets
 .env

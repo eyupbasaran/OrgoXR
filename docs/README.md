@@ -1,47 +1,48 @@
 # OrgoXR documentation
 
-Planning and research documents for OrgoXR (Koç University, COMP 491, Fall 2026). The proposal is [`../COMP491_Proposal_OrgoXR.pdf`](../COMP491_Proposal_OrgoXR.pdf).
+Planning and research documents for OrgoXR (Koç University, COMP 491, Fall 2026). The proposal PDF is kept out of the repository because it contains personal contact details.
 
-**Status: Phase 0 — planning and verification** (plan v0.2, 25 Oct 2026). Week 1 runs 26 Oct – 1 Nov 2026. Nothing here is final until both team members accept it at gate G0 (Sun 1 Nov). Scope freezes at G1 (Sun 8 Nov).
-
-> **Time-critical:** the ethics application should reach Koç's CHR by **Wed 28 Oct before 13:00**, for the 6 Nov IRB3 meeting. See the [evaluation plan §2](plan/09-evaluation-plan.md#2-ethics-review-fast-track) and the [week-1 day plan](plan/02-schedule.md#4-week-1-day-by-day).
+**Status (25 Oct 2026): build phase.** The current plan is the [build plan](build/README.md). A product that works and looks excellent comes first: reactions, animations and 3D rendering. The ethics application and the formal usability study are parked.
 
 Where to start reading:
 
-1. [Master plan §4](plan/00-master-plan.md#4-what-planning-changed-and-why): what changed from the proposal.
-2. The [ethics fast track](plan/09-evaluation-plan.md#2-ethics-review-fast-track).
-3. The [schedule](plan/02-schedule.md).
-4. The [synthesis report](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>).
+1. [Build plan](build/README.md) — priorities, quality bar and the document map.
+2. [Roadmap](build/06-roadmap.md) — week by week, per person.
+3. [Reaction pipeline](build/02-reaction-pipeline.md) and [architecture](build/01-architecture.md).
+4. The verification record in [`plan/`](plan/00-master-plan.md) and the [synthesis report](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>), for the evidence behind the decisions.
 
-## Plan (`plan/`)
+## Build plan (`build/`)
 
 | Document | What it answers |
 |---|---|
-| [00 Master plan](plan/00-master-plan.md) | Scope, acceptance criteria, what changed from the proposal, phases and gates, critical path, capacity, way of working, open questions |
-| [01 WBS](plan/01-wbs.md) | Every task: owner, estimate, dependencies, output |
-| [02 Schedule](plan/02-schedule.md) | Calendar, Gantt chart, per-person weekly plan, week 1 day by day |
-| [03 Risk register](plan/03-risk-register.md) | 25 risks with triggers, mitigations and owners |
+| [Overview](build/README.md) | What we build, priorities, quality bar, scope |
+| [01 Architecture](build/01-architecture.md) | System overview, code layout, lesson package v1, client architecture, dev loop |
+| [02 Reaction pipeline](build/02-reaction-pipeline.md) | Pipeline stages and settings, a recipe per reaction, correctness gates |
+| [03 Visual design](build/03-visual-design.md) | Art direction, rendering techniques, palette, performance budget |
+| [04 Animation](build/04-animation.md) | From IRC to smooth frames; timing; how bonds, arrows and charges are encoded |
+| [05 Interaction and UI](build/05-interaction-and-ui.md) | Hands, controllers, mouse; panels; onboarding |
+| [06 Roadmap](build/06-roadmap.md) | Gates G0–G5 and the weekly plan for E and K |
+| [07 Quality](build/07-quality.md) | Tests, storyboards, performance runs, visual and chemistry review |
+
+## Verification record (`plan/`)
+
+This is the earlier planning set. Its decisions (ADRs), the reaction and exercise catalogs, and the dev-environment guide still apply. Its schedule and WBS are superseded by [build/06-roadmap.md](build/06-roadmap.md).
+
+| Document | What it answers |
+|---|---|
+| [00 Master plan](plan/00-master-plan.md) | Scope, acceptance criteria, what changed from the proposal, constraints |
+| [01 WBS](plan/01-wbs.md) | Superseded for build tasks |
+| [02 Schedule](plan/02-schedule.md) | Superseded |
+| [03 Risk register](plan/03-risk-register.md) | Risks with triggers and mitigations |
 | [04 Verification plan](plan/04-verification-plan.md) | Claims ledger (CL01–CL20), spikes S01–S12, gate checklists |
-| [05 Decision log](plan/05-decisions.md) | ADR-01 to ADR-12, including the client-architecture decision |
-| [06 Reaction catalog](plan/06-reaction-catalog.md) | The eight modules broken into 17 elementary steps; questions for the instructor |
-| [07 Exercise catalog](plan/07-exercise-catalog.md) | What "an exercise type" means; 30 core types; validators and tolerances |
-| [08 Dev environment](plan/08-dev-environment.md) | Day-1 actions, pipeline in WSL2, client options, repository layout, disk budget |
-| [09 Evaluation plan](plan/09-evaluation-plan.md) | Technical evaluation and usability-study protocol outline |
+| [05 Decision log](plan/05-decisions.md) | ADR-01 to ADR-12 |
+| [06 Reaction catalog](plan/06-reaction-catalog.md) | The eight modules as 17 elementary steps; questions for the instructor |
+| [07 Exercise catalog](plan/07-exercise-catalog.md) | Exercise types, validators, tolerances |
+| [08 Dev environment](plan/08-dev-environment.md) | Day-1 actions, pipeline in WSL2, client options, repository layout |
+| [09 Evaluation plan](plan/09-evaluation-plan.md) | Technical evaluation; the parked study and ethics material |
 
 ## Literature review (`lit-review/`)
 
-- **Synthesis report:** [Evidence Trims OrgoXR's Claims, Rewires Its Plan](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>). It covers all seven themes, a verification table for the 22 proposal references, and the additional citations the final report should use.
-- **Toy density fitter** used as evidence in the density theme and as the starting point for spike S06: [`lit-review/assets/gmm_toy.py`](lit-review/assets/gmm_toy.py)
-- **Theme notes**, one file per theme, in [`lit-review/research_notes/OrgoXR literatür ve teknik sağlama/`](<lit-review/research_notes/OrgoXR literatür ve teknik sağlama/>):
-
-| Theme | File |
-|---|---|
-| Chemistry-education research on mechanisms, curved arrows and spatial ability | `chem_education.md` |
-| XR in chemistry education; existing tools | `xr_chem_tools.md` |
-| GFN2-xTB reaction-path tooling | `reaction_path_tooling.md` |
-| Curved arrows from first principles and from bond-electron matrices | `electron_flow_arrows.md` |
-| Electron density as Gaussian splats | `density_gaussians.md` |
-| Quest 3, Unity and WebXR platform feasibility | `xr_platform.md` |
-| Evaluation instruments, ethics and Koç logistics | `evaluation_ethics_logistics.md` |
-
-Each theme file also checks the proposal references that belong to its theme.
+- **Synthesis report:** [Evidence Trims OrgoXR's Claims, Rewires Its Plan](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>). It covers seven themes and has a verification table for the 22 proposal references.
+- **Theme notes:** in [`lit-review/research_notes/OrgoXR literatür ve teknik sağlama/`](<lit-review/research_notes/OrgoXR literatür ve teknik sağlama/>).
+- **Toy density fitter:** [`lit-review/assets/gmm_toy.py`](lit-review/assets/gmm_toy.py).
