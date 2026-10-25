@@ -1,0 +1,25 @@
+# Compute environment for the mechanism compiler, used inside WSL2 Ubuntu (ADR-01).
+# Exact versions are pinned into a lock file after spike S01 (issue #15).
+# PyTorch with CUDA for splat fitting is installed separately from the PyTorch wheel index;
+# RTX 50-series GPUs need a CUDA 12.8+ build.
+name: orgoxr
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - pyyaml
+  - jsonschema
+  - rdkit
+  - xtb
+  - tblite-python
+  - ase
+  - pyscf
+  - pytest
+  - pip
+  - pip:
+      - sella
+      - pysisyphus
+      - git+https://github.com/virtualzx-nad/geodesic-interpolate
+      - -e .

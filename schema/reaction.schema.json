@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/eyupbasaran/OrgoXR/schema/reaction.schema.json",
+  "title": "OrgoXR reaction definition",
+  "description": "Source format for one lesson (content/reactions/*.yaml). Atom-map numbers tie atoms together across intermediates; hydrogens that move between atoms must carry their own map numbers.",
+  "type": "object",
+  "required": ["schema", "id", "module", "title", "charge", "multiplicity", "intermediates", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "orgoxr.reaction/0.1.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "module": { "enum": ["R1", "R2", "R3", "R4", "R5", "R6", "R7a", "R7b", "R8", "C1", "C2", "S"] },
+    "title": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "description": "Textbook section or reference the mechanism follows" },
+    "solvent": { "type": ["string", "null"], "description": "ALPB solvent name, or null for gas phase" },
+    "charge": { "type": "integer" },
+    "multiplicity": { "type": "integer", "minimum": 1 },
+    "intermediates": {
+      "type": "object",
+      "minProperties": 2,
+      "propertyNames": { "pattern": "^I[0-9]+$" },
+      "additionalProperties": { "$ref": "#/$defs/intermediate" }
+    },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "exercises": { "type": "array", "items": { "type": "string", "pattern": "^EX-" } }
+  },
+  "$defs": {
+    "map": { "type": "integer", "minimum": 1 },
+    "pair": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 2, "maxItems": 2 },
+    "intermediate": {
+      "type": "object",
+      "required": ["smiles", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "smiles": { "type": "string", "minLength": 1, "description": "Atom-mapped SMILES; every heavy atom carries a map number" },
+        "name": { "type": "string", "minLength": 1 },
+        "cip": {
+          "type": "object",
+          "description": "Expected CIP labels keyed by atom-map number; checked against RDKit's labeler",
+          "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+          "additionalProperties": { "enum": ["R", "S"] }
+        }
+      }
+    },
+    "electronSite": {
+      "oneOf": [
+        { "type": "object", "required": ["lone_pair"], "additionalProperties": false, "properties": { "lone_pair": { "$ref": "#/$defs/map" } } },
+        { "type": "object", "required": ["atom"], "additionalProperties": false, "properties": { "atom": { "$ref": "#/$defs/map" } } },
+        { "type": "object", "required": ["bond"], "additionalProperties": false, "properties": { "bond": { "$ref": "#/$defs/pair" } } }
+      ]
+    },
+    "arrow": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/electronSite" },
+        "to": { "$ref": "#/$defs/electronSite" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "from", "to", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^s[0-9]+$" },
+        "from": { "type": "string", "pattern": "^I[0-9]+$" },
+        "to": { "type": "string", "pattern": "^I[0-9]+$" },
+        "kind": { "enum": ["irc", "scan", "summary"] },
+        "approach": { "type": "boolean", "default": false },
+        "departure": { "type": "boolean", "default": false },
+        "hints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "forming": { "type": "array", "items": { "$ref": "#/$defs/pair" } },
+            "breaking": { "type": "array", "items": { "$ref": "#/$defs/pair" } },
+            "collinear": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 3, "maxItems": 3 },
+            "anti_periplanar": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 4, "maxItems": 4 }
+          }
+        },
+        "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" }, "description": "Hand-written arrows until automatic derivation lands (ADR-04)" }
+      }
+    }
+  }
+}
