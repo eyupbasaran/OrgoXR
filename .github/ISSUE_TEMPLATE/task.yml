@@ -1,0 +1,40 @@
+name: WBS task
+description: A task from docs/plan/01-wbs.md
+title: "T"
+labels: ["task"]
+body:
+  - type: input
+    id: wbs
+    attributes:
+      label: WBS ID
+      placeholder: T2.2.3
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: What has to be done, from the WBS.
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Owner and estimate
+      placeholder: E 1.0 FD
+  - type: input
+    id: weeks
+    attributes:
+      label: Weeks
+      placeholder: W3
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      placeholder: "#12, ADR-03"
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

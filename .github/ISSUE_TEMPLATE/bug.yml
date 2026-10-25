@@ -1,0 +1,33 @@
+name: Bug
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - pipeline
+        - client (Quest)
+        - client (desktop)
+        - schema / validators
+        - docs
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Quest 3 + Browser 152.1, or WSL2 Ubuntu 24.04; commit abc1234
