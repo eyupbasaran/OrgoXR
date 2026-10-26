@@ -39,6 +39,7 @@ from ase.io import read, write
 
 from orgoxr import definitions, structures, xtb
 from orgoxr.analysis import bonds
+from orgoxr.animation import timing
 from orgoxr.paths import complexes, engine, irc, ts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -186,16 +187,13 @@ def run_sella(setup: Setup, out: Path, clock: Clock) -> tuple[dict, Atoms, Atoms
                      for name, b in branches.items()}
     report["irc"]["reactant_branch"], report["irc"]["product_branch"] = first, last
 
-    positions = np.concatenate([branches[first].positions[::-1], saddle.atoms.positions[None], branches[last].positions])
-    ts_index = len(branches[first].positions)
+    positions, ts_index = irc.join(branches, saddle.atoms, first)
     with clock("single_points"):
         frames = [sp(p) for p in positions]
     energies = np.array([f.energy for f in frames])
     orders = np.array([f.bond_orders for f in frames])
     charges = np.array([f.charges for f in frames])
-    masses = saddle.atoms.get_masses()
-    s = np.concatenate([[0.0], np.cumsum(np.sqrt((np.sum(np.diff(positions, axis=0) ** 2, axis=2) * masses).sum(axis=1)))])
-    s -= s[ts_index]
+    s = timing.irc_coordinate(positions, saddle.atoms.get_masses(), ts_index)
 
     c, o, br = setup.centre, setup.nucleophile, setup.leaving
     bonded = setup.graphs[step.source] | setup.graphs[step.target]
@@ -226,7 +224,8 @@ def run_sella(setup: Setup, out: Path, clock: Clock) -> tuple[dict, Atoms, Atoms
     write(out / "path.extxyz", path_atoms)
     np.savez_compressed(out / "path.npz", numbers=saddle.atoms.numbers, maps=np.array(setup.maps), positions=positions,
                         energies_eV=energies, bond_orders=orders.astype(np.float32), charges=charges.astype(np.float32),
-                        s=s, ts_frame=ts_index)
+                        s=s, ts_frame=ts_index, start_minimum=branches[first].end.atoms.positions,
+                        end_minimum=branches[last].end.atoms.positions)
     return report, saddle.atoms, guess, reactant.atoms, product.atoms
 
 
