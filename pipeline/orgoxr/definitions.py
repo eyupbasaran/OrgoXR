@@ -109,10 +109,25 @@ def _build(raw: dict) -> ReactionDefinition:
     )
 
 
+def _first_h_map(defn: ReactionDefinition) -> int:
+    """The first map number given to a hydrogen that the definition does not number itself."""
+    return 1 + max(max(structures.atom_maps(i.mol), default=0) for i in defn.intermediates.values())
+
+
 def numbered(defn: ReactionDefinition, key: str) -> Chem.Mol:
     """An intermediate with every hydrogen as an atom that carries a stable map number."""
-    first_h_map = 1 + max(max(structures.atom_maps(i.mol), default=0) for i in defn.intermediates.values())
-    return structures.with_numbered_hydrogens(defn.intermediates[key].mol, first_h_map)
+    return structures.with_numbered_hydrogens(defn.intermediates[key].mol, _first_h_map(defn))
+
+
+def spectator_hydrogens(defn: ReactionDefinition) -> dict[int, list[int]]:
+    """Hydrogens the definition does not number itself, grouped by parent: parent map
+    number -> their map numbers. They stay on their parent, so siblings may trade labels."""
+    first = _first_h_map(defn)
+    groups: dict[int, list[int]] = {}
+    for atom in numbered(defn, next(iter(defn.intermediates))).GetAtoms():
+        if atom.GetAtomicNum() == 1 and atom.GetAtomMapNum() >= first:
+            groups.setdefault(atom.GetNeighbors()[0].GetAtomMapNum(), []).append(atom.GetAtomMapNum())
+    return {parent: sorted(maps) for parent, maps in sorted(groups.items())}
 
 
 def atom_order(defn: ReactionDefinition) -> list[tuple[int, str]]:

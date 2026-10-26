@@ -19,6 +19,8 @@ from . import engine
 
 DX = 0.1  # Å·√amu between IRC points
 FMAX = 0.05  # eV/Å: a branch ends when the forces fall below this past the TS
+MAX_TURN = 45.0  # degrees between consecutive IRC steps; a sharper turn means the branch has started to wander
+FLAT = 0.3 / 23.060548  # eV (0.3 kcal/mol): this close to the bottom of a branch counts as the bottom
 
 
 @dataclass
@@ -52,3 +54,33 @@ def follow(ts: Atoms, level: xtb.Level, dx: float = DX, fmax: float = FMAX, step
         branches[direction] = Branch(direction, np.array(positions), np.array(energies), bool(converged), stalled,
                                      engine.minimize(last, level, fmax=end_fmax))
     return branches
+
+
+def settled(points: np.ndarray, ts: np.ndarray, masses: np.ndarray, energies: np.ndarray, bottom: float) -> int:
+    """How many leading points of a branch (ordered from the TS outward) to keep.
+
+    Far from the TS the energy flattens. There the IRC only drifts, and once the gradient
+    runs out Sella's IRC zigzags before it stalls (S02: turns of 60-170° between steps).
+    Neither belongs in the animation. The branch therefore ends at whichever comes first:
+
+    - the first point within FLAT of `bottom`, the lowest energy the branch reaches,
+      its minimized end included; the approach and departure segments take over from there;
+    - the first turn sharper than MAX_TURN, measured in mass-weighted coordinates like
+      the IRC itself.
+    """
+    q = np.concatenate([ts[None], points]).reshape(len(points) + 1, -1) * np.sqrt(np.repeat(masses, 3))
+    steps = np.diff(q, axis=0)
+    cos = (steps[1:] * steps[:-1]).sum(axis=1) / (np.linalg.norm(steps[1:], axis=1) * np.linalg.norm(steps[:-1], axis=1))
+    sharp = np.nonzero(cos < np.cos(np.radians(MAX_TURN)))[0]
+    low = np.nonzero(energies <= bottom + FLAT)[0]
+    ends = [int(sharp[0]) + 1] if len(sharp) else []
+    ends += [int(low[0]) + 1] if len(low) else []
+    return min(ends, default=len(points))
+
+
+def join(branches: dict[str, Branch], ts: Atoms, reactant_side: str) -> tuple[np.ndarray, int]:
+    """The IRC as one path, reactant end → TS → product end (animation step 2), and the TS index.
+    `reactant_side` is the direction whose end has the step's first intermediate."""
+    first = branches[reactant_side]
+    last = branches["reverse" if reactant_side == "forward" else "forward"]
+    return np.concatenate([first.positions[::-1], ts.positions[None], last.positions]), len(first.positions)
