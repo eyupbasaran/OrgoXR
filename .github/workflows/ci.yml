@@ -21,8 +21,8 @@ jobs:
         run: pip install -e "./pipeline[dev]"
       - name: Run pipeline tests
         run: pytest pipeline
-      - name: Validate reaction definitions
-        run: orgoxr validate content/reactions/*.yaml
+      - name: Validate reaction definitions and lesson packages
+        run: orgoxr validate content/reactions/*.yaml client/tests/fixtures/*/
 
   client:
     name: Client (TypeScript)

@@ -21,7 +21,7 @@ Status values:
 | ADR-03 | TS search and IRC engine: ASE + tblite + Sella primary, pysisyphus fallback; autodE ruled out | Decided (S02, 26 Oct) | G1 |
 | ADR-04 | Arrow derivation and timing | Proposed | G1, timing confirmed W4 |
 | ADR-05 | Density representation and fitting | Proposed | G2 (22 Nov) |
-| ADR-06 | Lesson package and reaction definition formats | Proposed | v0 Fri 30 Oct, v1 G1 |
+| ADR-06 | Lesson package and reaction definition formats | Proposed: package v1 draft out (29 Oct), K to review | v1 G1 |
 | ADR-07 | Repository and workflow | Proposed | G0 |
 | ADR-08 | Validator parity strategy | Proposed | G1 |
 | ADR-09 | Usability study design | Proposed | **Tue 27 Oct** (the ethics package needs it) |
@@ -288,6 +288,15 @@ exercises: [EX-R1-APPROACH, EX-R1-ARROWS, EX-R1-PRODUCT, EX-R1-PROFILE]
 ```
 
 Hydrogens that move (proton transfers, hydride shifts) must carry their own atom-map numbers.
+
+- **Package v1 draft (29 Oct).** `schema/lesson.schema.json` is at `1.0.0-draft.1`, and the SN2 package in `client/tests/fixtures/r1-sn2/` is a real build of it ([01-architecture.md §3](../build/01-architecture.md#3-lesson-package-v1)). It differs from the sketch above in five ways:
+  - one `lesson.bin` with byte offsets, instead of a file per array;
+  - arrows are timed by the progress of an anchor bond, not by frame windows (ADR-04);
+  - `t` is playback time in seconds at 1× speed;
+  - charges, lone pairs and CIP labels are per-atom arrays;
+  - a step's bonds are those of its two intermediates, with their Lewis orders at both ends.
+
+  K reviews it from the client side; it freezes as 1.0.0 at G1.
 
 ## ADR-07 Repository and workflow
 

@@ -24,18 +24,23 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - resample to 150 frames by visual arc length, keeping the TS frame exact.
 
   [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames.
+- **Lesson packages** (`orgoxr.lesson`, `orgoxr.package`, schema v1 draft):
+  - `orgoxr package FILE --frames FRAMES.npz` writes `manifest.json` and `lesson.bin` from a step's frames;
+  - `orgoxr validate` also checks packages (folders), against the schema and for internal consistency.
 
-There is no `orgoxr build` command yet.
+  The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the B1.1 frames.
+
+There is no `orgoxr build` command yet: the compute stages run as the spike scripts below, and `orgoxr package` writes their result. The W3 automation joins them into one command.
 
 ## Setup
 
-The **definition tools** (RDKit, no quantum chemistry) also run on Windows:
+The **definition and package tools** (RDKit, no quantum chemistry) also run on Windows:
 
 ```bash
 python -m venv pipeline/.venv
 pipeline/.venv/Scripts/python -m pip install -e "./pipeline[dev]"
 pipeline/.venv/Scripts/python -m pytest pipeline
-pipeline/.venv/Scripts/orgoxr validate content/reactions/*.yaml
+pipeline/.venv/Scripts/orgoxr validate content/reactions/*.yaml client/tests/fixtures/*/
 ```
 
 On Windows, Smart App Control can block RDKit's freshly installed DLLs the first time they load. A second run works.
@@ -56,6 +61,12 @@ python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
 python -m pytest pipeline             # all tests, including the GFN2-xTB ones (about 15 s)
 python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
 python pipeline/spikes/b11_frames.py  # the S02 path as 150 animation frames (about 5 s)
+```
+
+Then write the SN2 lesson package from those frames, into `client/public/lessons/r1-sn2/`. Add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy.
+
+```bash
+orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b11/frames.npz
 ```
 
 Tests that need tblite and Sella skip themselves where those are missing, as in CI.

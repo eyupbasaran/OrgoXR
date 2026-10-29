@@ -8,6 +8,7 @@ disagree with RDKit, and arrows that point at the wrong things.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import dataclass
@@ -78,6 +79,14 @@ def load(path: str | Path) -> ReactionDefinition:
         lines = [f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errors]
         raise DefinitionError(f"{path} does not match the reaction schema:\n  " + "\n  ".join(lines))
     return _build(raw)
+
+
+def sha256(path: str | Path) -> str:
+    """SHA-256 of a definition as canonical JSON (sorted keys, no whitespace), so that
+    line endings, comments and formatting do not change it."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    canonical = json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _pairs(items: list | None) -> frozenset[Pair]:
