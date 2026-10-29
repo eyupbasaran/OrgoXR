@@ -1,0 +1,174 @@
+"""A lesson's content, from its reaction definition and the computed frames of each
+step: the manifest entries and the frame arrays that `package` writes to disk.
+
+The manifest follows schema/lesson.schema.json. Atoms are rows in map-number
+order, the same in every step. What is not computed yet stays out of the lesson:
+the preferred view and the warped time map (B2.1), arrow bulges and the 2D
+depiction (B2.3), ambient occlusion and density.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from . import __version__, definitions, structures
+from .analysis import arrows
+from .animation import timing
+
+SCHEMA = "orgoxr.lesson/1.0.0-draft.1"
+METHOD = "GFN2-xTB"  # as in orgoxr.xtb, which needs tblite; packaging does not
+EV_KCAL = 23.060548  # kcal/mol per eV
+
+
+@dataclass(frozen=True)
+class StepFrames:
+    """One step's frames as the pipeline computed them, with atoms in map-number order."""
+
+    maps: np.ndarray  # (atoms,) map number of each row
+    positions: np.ndarray  # (frames, atoms, 3), Å
+    energies: np.ndarray  # (frames,), eV
+    bond_orders: np.ndarray  # (frames, atoms, atoms), Wiberg
+    charges: np.ndarray  # (frames, atoms), e
+    s: np.ndarray  # (frames,), reaction coordinate
+    ts_frame: int | None
+    interpolated: np.ndarray  # (frames,), True where geodesic rather than computed
+
+    @classmethod
+    def load(cls, path: str | Path) -> StepFrames:
+        """Frames as the B1.1 script writes them (frames.npz)."""
+        data = np.load(Path(path).expanduser())
+        return cls(maps=data["maps"], positions=data["positions"], energies=data["energies_eV"],
+                   bond_orders=data["bond_orders"], charges=data["charges"], s=data["s"],
+                   ts_frame=int(data["ts_frame"]), interpolated=data["interpolated"])
+
+
+@dataclass(frozen=True)
+class Lesson:
+    """The manifest without `binary`, with only the frame count in each step's `frames`,
+    and the arrays for lesson.bin: step id -> array name -> values in their stored type."""
+
+    manifest: dict
+    arrays: dict[str, dict[str, np.ndarray]]
+
+
+def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
+    """The lesson of the definition at `path`, given the frames of each of its steps."""
+    defn = definitions.load(path)
+    if missing := [step.id for step in defn.steps if step.id not in frames]:
+        raise ValueError(f"no frames for step {', '.join(missing)}")
+    if unknown := sorted(set(frames) - {step.id for step in defn.steps}):
+        raise ValueError(f"the definition has no step {', '.join(unknown)}")
+    order = definitions.atom_order(defn)
+    maps = [number for number, _ in order]
+    numbered = {key: definitions.numbered(defn, key) for key in defn.intermediates}
+    reference = float(frames[defn.steps[0].id].energies[0])  # energies are relative to the lesson's first frame
+    steps, arrays = [], {}
+    for step in defn.steps:
+        entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference)
+        steps.append(entry)
+    manifest = {
+        "schema": SCHEMA,
+        "id": defn.id,
+        "title": defn.title,
+        "module": defn.module,
+        "provenance": {
+            "compiler": f"orgoxr {__version__}",
+            "method": f"{METHOD}/ALPB({defn.solvent})" if defn.solvent else METHOD,
+            "solvent": defn.solvent,
+            "definition_sha256": definitions.sha256(path),
+            "qualitative_energies": True,
+        },
+        "atoms": [{"element": element, "map": number} for number, element in order],
+        "intermediates": [_intermediate(inter, numbered[key], maps) for key, inter in defn.intermediates.items()],
+        "steps": steps,
+    }
+    return Lesson(manifest, arrays)
+
+
+def _intermediate(inter: definitions.Intermediate, mol, maps: list[int]) -> dict:
+    charges, pairs, cip = structures.formal_charges(mol), structures.lone_pairs(mol), structures.cip_labels(inter.mol)
+    return {"id": inter.id, "smiles": inter.smiles, "name": inter.name,
+            "formal_charges": [charges[n] for n in maps], "lone_pairs": [pairs[n] for n in maps],
+            "cip": [cip.get(n) for n in maps]}
+
+
+def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered: dict, reference: float) -> tuple[dict, dict]:
+    _check(step, frames, maps)
+    count, atoms = frames.positions.shape[:2]
+    row = {number: i for i, number in enumerate(maps)}
+
+    # The bonds are those of the two intermediates. Wiberg orders above 0.1 also appear
+    # between atoms that never bond (O···Br reaches 0.12 at the SN2 TS); those stay out.
+    start, end = (structures.bond_orders(numbered[key]) for key in (step.source, step.target))
+    pairs = sorted(tuple(sorted(row[n] for n in pair)) for pair in start.keys() | end.keys())
+    lewis = [(start.get(frozenset((maps[i], maps[j])), 0), end.get(frozenset((maps[i], maps[j])), 0)) for i, j in pairs]
+    roles = [arrows.role(a, b, frames.bond_orders[:, i, j]) for (i, j), (a, b) in zip(pairs, lewis)]
+
+    arrow_entries = []
+    for number, arrow in enumerate(step.arrows, 1):
+        sites = {"from": _site(arrow["from"], row), "to": _site(arrow["to"], row)}
+        try:
+            anchor = arrows.anchor(sites, pairs, roles)
+        except arrows.ArrowError as exc:
+            raise ValueError(f"step {step.id}, arrow {number}: {exc}") from None
+        arrow_entries.append({**sites, "anchor_bond": anchor, "group": 0, "number": number})
+
+    entry = {
+        "id": step.id,
+        "from": step.source,
+        "to": step.target,
+        "kind": step.kind,
+        "qualitative": step.kind != "irc",
+        "ts_frame": frames.ts_frame,
+        "frames": {"count": count},
+        "segments": _segments(frames.interpolated),
+        "bonds": [{"atoms": [i, j], "role": r, "order_start": a, "order_end": b}
+                  for (i, j), r, (a, b) in zip(pairs, roles, lewis)],
+        "arrows": arrow_entries,
+        "focus": _focus(atoms, pairs, roles),
+    }
+    data = {
+        "positions": frames.positions.astype("<f4"),
+        "energy": ((frames.energies - reference) * EV_KCAL).astype("<f4"),
+        "s": frames.s.astype("<f4"),
+        "t": timing.playback_time(count).astype("<f4"),
+        "bond_orders": np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1).astype("<f2"),
+        "charges": frames.charges.astype("<f2"),
+    }
+    return entry, data
+
+
+def _check(step: definitions.Step, frames: StepFrames, maps: list[int]) -> None:
+    if [int(n) for n in frames.maps] != maps:
+        raise ValueError(f"step {step.id}: the frames were computed for another atom order")
+    count, atoms = frames.positions.shape[:2]
+    shapes = {"positions": (count, atoms, 3), "energies": (count,), "bond_orders": (count, atoms, atoms),
+              "charges": (count, atoms), "s": (count,), "interpolated": (count,)}
+    if wrong := [name for name, shape in shapes.items() if getattr(frames, name).shape != shape]:
+        raise ValueError(f"step {step.id}: frame arrays of the wrong shape: {', '.join(wrong)}")
+    if frames.ts_frame is not None and not 0 <= frames.ts_frame < count:
+        raise ValueError(f"step {step.id}: TS frame {frames.ts_frame} is outside the {count} frames")
+
+
+def _site(site: dict, row: dict[int, int]) -> dict:
+    """An electron site of the definition (map numbers) as rows."""
+    (kind, value), = site.items()
+    return {kind: sorted(row[n] for n in value) if kind == "bond" else row[value]}
+
+
+def _segments(interpolated: np.ndarray) -> list[dict]:
+    """The path as runs of computed and of interpolated frames."""
+    flags = np.asarray(interpolated, dtype=bool)
+    starts = [0] + [k for k in range(1, len(flags)) if flags[k] != flags[k - 1]]
+    ends = starts[1:] + [len(flags)]
+    return [{"kind": "path", "start": a, "end": b - 1, "interpolated": bool(flags[a])} for a, b in zip(starts, ends)]
+
+
+def _focus(atoms: int, pairs: list[tuple[int, int]], roles: list[str]) -> list[float]:
+    """1 for atoms in a bond that changes, 0.5 for the atoms bonded to them, 0 for the rest."""
+    reacting = {atom for pair, r in zip(pairs, roles) if r != "spectator" for atom in pair}
+    near = {b for i, j in pairs for a, b in ((i, j), (j, i)) if a in reacting}
+    return [1.0 if k in reacting else 0.5 if k in near else 0.0 for k in range(atoms)]

@@ -56,7 +56,7 @@ pipeline/
     analysis/
       bonds.py          bond graphs from Wiberg orders, cross-checked by distance; clashes; normalized progress per bond
       charges.py        partial charges per frame
-      arrows.py         bond-electron matrices → arrow sets → timing windows
+      arrows.py         bond roles; the anchor bond that times each arrow; later bond-electron matrices → arrow sets (S04)
     animation/
       align.py          relabel equivalent hydrogens; remove global rotation and translation; pin the centre
       timing.py         IRC coordinate and visual arc length; time warping, holds
@@ -64,9 +64,10 @@ pipeline/
       view.py           preferred viewing orientation per step
     depiction.py        2D coordinates aligned across steps; bond drawing hints
     density/            PySCF density and splat fitting (SN2, Diels–Alder)
-    package.py          write and validate the lesson package
+    lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames
+    package.py          write, read and validate lesson packages
     qa/                 automated checks and storyboard renders
-    cli.py              orgoxr build | qa | storyboard
+    cli.py              orgoxr validate | info | package; later build | qa | storyboard
   spikes/               spike and prototype scripts with their checks (S01, S02, B1.1, …)
   tests/
 schema/                 reaction.schema.json, lesson.schema.json
@@ -83,8 +84,9 @@ client/
     interact/           grab / rotate / scale, scrub, arrow drawing
     exercises/          exercise flow and validators (later)
     debug/              performance overlay, frame inspector
-  public/lessons/       built packages (copied by `npm run lessons`; not committed)
+  public/lessons/       built packages, written here by `orgoxr package` (not committed)
   tests/                vitest (unit), Playwright (desktop screenshots)
+    fixtures/r1-sn2/    the SN2 package, committed; CI validates it
 validators/vectors/     golden test vectors shared by Python and TypeScript
 ```
 
@@ -92,48 +94,66 @@ validators/vectors/     golden test vectors shared by Python and TypeScript
 
 One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest holds byte offsets into the binary file, so a lesson loads in two requests and the client decodes straight into typed arrays.
 
-### Manifest (summary of fields)
+- **Source of truth:** [`schema/lesson.schema.json`](../../schema/lesson.schema.json). `orgoxr validate` checks a package against it and against itself: the binary's length and hash, buffer shapes, indices and segments. CI runs it on the committed packages.
+- **Version:** `orgoxr.lesson/1.0.0-draft.1`. K reviews it from the client side, and it freezes as 1.0.0 at G1. After that, only additive changes are allowed.
+- **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson from the B1.1 frames.
+- **Conventions:**
+  - Atoms are indices into `atoms[]`, in atom-map order, the same in every step. Bonds within a step are indices into that step's `bonds[]`.
+  - Units are Å, kcal/mol, seconds and elementary charges.
+  - Energies are relative to the first frame of the first step. With GFN2-xTB they are qualitative: the shape of the profile holds, the numbers do not.
+  - Building the same lesson twice gives the same bytes.
+
+### Manifest
 
 | Field | Content |
 |---|---|
-| `schema`, `id`, `title`, `module`, `provenance` | Version; method (GFN2-xTB/ALPB); input hash; compiler version; `qualitative_energies` |
-| `atoms[]` | Element, atom-map number, display label. The order is fixed for the whole lesson |
-| `intermediates[]` | SMILES, formal charges, lone-pair counts, CIP labels |
+| `schema`, `id`, `title`, `module` | The version; the definition's id, title and module |
+| `provenance` | Compiler version; method (`GFN2-xTB/ALPB(water)`) and solvent; SHA-256 of the definition as canonical JSON, so comments and line endings do not change it; `qualitative_energies` |
+| `binary` | `lesson.bin`, its length and its SHA-256 |
+| `atoms[]` | Element and atom-map number; an optional display label |
+| `intermediates[]` | Id, atom-mapped SMILES and name; per atom, the formal charge, the number of lone pairs and the CIP label (or null) |
 | `steps[]` | One entry per elementary step, with the fields below |
-| `depiction_2d` | 2D coordinates per atom for each intermediate, aligned so atoms keep their place across steps; bond drawing hints (double-bond side, wedge/hash); per step, a base SVG with atoms and unchanged bonds ([ADR-14](#decisions-specific-to-the-build)) |
-| `exercises[]` | Later |
+| `depiction_2d` | *Later (B2.3).* 2D coordinates per atom for each intermediate, aligned so atoms keep their place across steps; bond drawing hints (double-bond side, wedge/hash); per step, a base SVG with atoms and unchanged bonds ([ADR-14](#decisions-specific-to-the-build)) |
+| `exercises[]` | *Later* |
 
 Each entry of `steps[]` contains:
 
 | Field | Content |
 |---|---|
-| `kind` | `irc` \| `scan` \| `summary` |
-| `segments[]` | Ranges of frames: `approach` \| `path` \| `departure` \| `hold` |
-| `frames` | Count, plus offsets of `positions` (float32), `bond_orders` (float16), `charges` (float16), `ao` (float16, 4 SH coefficients per atom per representation), `energy` (float32), `s` (reaction coordinate, float32), `t` (playback time, float32) |
-| `time_map` | Normalized playback time per frame (the time warping) |
-| `ts_frame` | Frame of the transition state |
-| `bonds[]` | Every atom pair whose order exceeds 0.1 anywhere; role (`forming` / `breaking` / `changing` / `spectator`); start and end orders |
-| `arrows[]` | Source (bond or lone pair) → sink (atom or bond); anchor bond for timing; bulge direction in a local frame of the anchor atoms ([04-animation.md §5](04-animation.md#5-curved-arrows)); equivalence group; display number |
-| `focus[]` | Per-atom weight (1 = reactive centre, 0 = far spectator), used by focus mode |
-| `view` | Preferred orientation (quaternion) and pivot for the step |
-| `annotations[]` | TS ‡, intermediate names, short captions |
-| `density` | Optional: keyframes and splat buffers |
+| `id`, `from`, `to`, `kind` | Step id, its two intermediates, and `irc` \| `scan` \| `summary` |
+| `qualitative` | True for scans and summaries; the client badges them |
+| `ts_frame` | Frame of the transition state, or null |
+| `frames` | The frame `count`, and a buffer view (offset, dtype, shape) for each array of the binary layout below |
+| `segments[]` | Consecutive frame ranges that together cover every frame: `approach` \| `path` \| `departure` \| `hold`, each marked computed or `interpolated` |
+| `bonds[]` | Every bond of the step's two intermediates: the atom pair, the role (`forming` / `breaking` / `changing` / `spectator`) and the Lewis order at the start and at the end. Wiberg orders above 0.1 also appear between atoms that never bond (O···Br reaches 0.12 at the SN2 TS), so a pair is listed only if one of the intermediates has the bond. A bond is `changing` when its Lewis order changes between two non-zero values, or when its Wiberg order moves by 0.3 or more. Only the non-spectator bonds are driven by `bond_orders` ([04-animation.md §4](04-animation.md#bonds)) |
+| `arrows[]` | Source (lone pair or bond) → sink (atom or bond); `anchor_bond`, the bond whose normalized progress times the arrow; `group`, the arrow set (sets in different groups are equivalent alternatives, and group 0 is shown by default); display `number`. *Later (B2.3):* `bulge`, its direction in a local frame of three anchor atoms ([04-animation.md §5](04-animation.md#5-curved-arrows)) |
+| `focus[]` | Per atom: 1 in a forming, breaking or changing bond; 0.5 when bonded to such an atom; 0 otherwise. Focus mode tones down the zeros |
+| `view` | *Later (B2.1).* Preferred orientation: a quaternion `[x, y, z, w]` that rotates package coordinates into the view frame (+x right, +y up, +z towards the viewer), and the pivot placed at the centre of the stage |
+| `annotations[]` | Optional captions on frames |
+| `density` | *Later:* keyframes and splat buffers |
 
 ### Binary layout
 
-The data is little-endian, with arrays laid out frame-major.
+The arrays are little-endian and frame-major, one after another for each step. Each starts on a 4-byte boundary, so a view such as `new Float32Array(buffer, offset, length)` needs no copy. Read the f16 arrays as `Uint16Array`, then decode them with three.js `DataUtils.fromHalfFloat` or upload them as `HalfFloatType` textures.
 
-| Array | Size for 200 frames × 30 atoms × 40 bonds |
-|---|---|
-| positions `f32[frames × atoms × 3]` | 72 KB |
-| bond orders `f16[frames × bonds]` | 16 KB |
-| charges `f16[frames × atoms]` | 12 KB |
-| ao `f16[representations × frames × atoms × 4]` | 96 KB (two representations) |
-| energy `f32[frames]` | 1 KB |
+| Array | Type and shape | Unit | SN2 |
+|---|---|---|---|
+| `positions` | f32 [frames, atoms, 3] | Å, with the reactive centre at the origin | 28.8 KB |
+| `energy` | f32 [frames] | kcal/mol | 0.6 KB |
+| `s` | f32 [frames] | Å·√amu for IRC steps, 0 at the TS | 0.6 KB |
+| `t` | f32 [frames] | seconds at 1× speed, 0 at the first frame | 0.6 KB |
+| `bond_orders` | f16 [frames, bonds] | Wiberg | 4.5 KB |
+| `charges` | f16 [frames, atoms] | e | 4.8 KB |
+| `ao` (later) | f16 [representations, frames, atoms, 4] | SH coefficients | — |
 
-That is about 200 KB per step, so a whole lesson without density stays around 1–2 MB. Density adds a few MB for SN2 and Diels–Alder.
+The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB manifest. With approach and departure segments and baked AO, a step of 210 frames × 30 atoms comes to about 200 KB, so a whole lesson without density stays around 1–2 MB. Density adds a few MB for SN2 and Diels–Alder.
 
-The JSON Schema in `schema/lesson.schema.json` is the source of truth. CI validates every built package against it. After v1 (G1), only additive changes are allowed.
+**Not in the SN2 package yet:**
+
+- the preferred view and the warped time map (B2.1); until then, `t` is spread evenly over 3.5 s;
+- arrow bulges and the 2D depiction (B2.3);
+- approach and departure segments (stage 7);
+- AO and density.
 
 ## 4. Client architecture
 
@@ -180,10 +200,10 @@ The loop is `renderer.setAnimationLoop`, at the locked XR frame rate (72 or 90 H
 
 ## 5. Development loop
 
-- **Pipeline.** Run `orgoxr build content/reactions/r1-sn2.yaml`, which writes `client/public/lessons/r1-sn2/`. Run `orgoxr storyboard r1-sn2` to get a contact sheet of key frames.
+- **Pipeline.** For now the compute stages run as the S02 and B1.1 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b11/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
 - **Desktop.** Run `npm run dev` and open Chrome. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
 - **Quest.**
   - USB with developer mode: run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` in Quest Browser.
   - Without developer mode: serve HTTPS on the LAN.
   - Remote debugging via `chrome://inspect`. On-device check at least once a day.
-- **Fixtures.** A tiny SN2 lesson in `client/tests/fixtures/` keeps the client tests independent of the pipeline.
+- **Fixtures.** The SN2 package in `client/tests/fixtures/r1-sn2/` keeps the client independent of the pipeline. It is a real build, rewritten with `--out client/tests/fixtures/r1-sn2` when the pipeline changes; a pipeline test fails once it no longer matches the definition.
