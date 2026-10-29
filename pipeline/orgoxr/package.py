@@ -102,6 +102,8 @@ def validate(folder: str | Path) -> list[str]:
     views: list[tuple[int, int, str]] = []
     for step in manifest["steps"]:
         problems += [f"steps/{step['id']}/{p}" for p in _check_step(step, atoms, set(ids), blob, views)]
+    if "depiction_2d" in manifest:
+        problems += [f"depiction_2d/{p}" for p in _check_depiction(manifest["depiction_2d"], atoms, set(ids), set(step_ids))]
     reach, last = 0, ""
     for start, stop, name in sorted(views):
         if start < reach:
@@ -155,12 +157,32 @@ def _check_step(step: dict, atoms: int, intermediates: set[str], blob: bytes, vi
                 problems.append(f"arrows/{number}/{end}: {value} is not one of the step's bonds")
         if arrow["anchor_bond"] >= len(pairs):
             problems.append(f"arrows/{number}: anchor_bond {arrow['anchor_bond']} is out of range")
+        if "bulge" in arrow:
+            frame = arrow["bulge"]["frame_atoms"]
+            if len(set(frame)) != 3 or max(frame) >= atoms:
+                problems.append(f"arrows/{number}/bulge: frame_atoms {frame} are not three different atoms")
+            if abs(np.linalg.norm(arrow["bulge"]["direction"]) - 1) > 1e-3:
+                problems.append(f"arrows/{number}/bulge: the direction does not have unit length")
     if len(step["focus"]) != atoms:
         problems.append(f"focus: {len(step['focus'])} values for {atoms} atoms")
     if "view" in step and abs(np.linalg.norm(step["view"]["quaternion"]) - 1) > 1e-3:
         problems.append("view: the quaternion does not have unit length")
     if late := [note["frame"] for note in step.get("annotations", []) if note["frame"] >= count]:
         problems.append(f"annotations: frames {late} are past the last frame")
+    return problems
+
+
+def _check_depiction(depiction: dict, atoms: int, intermediates: set[str], steps: set[str]) -> list[str]:
+    problems = []
+    for field, known in (("coords", intermediates), ("stereo", intermediates), ("base_svg", steps)):
+        if unknown := sorted(set(depiction[field]) - known):
+            problems.append(f"{field}: unknown ids {unknown}")
+    for key, coords in depiction["coords"].items():
+        if len(coords) != atoms:
+            problems.append(f"coords/{key}: {len(coords)} entries for {atoms} atoms")
+    for key, hints in depiction["stereo"].items():
+        if bad := [hint["atoms"] for hint in hints if max(hint["atoms"]) >= atoms or hint["atoms"][0] == hint["atoms"][1]]:
+            problems.append(f"stereo/{key}: {bad} are not pairs of atom indices")
     return problems
 
 

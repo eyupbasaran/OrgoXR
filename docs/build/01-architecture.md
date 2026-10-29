@@ -62,7 +62,8 @@ pipeline/
       timing.py         IRC coordinate and visual arc length; time warping, holds
       smooth.py         resampling to 150 frames; smoothing
       view.py           preferred viewing orientation per step
-    depiction.py        2D coordinates aligned across steps; bond drawing hints
+      curves.py         curved-arrow anchors and Bézier shape; the bulge side, chosen at the TS
+    depiction.py        2D layout shared by every intermediate; wedges; base SVG per step
     density/            PySCF density and splat fitting (SN2, Diels–Alder)
     lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames
     package.py          write, read and validate lesson packages
@@ -95,7 +96,7 @@ validators/vectors/     golden test vectors shared by Python and TypeScript
 One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest holds byte offsets into the binary file, so a lesson loads in two requests and the client decodes straight into typed arrays.
 
 - **Source of truth:** [`schema/lesson.schema.json`](../../schema/lesson.schema.json). `orgoxr validate` checks a package against it and against itself: the binary's length and hash, buffer shapes, indices and segments. CI runs it on the committed packages.
-- **Version:** `orgoxr.lesson/1.0.0-draft.1`. K reviews it from the client side, and it freezes as 1.0.0 at G1. After that, only additive changes are allowed.
+- **Version:** `orgoxr.lesson/1.0.0-draft.2`. K reviews it from the client side, and it freezes as 1.0.0 at G1. After that, only additive changes are allowed.
 - **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson from the B2.1 frames.
 - **Conventions:**
   - Atoms are indices into `atoms[]`, in atom-map order, the same in every step. Bonds within a step are indices into that step's `bonds[]`.
@@ -113,7 +114,7 @@ One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest 
 | `atoms[]` | Element and atom-map number; an optional display label |
 | `intermediates[]` | Id, atom-mapped SMILES and name; per atom, the formal charge, the number of lone pairs and the CIP label (or null) |
 | `steps[]` | One entry per elementary step, with the fields below |
-| `depiction_2d` | *Later (B2.3).* 2D coordinates per atom for each intermediate, aligned so atoms keep their place across steps; bond drawing hints (double-bond side, wedge/hash); per step, a base SVG with atoms and unchanged bonds ([ADR-14](#decisions-specific-to-the-build)) |
+| `depiction_2d` | The 2D panel ([ADR-14](#decisions-specific-to-the-build)): `size` of the drawing; per intermediate, `coords` of each atom in the same units, y down, or null for a hydrogen left implicit (atoms keep their place through the whole lesson); per intermediate, the `stereo` bonds drawn as wedge or hash, narrow end first; per step, a `base_svg` with every drawn atom and the bonds that stay the same, without charges or wedges. The client draws the changing bonds, wedges, charges and arrows over it. Double-bond sides come with the first lesson that needs them |
 | `exercises[]` | *Later* |
 
 Each entry of `steps[]` contains:
@@ -126,7 +127,7 @@ Each entry of `steps[]` contains:
 | `frames` | The frame `count`, and a buffer view (offset, dtype, shape) for each array of the binary layout below |
 | `segments[]` | Consecutive frame ranges that together cover every frame: `approach` \| `path` \| `departure` \| `hold`, each marked computed or `interpolated` |
 | `bonds[]` | Every bond of the step's two intermediates: the atom pair, the role (`forming` / `breaking` / `changing` / `spectator`) and the Lewis order at the start and at the end. Wiberg orders above 0.1 also appear between atoms that never bond (O···Br reaches 0.12 at the SN2 TS), so a pair is listed only if one of the intermediates has the bond. A bond is `changing` when its Lewis order changes between two non-zero values, or when its Wiberg order moves by 0.3 or more. Only the non-spectator bonds are driven by `bond_orders` ([04-animation.md §4](04-animation.md#bonds)) |
-| `arrows[]` | Source (lone pair or bond) → sink (atom or bond); `anchor_bond`, the bond whose normalized progress times the arrow; `group`, the arrow set (sets in different groups are equivalent alternatives, and group 0 is shown by default); display `number`. *Later (B2.3):* `bulge`, its direction in a local frame of three anchor atoms ([04-animation.md §5](04-animation.md#5-curved-arrows)) |
+| `arrows[]` | Source (lone pair or bond) → sink (atom or bond); `anchor_bond`, the bond whose normalized progress times the arrow; `group`, the arrow set (sets in different groups are equivalent alternatives, and group 0 is shown by default); display `number`; `bulge`, the side it bulges to, chosen at the TS, as a direction in the frame of three atoms (e1 = unit(b − a), e3 = unit(e1 × (c − a)), e2 = e3 × e1). The client rebuilds the arrow on every frame from these and the anchor rules of [04-animation.md §5](04-animation.md#5-curved-arrows) |
 | `focus[]` | Per atom: 1 in a forming, breaking or changing bond; 0.5 when bonded to such an atom; 0 otherwise. Focus mode tones down the zeros |
 | `view` | Preferred orientation ([04-animation.md §6](04-animation.md#6-default-view-and-placement)): a quaternion `[x, y, z, w]` that rotates package coordinates into the view frame (+x right, +y up, +z towards the viewer), and the pivot placed at the centre of the stage, which is the reactive centre at the origin |
 | `annotations[]` | Optional captions on frames |
@@ -150,7 +151,6 @@ The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB m
 
 **Not in the SN2 package yet:**
 
-- arrow bulges and the 2D depiction (B2.3);
 - approach and departure segments (stage 7);
 - AO and density.
 

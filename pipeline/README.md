@@ -23,9 +23,11 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - mass-weighted Kabsch outward from the TS, with the reactive centre pinned;
   - resample to 150 frames by visual arc length, keeping the TS frame exact;
   - tapered Savitzky–Golay smoothing within its four gates;
-  - the time map (slower where bonds change, eased at both ends) and the default view, worked out when the package is written.
+  - the time map (slower where bonds change, eased at both ends) and the default view, worked out when the package is written;
+  - the shape of the curved arrows: the side each one bulges to, chosen at the TS.
 
   [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames, and [B2.1](../docs/build/spikes/b21-smoothing.md) smooths them.
+- **2D depiction** (`orgoxr.depiction`): one layout for the whole lesson, the wedges of each intermediate and a base SVG per step ([B2.3](../docs/build/spikes/b23-arrows-depiction.md)).
 - **Lesson packages** (`orgoxr.lesson`, `orgoxr.package`, schema v1 draft):
   - `orgoxr package FILE --frames FRAMES.npz` writes `manifest.json` and `lesson.bin` from a step's frames;
   - `orgoxr validate` also checks packages (folders), against the schema and for internal consistency.
@@ -70,6 +72,7 @@ Then write the SN2 lesson package from the smoothed frames, into `client/public/
 
 ```bash
 orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz
+python pipeline/spikes/b23_shapes.py   # the arrows and the 2D panel rebuilt from the committed package
 ```
 
 Tests that need tblite and Sella skip themselves where those are missing, as in CI.

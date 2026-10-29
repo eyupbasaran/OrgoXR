@@ -32,7 +32,7 @@ Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline
 | 8 | Join steps. Merge intermediates closer than 0.05 Å RMSD; otherwise insert a 10–20-image geodesic bridge labelled "conformational adjustment (interpolated)". Align step k+1 to step k | — |
 | 9 | Per frame: tblite bond orders and charges with the same solvent; normalized bond progress p; fragment charges; arrow progress | ADR-04 |
 | 10 | Build the time map: importance warping, holds, easing at the boundaries (§3). Store t per frame | `animation.timing.time_map`, run when the package is written; t in seconds at 1× |
-| 11 | Store the preferred view (§6) and each arrow's bulge frame (§5) | `animation.view`, run when the package is written; bulges come with B2.3 |
+| 11 | Store the preferred view (§6) and each arrow's bulge frame (§5) | `animation.view` and `animation.curves`, run when the package is written ([B2.3](spikes/b23-arrows-depiction.md)) |
 | 12 | Write positions (float32) plus per-frame s_IRC, t, energy, bond orders, charges, AO; bonds, arrows, labels and provenance | About 210 frames per step: 150 for the path + 30 approach + 30 departure |
 | 13 | QA: scrub at 0.25× and 2× looking for kinks and flicker; storyboard; instructor sign-off | [07-quality.md](07-quality.md) |
 
@@ -83,7 +83,7 @@ Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline
 
 ### Lone pairs
 
-- Lone pairs are shown only on the atom currently giving electrons. They appear as a lobe pair about 0.6 Å out, along the VSEPR direction, or pointing at the electrophile for a bare anion.
+- Lone pairs are shown only on the atom currently giving electrons. The pair being given appears as a lobe pair where its arrow starts: about 0.6 Å out, perpendicular to the line to the atom it attacks, on the side the arrow bulges (§5).
 - They fade as they are used. At most 8 lobes at a time.
 
 ### Transition state
@@ -113,19 +113,20 @@ Radii and bond visibility interpolate over 0.4 s with ease-in-out. This is a UI 
 
 | End | Anchor |
 |---|---|
-| Source: lone pair | Atom + 0.6 Å along the lone pair |
+| Source: lone pair | Atom + 0.6 Å along the bulge direction, which for these arrows is perpendicular to the line from the atom to its target. The attacking pair really points at the target, but an arrow started there shrinks to nothing as the bond forms: to 0.04 Å by the end of SN2 ([B2.3](spikes/b23-arrows-depiction.md)) |
 | Source: bond | Bond midpoint + 0.2 Å towards the bulge side |
 | Sink: forming bond | 45% of the way from the source atom to the target |
 | Sink: lone pair being formed | 0.5 Å outside the atom, away from the breaking partner |
+| Sink: bond that gains order | Its midpoint |
 
 - **Shape.** A cubic Bézier from P0 to P3, with chord d and length L = |d|:
   - P1 = P0 + 0.33d + h·n̂ and P2 = P0 + 0.67d + h·n̂;
   - h = clamp(0.35L, 0.3 Å, 1.0 Å);
-  - for a lone-pair source, P1 = P0 + 0.4L·û, where û is the lone-pair direction.
+  - for a lone-pair source, P1 = P0 + 0.4L·n̂, a first leg straight out from the pair.
 - **Bulge direction n̂** is chosen in the pipeline, at the TS:
-  - Try 24 rotations about the chord.
+  - Try 24 rotations about the chord; for a lone-pair source, about the line from the atom to its target.
   - Score each by clearance from the atom spheres along 24 samples of the curve, plus a preference for bulging away from the core and for being seen in profile.
-  - Store the winner in a local frame attached to the anchor atoms. The arrow then moves with the atoms but never jitters.
+  - Store the winner in a local frame of three atoms: the anchor bond's two atoms, plus the neighbour of either that stays furthest from their axis, heavy atoms first (a hydrogen would spin with its rotor). The arrow then moves with the atoms but never jitters.
   - In cyclic steps (Diels–Alder, hydroboration, bromonium), all arrows bulge outward from the ring centroid, with one rotation sense.
 - **Rendering**, with no allocation per frame:
   - One static tube mesh per arrow slot, with attributes for position along the curve and for angle. The vertex shader evaluates the Bézier and its frame from four control-point uniforms.

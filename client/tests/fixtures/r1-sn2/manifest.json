@@ -1,5 +1,5 @@
 {
-  "schema": "orgoxr.lesson/1.0.0-draft.1",
+  "schema": "orgoxr.lesson/1.0.0-draft.2",
   "id": "r1-sn2-2-bromobutane-hydroxide",
   "title": "SN2: (S)-2-bromobutane + hydroxide",
   "module": "R1",
@@ -87,11 +87,70 @@
         {"atoms": [5, 15], "role": "spectator", "order_start": 1, "order_end": 1}
       ],
       "arrows": [
-        {"from": {"lone_pair": 5}, "to": {"atom": 1}, "anchor_bond": 6, "group": 0, "number": 1},
-        {"from": {"bond": [1, 2]}, "to": {"atom": 2}, "anchor_bond": 4, "group": 0, "number": 2}
+        {
+          "from": {"lone_pair": 5},
+          "to": {"atom": 1},
+          "anchor_bond": 6,
+          "bulge": {"frame_atoms": [1, 5, 3], "direction": [0.0, 0.7025, -0.7117]},
+          "group": 0,
+          "number": 1
+        },
+        {
+          "from": {"bond": [1, 2]},
+          "to": {"atom": 2},
+          "anchor_bond": 4,
+          "bulge": {"frame_atoms": [1, 2, 3], "direction": [0.0, 0.6991, 0.7151]},
+          "group": 0,
+          "number": 2
+        }
       ],
       "focus": [0.5, 1.0, 1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5],
       "view": {"quaternion": [0.02268, 0.780869, -0.020917, 0.623933], "pivot": [0.0, 0.0, 0.0]}
     }
-  ]
+  ],
+  "depiction_2d": {
+    "size": [133.0, 135.0],
+    "coords": {
+      "I0": [
+        [52.36, 115.26],
+        [73.83, 78.07],
+        [116.77, 78.07],
+        [73.83, 35.13],
+        [111.01, 13.66],
+        [30.89, 78.07],
+        null,
+        null,
+        null,
+        [95.3, 115.26],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "I1": [
+        [52.36, 115.26],
+        [73.83, 78.07],
+        [116.77, 78.07],
+        [73.83, 35.13],
+        [111.01, 13.66],
+        [30.89, 78.07],
+        null,
+        null,
+        null,
+        [95.3, 115.26],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "stereo": {"I0": [{"atoms": [1, 9], "style": "hash"}], "I1": [{"atoms": [1, 9], "style": "hash"}]},
+    "base_svg": {
+      "s1": "<?xml version='1.0' encoding='iso-8859-1'?>\n<svg version='1.1' baseProfile='full'\n              xmlns='http://www.w3.org/2000/svg'\n                      xmlns:rdkit='http://www.rdkit.org/xml'\n                      xmlns:xlink='http://www.w3.org/1999/xlink'\n                  xml:space='preserve'\nwidth='133px' height='135px' viewBox='0 0 133 135'>\n<!-- END OF HEADER -->\n<path class='bond-0 atom-0 atom-1' d='M 52.4,115.3 L 73.8,78.1' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-1 atom-1 atom-3' d='M 73.8,78.1 L 73.8,35.1' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-2 atom-3 atom-4' d='M 73.8,35.1 L 111.0,13.7' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path d='M 72.8,79.9 L 73.8,78.1 L 73.8,75.9' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path d='M 73.8,37.3 L 73.8,35.1 L 75.7,34.1' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path class='atom-2' d='M 110.4 77.8\nQ 111.6 78.1, 112.2 78.8\nQ 112.8 79.5, 112.8 80.6\nQ 112.8 82.2, 111.7 83.2\nQ 110.6 84.2, 108.6 84.2\nL 104.5 84.2\nL 104.5 72.0\nL 108.1 72.0\nQ 110.2 72.0, 111.2 72.8\nQ 112.3 73.7, 112.3 75.2\nQ 112.3 77.1, 110.4 77.8\nM 106.1 73.4\nL 106.1 77.2\nL 108.1 77.2\nQ 109.3 77.2, 109.9 76.7\nQ 110.6 76.2, 110.6 75.2\nQ 110.6 73.4, 108.1 73.4\nL 106.1 73.4\nM 108.6 82.8\nQ 109.8 82.8, 110.4 82.2\nQ 111.1 81.6, 111.1 80.6\nQ 111.1 79.6, 110.4 79.1\nQ 109.7 78.6, 108.3 78.6\nL 106.1 78.6\nL 106.1 82.8\nL 108.6 82.8\n' fill='#000000'/>\n<path class='atom-2' d='M 115.5 75.3\nL 115.7 76.5\nQ 116.7 75.2, 118.2 75.2\nQ 118.6 75.2, 119.3 75.3\nL 119.0 76.8\nQ 118.3 76.6, 117.9 76.6\nQ 117.2 76.6, 116.7 76.9\nQ 116.2 77.2, 115.8 77.8\nL 115.8 84.2\nL 114.2 84.2\nL 114.2 75.3\nL 115.5 75.3\n' fill='#000000'/>\n<path class='atom-5' d='M 13.3 72.1\nL 14.9 72.1\nL 14.9 77.2\nL 21.2 77.2\nL 21.2 72.1\nL 22.8 72.1\nL 22.8 84.2\nL 21.2 84.2\nL 21.2 78.6\nL 14.9 78.6\nL 14.9 84.2\nL 13.3 84.2\nL 13.3 72.1\n' fill='#000000'/>\n<path class='atom-5' d='M 25.3 78.1\nQ 25.3 75.2, 26.8 73.6\nQ 28.2 71.9, 30.9 71.9\nQ 33.6 71.9, 35.0 73.6\nQ 36.5 75.2, 36.5 78.1\nQ 36.5 81.1, 35.0 82.7\nQ 33.6 84.4, 30.9 84.4\nQ 28.2 84.4, 26.8 82.7\nQ 25.3 81.1, 25.3 78.1\nM 30.9 83.0\nQ 32.7 83.0, 33.7 81.8\nQ 34.8 80.5, 34.8 78.1\nQ 34.8 75.7, 33.7 74.5\nQ 32.7 73.3, 30.9 73.3\nQ 29.0 73.3, 28.0 74.5\nQ 27.0 75.7, 27.0 78.1\nQ 27.0 80.6, 28.0 81.8\nQ 29.0 83.0, 30.9 83.0\n' fill='#000000'/>\n<path class='atom-6' d='M 90.5 109.2\nL 92.2 109.2\nL 92.2 114.3\nL 98.4 114.3\nL 98.4 109.2\nL 100.1 109.2\nL 100.1 121.3\nL 98.4 121.3\nL 98.4 115.7\nL 92.2 115.7\nL 92.2 121.3\nL 90.5 121.3\nL 90.5 109.2\n' fill='#000000'/>\n</svg>\n"
+    }
+  }
 }
