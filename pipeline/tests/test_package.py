@@ -51,7 +51,10 @@ def test_sn2_package_round_trips_and_validates(tmp_path):
     assert frames["count"] == 12 and stored.manifest["steps"][0]["ts_frame"] == 6
     assert all(view["offset"] % 4 == 0 for name, view in frames.items() if name != "count")
     assert stored.arrays["s1"]["energy"][0] == 0.0  # kcal/mol from the first frame
-    assert np.isclose(stored.arrays["s1"]["t"][-1], 3.5)
+    t = stored.arrays["s1"]["t"]
+    assert t[0] == 0 and np.isclose(t[-1], 3.5) and np.all(np.diff(t) > 0)
+    orientation = stored.manifest["steps"][0]["view"]
+    assert np.isclose(np.linalg.norm(orientation["quaternion"]), 1.0, atol=1e-5) and orientation["pivot"] == [0.0, 0.0, 0.0]
 
 
 def test_the_same_inputs_give_the_same_bytes(tmp_path):

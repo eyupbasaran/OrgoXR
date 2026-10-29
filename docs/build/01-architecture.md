@@ -96,7 +96,7 @@ One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest 
 
 - **Source of truth:** [`schema/lesson.schema.json`](../../schema/lesson.schema.json). `orgoxr validate` checks a package against it and against itself: the binary's length and hash, buffer shapes, indices and segments. CI runs it on the committed packages.
 - **Version:** `orgoxr.lesson/1.0.0-draft.1`. K reviews it from the client side, and it freezes as 1.0.0 at G1. After that, only additive changes are allowed.
-- **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson from the B1.1 frames.
+- **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson from the B2.1 frames.
 - **Conventions:**
   - Atoms are indices into `atoms[]`, in atom-map order, the same in every step. Bonds within a step are indices into that step's `bonds[]`.
   - Units are Å, kcal/mol, seconds and elementary charges.
@@ -128,7 +128,7 @@ Each entry of `steps[]` contains:
 | `bonds[]` | Every bond of the step's two intermediates: the atom pair, the role (`forming` / `breaking` / `changing` / `spectator`) and the Lewis order at the start and at the end. Wiberg orders above 0.1 also appear between atoms that never bond (O···Br reaches 0.12 at the SN2 TS), so a pair is listed only if one of the intermediates has the bond. A bond is `changing` when its Lewis order changes between two non-zero values, or when its Wiberg order moves by 0.3 or more. Only the non-spectator bonds are driven by `bond_orders` ([04-animation.md §4](04-animation.md#bonds)) |
 | `arrows[]` | Source (lone pair or bond) → sink (atom or bond); `anchor_bond`, the bond whose normalized progress times the arrow; `group`, the arrow set (sets in different groups are equivalent alternatives, and group 0 is shown by default); display `number`. *Later (B2.3):* `bulge`, its direction in a local frame of three anchor atoms ([04-animation.md §5](04-animation.md#5-curved-arrows)) |
 | `focus[]` | Per atom: 1 in a forming, breaking or changing bond; 0.5 when bonded to such an atom; 0 otherwise. Focus mode tones down the zeros |
-| `view` | *Later (B2.1).* Preferred orientation: a quaternion `[x, y, z, w]` that rotates package coordinates into the view frame (+x right, +y up, +z towards the viewer), and the pivot placed at the centre of the stage |
+| `view` | Preferred orientation ([04-animation.md §6](04-animation.md#6-default-view-and-placement)): a quaternion `[x, y, z, w]` that rotates package coordinates into the view frame (+x right, +y up, +z towards the viewer), and the pivot placed at the centre of the stage, which is the reactive centre at the origin |
 | `annotations[]` | Optional captions on frames |
 | `density` | *Later:* keyframes and splat buffers |
 
@@ -141,7 +141,7 @@ The arrays are little-endian and frame-major, one after another for each step. E
 | `positions` | f32 [frames, atoms, 3] | Å, with the reactive centre at the origin | 28.8 KB |
 | `energy` | f32 [frames] | kcal/mol | 0.6 KB |
 | `s` | f32 [frames] | Å·√amu for IRC steps, 0 at the TS | 0.6 KB |
-| `t` | f32 [frames] | seconds at 1× speed, 0 at the first frame | 0.6 KB |
+| `t` | f32 [frames] | seconds at 1× speed, 0 at the first frame: the time map, slower where bonds change and eased at both ends | 0.6 KB |
 | `bond_orders` | f16 [frames, bonds] | Wiberg | 4.5 KB |
 | `charges` | f16 [frames, atoms] | e | 4.8 KB |
 | `ao` (later) | f16 [representations, frames, atoms, 4] | SH coefficients | — |
@@ -150,7 +150,6 @@ The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB m
 
 **Not in the SN2 package yet:**
 
-- the preferred view and the warped time map (B2.1); until then, `t` is spread evenly over 3.5 s;
 - arrow bulges and the 2D depiction (B2.3);
 - approach and departure segments (stage 7);
 - AO and density.
@@ -200,7 +199,7 @@ The loop is `renderer.setAnimationLoop`, at the locked XR frame rate (72 or 90 H
 
 ## 5. Development loop
 
-- **Pipeline.** For now the compute stages run as the S02 and B1.1 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b11/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
+- **Pipeline.** For now the compute stages run as the S02, B1.1 and B2.1 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
 - **Desktop.** Run `npm run dev` and open Chrome. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
 - **Quest.**
   - USB with developer mode: run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` in Quest Browser.
