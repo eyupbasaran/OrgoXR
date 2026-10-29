@@ -17,18 +17,20 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - bond graphs, Wiberg bond orders and charges on every point.
 
   [Spike S02](../docs/build/spikes/s02-sn2.md) runs them on SN2.
-- **Animation steps 2–5** (`orgoxr.animation`, with `paths.irc.settled` and `paths.segments`):
+- **Animation steps 2–6, 10 and 11** (`orgoxr.animation`, with `paths.irc.settled` and `paths.segments`):
   - cut the stalled IRC tails;
   - relabel equivalent hydrogens;
   - mass-weighted Kabsch outward from the TS, with the reactive centre pinned;
-  - resample to 150 frames by visual arc length, keeping the TS frame exact.
+  - resample to 150 frames by visual arc length, keeping the TS frame exact;
+  - tapered Savitzky–Golay smoothing within its four gates;
+  - the time map (slower where bonds change, eased at both ends) and the default view, worked out when the package is written.
 
-  [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames.
+  [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames, and [B2.1](../docs/build/spikes/b21-smoothing.md) smooths them.
 - **Lesson packages** (`orgoxr.lesson`, `orgoxr.package`, schema v1 draft):
   - `orgoxr package FILE --frames FRAMES.npz` writes `manifest.json` and `lesson.bin` from a step's frames;
   - `orgoxr validate` also checks packages (folders), against the schema and for internal consistency.
 
-  The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the B1.1 frames.
+  The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the B2.1 frames.
 
 There is no `orgoxr build` command yet: the compute stages run as the spike scripts below, and `orgoxr package` writes their result. The W3 automation joins them into one command.
 
@@ -61,12 +63,13 @@ python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
 python -m pytest pipeline             # all tests, including the GFN2-xTB ones (about 15 s)
 python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
 python pipeline/spikes/b11_frames.py  # the S02 path as 150 animation frames (about 5 s)
+python pipeline/spikes/b21_smooth.py  # those frames smoothed, with the time map and view checked (about 4 s)
 ```
 
-Then write the SN2 lesson package from those frames, into `client/public/lessons/r1-sn2/`. Add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy.
+Then write the SN2 lesson package from the smoothed frames, into `client/public/lessons/r1-sn2/`. Add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy.
 
 ```bash
-orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b11/frames.npz
+orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz
 ```
 
 Tests that need tblite and Sella skip themselves where those are missing, as in CI.

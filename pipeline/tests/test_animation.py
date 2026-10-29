@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from orgoxr import definitions
-from orgoxr.animation import align, smooth, timing
+from orgoxr.animation import align, smooth, timing, view
 
 SN2 = Path(__file__).resolve().parents[2] / "content" / "reactions" / "r1-sn2.yaml"
 
@@ -65,3 +65,79 @@ def test_sn2_centre_and_spectator_hydrogens():
     defn = definitions.load(SN2)
     assert align.reactive_centre(defn.steps[0], dict(definitions.atom_order(defn))) == [2]
     assert definitions.spectator_hydrogens(defn) == {1: [7, 8, 9], 2: [10], 4: [11, 12], 5: [13, 14, 15], 6: [16]}
+
+
+def _noisy_bump(count: int = 61, ts_frame: int = 30, noise: float = 0.002) -> np.ndarray:
+    """Two atoms: the first rises to a peak at the TS frame, the second drifts along x; both a little noisy."""
+    k = np.arange(count)
+    clean = np.zeros((count, 2, 3))
+    clean[:, 0, 1] = 1 - ((k - ts_frame) / ts_frame) ** 2
+    clean[:, 1, 0] = 0.02 * k
+    return clean + np.random.default_rng(5).normal(scale=noise, size=clean.shape)
+
+
+def test_taper_is_zero_on_the_anchors_and_ramps_up():
+    weights = smooth.taper(12, [0, 6, 11], ramp=5)
+    assert np.allclose(weights, [0, 0.2, 0.4, 0.6, 0.4, 0.2, 0, 0.2, 0.4, 0.4, 0.2, 0])
+
+
+def test_tapered_smoothing_removes_noise_and_keeps_the_anchors():
+    frames = _noisy_bump()
+    out = smooth.tapered(frames, ts_frame=30)
+    for k in (0, 30, 60):
+        assert np.array_equal(out[k], frames[k])
+    clean = _noisy_bump(noise=0.0)
+    middle = list(range(8, 23)) + list(range(38, 53))  # away from the anchors, where the filter acts fully
+    assert np.abs(out[middle] - clean[middle]).std() < 0.7 * np.abs(frames[middle] - clean[middle]).std()
+
+
+def test_smoothing_passes_its_gates_or_leaves_the_frames_alone():
+    frames = _noisy_bump()
+    height = lambda positions: float(positions[0, 1])  # a stand-in energy (eV) that peaks at the TS
+    result = smooth.smooth(frames, 30, [height(p) for p in frames], height)
+    assert result.window == smooth.WINDOW and all(ok for ok, _ in result.gates.values())
+
+    calls = []
+    def changed(positions):  # 1 eV for any frame that smoothing moved: every window fails
+        calls.append(1)
+        return 0.0 if any(np.array_equal(positions, f) for f in frames) else 1.0
+    result = smooth.smooth(frames, 30, np.zeros(len(frames)), changed)
+    assert result.window == 0 and np.array_equal(result.frames, frames)
+    assert len(calls) == 2 * len(frames)  # windows 9 and 5 were tried
+    assert not result.gates["energy_kcal"][0] and not result.gates["highest_frame"][0]
+
+
+def test_time_map_slows_where_bonds_change_and_eases_the_ends():
+    k = np.arange(150)
+    forming = 1 / (1 + np.exp(-(k - 90) / 6))  # a bond that forms around frame 90
+    t = timing.time_map(forming[:, None])
+    dt = np.diff(t)
+    assert t[0] == 0 and np.isclose(t[-1], timing.PATH_SECONDS) and np.all(dt > 0)
+    cruising = (t[:-1] >= timing.EASE_SECONDS) & (t[1:] <= t[-1] - timing.EASE_SECONDS)
+    assert 80 <= np.argmax(np.where(cruising, dt, 0)) <= 100
+    assert 2.5 < dt[cruising].max() / dt[cruising].min() <= 1 + timing.WARP + 1e-9
+    assert dt[0] > dt[cruising].max() and dt[-1] > dt[cruising].min()  # slow at the very start and end
+
+
+def test_time_map_without_changing_bonds_only_eases():
+    dt = np.diff(timing.time_map(np.zeros((40, 0))))
+    assert np.allclose(dt, dt[::-1]) and np.allclose(dt[15:25], dt[20])
+
+
+def test_easing_with_half_ramps_is_the_documented_ease_in_out():
+    played = np.array([0.1, 0.25, 0.5, 0.75, 0.9])
+    reached = np.where(played <= 0.5, 2 * played ** 2, 1 - 2 * (1 - played) ** 2)  # 04-animation §3
+    assert np.allclose(timing._eased(reached, 0.5), played)
+
+
+def test_default_view_puts_the_incoming_group_left_and_the_motion_in_the_image_plane():
+    axis, side = np.array([1.0, 2.0, 2.0]) / 3, np.array([2.0, 1.0, -2.0]) / 3  # orthonormal
+    k = np.linspace(0.0, 1.0, 20)[:, None]
+    frames = np.stack([(-3 + k) * axis, 0 * k * axis, (2 + 2 * k) * axis,  # nucleophile, centre, leaving group
+                       side + (0.5 - k) * axis, -side + (0.5 - k) * axis, 0.3 * side + 2 * np.cross(axis, side) + 0 * k], axis=1)
+    quaternion = view.default_view(frames, core=[0, 1, 2, 3, 4], left=[0])
+    turn = Rotation.from_quat(quaternion)
+    assert np.isclose(np.linalg.norm(quaternion), 1.0)
+    assert np.allclose(turn.apply(axis), [1, 0, 0], atol=1e-6)  # horizontal, the nucleophile on the left
+    assert np.isclose(abs(turn.apply(side)[1]), 1.0, atol=1e-6)  # the substituents stay in the image plane
+    assert turn.apply(frames[0, 5])[1] > 0  # the rest of the molecule (atom 5) above

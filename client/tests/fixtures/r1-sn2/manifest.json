@@ -13,7 +13,7 @@
   "binary": {
     "uri": "lesson.bin",
     "byte_length": 39900,
-    "sha256": "f67a3d66c35ac61e3dcd149f762a7bd6bc2441db60a134dbbec24e7dd38b5c49"
+    "sha256": "37b42f635912f93c67685435eb97bcbd89d193074972804d2a4c7035cf99f2c6"
   },
   "atoms": [
     {"element": "C", "map": 1},
@@ -90,7 +90,8 @@
         {"from": {"lone_pair": 5}, "to": {"atom": 1}, "anchor_bond": 6, "group": 0, "number": 1},
         {"from": {"bond": [1, 2]}, "to": {"atom": 2}, "anchor_bond": 4, "group": 0, "number": 2}
       ],
-      "focus": [0.5, 1.0, 1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
+      "focus": [0.5, 1.0, 1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5],
+      "view": {"quaternion": [0.02268, 0.780869, -0.020917, 0.623933], "pivot": [0.0, 0.0, 0.0]}
     }
   ]
 }
