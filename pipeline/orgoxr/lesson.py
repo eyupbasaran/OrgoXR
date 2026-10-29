@@ -2,9 +2,10 @@
 step: the manifest entries and the frame arrays that `package` writes to disk.
 
 The manifest follows schema/lesson.schema.json. Atoms are rows in map-number
-order, the same in every step. The time map and the default view are worked out
-here, from the frames. What is not computed yet stays out of the lesson: arrow
-bulges and the 2D depiction (B2.3), ambient occlusion and density.
+order, the same in every step. The time map, the default view and the shape of
+the arrows are worked out here, from the frames, and so is the 2D depiction,
+from the definition. What is not computed yet stays out of the lesson: ambient
+occlusion and density.
 """
 
 from __future__ import annotations
@@ -13,12 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from rdkit import Chem
+from scipy.spatial.transform import Rotation
 
-from . import __version__, definitions, structures
+from . import __version__, definitions, depiction, structures
 from .analysis import arrows
-from .animation import timing, view
+from .animation import curves, timing, view
 
-SCHEMA = "orgoxr.lesson/1.0.0-draft.1"
+SCHEMA = "orgoxr.lesson/1.0.0-draft.2"
 METHOD = "GFN2-xTB"  # as in orgoxr.xtb, which needs tblite; packaging does not
 EV_KCAL = 23.060548  # kcal/mol per eV
 
@@ -69,6 +72,7 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
     for step in defn.steps:
         entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference)
         steps.append(entry)
+    drawing = depiction.depict(defn)
     manifest = {
         "schema": SCHEMA,
         "id": defn.id,
@@ -84,6 +88,8 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         "atoms": [{"element": element, "map": number} for number, element in order],
         "intermediates": [_intermediate(inter, numbered[key], maps) for key, inter in defn.intermediates.items()],
         "steps": steps,
+        "depiction_2d": {"size": drawing.size, "coords": {key: drawing.coords for key in defn.intermediates},
+                         "stereo": drawing.stereo, "base_svg": drawing.base_svg},
     }
     return Lesson(manifest, arrays)
 
@@ -107,21 +113,21 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     lewis = [(start.get(frozenset((maps[i], maps[j])), 0), end.get(frozenset((maps[i], maps[j])), 0)) for i, j in pairs]
     roles = [arrows.role(a, b, frames.bond_orders[:, i, j]) for (i, j), (a, b) in zip(pairs, lewis)]
 
-    arrow_entries = []
+    sites, anchors = [], []
     for number, arrow in enumerate(step.arrows, 1):
-        sites = {"from": _site(arrow["from"], row), "to": _site(arrow["to"], row)}
+        sites.append({"from": _site(arrow["from"], row), "to": _site(arrow["to"], row)})
         try:
-            anchor = arrows.anchor(sites, pairs, roles)
+            anchors.append(arrows.anchor(sites[-1], pairs, roles))
         except arrows.ArrowError as exc:
             raise ValueError(f"step {step.id}, arrow {number}: {exc}") from None
-        arrow_entries.append({**sites, "anchor_bond": anchor, "group": 0, "number": number})
 
     focus = _focus(atoms, pairs, roles)
     orders = np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1)
     changing = [k for k, r in enumerate(roles) if r != "spectator"]
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
-    left = _atoms(arrow_entries[0]["from"]) if arrow_entries else []  # the first arrow starts at the incoming group
+    left = _atoms(sites[0]["from"]) if sites else []  # the first arrow starts at the incoming group
     quaternion = view.default_view(frames.positions, core, left)
+    arrow_entries = _arrows(sites, anchors, frames, pairs, core, quaternion, numbered[step.source], maps)
     entry = {
         "id": step.id,
         "from": step.source,
@@ -136,7 +142,7 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "arrows": arrow_entries,
         "focus": focus,
         # the pivot is the reactive centre, which B1.1 pins at the origin
-        "view": {"quaternion": [round(float(q), 6) for q in quaternion], "pivot": [0.0, 0.0, 0.0]},
+        "view": {"quaternion": _rounded(quaternion, 6), "pivot": [0.0, 0.0, 0.0]},
     }
     data = {
         "positions": frames.positions.astype("<f4"),
@@ -147,6 +153,33 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "charges": frames.charges.astype("<f2"),
     }
     return entry, data
+
+
+def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: list[tuple[int, int]],
+            core: list[int], quaternion, source: Chem.Mol, maps: list[int]) -> list[dict]:
+    """Arrow entries with their shape: the bulge, chosen at the TS and stored in a frame of three
+    atoms (04-animation §5)."""
+    here = frames.positions[frames.ts_frame if frames.ts_frame is not None else len(frames.positions) // 2].astype(float)
+    elements = structures.atom_maps(source)
+    numbers = [Chem.GetPeriodicTable().GetAtomicNumber(elements[n]) for n in maps]
+    neighbours = {k: set() for k in range(len(maps))}
+    for i, j in pairs:
+        neighbours[i].add(j)
+        neighbours[j].add(i)
+    viewer = Rotation.from_quat(quaternion).inv().apply([0.0, 0.0, 1.0])  # from the molecule towards the camera
+    entries = []
+    for number, (site, anchor) in enumerate(zip(sites, anchors), 1):
+        pair = pairs[anchor]
+        bulge = curves.bulge(here, numbers, site, pair, core, viewer)
+        frame = curves.frame_atoms(frames.positions, pair, neighbours, numbers)
+        entries.append({**site, "anchor_bond": anchor,
+                        "bulge": {"frame_atoms": frame, "direction": _rounded(curves.axes(here, frame) @ bulge)},
+                        "group": 0, "number": number})
+    return entries
+
+
+def _rounded(vector, digits: int = 4) -> list[float]:
+    return [round(float(v), digits) + 0.0 for v in vector]  # + 0.0 turns -0.0 into 0.0
 
 
 def _check(step: definitions.Step, frames: StepFrames, maps: list[int]) -> None:

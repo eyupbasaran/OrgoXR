@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from orgoxr import definitions
-from orgoxr.animation import align, smooth, timing, view
+from orgoxr.animation import align, curves, smooth, timing, view
 
 SN2 = Path(__file__).resolve().parents[2] / "content" / "reactions" / "r1-sn2.yaml"
 
@@ -141,3 +141,37 @@ def test_default_view_puts_the_incoming_group_left_and_the_motion_in_the_image_p
     assert np.allclose(turn.apply(axis), [1, 0, 0], atol=1e-6)  # horizontal, the nucleophile on the left
     assert np.isclose(abs(turn.apply(side)[1]), 1.0, atol=1e-6)  # the substituents stay in the image plane
     assert turn.apply(frames[0, 5])[1] > 0  # the rest of the molecule (atom 5) above
+
+
+def test_arrow_frame_axes_are_orthonormal_and_turn_with_the_atoms():
+    positions = np.random.default_rng(2).normal(size=(4, 3))
+    basis = curves.axes(positions, [0, 1, 2])
+    assert np.allclose(basis @ basis.T, np.eye(3)) and np.isclose(np.linalg.det(basis), 1.0)
+    turn = Rotation.from_rotvec([0.3, -1.1, 0.5])
+    direction = np.array([0.2, 0.6, -0.77]) / np.linalg.norm([0.2, 0.6, -0.77])
+    moved = curves.axes(turn.apply(positions) + 5.0, [0, 1, 2])
+    assert np.allclose(direction @ moved, turn.apply(direction @ basis))  # stored directions move with the atoms
+
+
+def test_frame_atoms_prefer_a_heavy_neighbour_off_the_axis():
+    frames = np.array([[[0, 0, 0], [2, 0, 0], [0, 1.0, 0], [2.5, 1.4, 0], [3.5, 0.1, 0]]] * 3, dtype=float)
+    numbers = [8, 6, 1, 6, 35]
+    neighbours = {0: {1, 2}, 1: {0, 3, 4}, 2: {0}, 3: {1}, 4: {1}}
+    assert curves.frame_atoms(frames, (0, 1), neighbours, numbers) == [0, 1, 3]
+
+
+def test_arrow_ends_follow_the_anchor_rules():
+    positions = np.array([[0.0, 0, 0], [2.0, 0, 0], [4.0, 0, 0]])  # O, C, Br
+    up = np.array([0.0, 1.0, 0.0])
+    start, end = curves.ends(positions, {"from": {"lone_pair": 0}, "to": {"atom": 1}}, (0, 1), up)
+    assert np.allclose(start, [0, 0.6, 0]) and np.allclose(end, [0.9, 0, 0])  # 0.6 out beside O; 45% of O→C
+    start, end = curves.ends(positions, {"from": {"bond": [1, 2]}, "to": {"atom": 2}}, (1, 2), up)
+    assert np.allclose(start, [3, 0.2, 0]) and np.allclose(end, [4.5, 0, 0])  # bond midpoint + 0.2; 0.5 past Br
+
+
+def test_bulge_keeps_clear_of_atoms_and_faces_the_viewer():
+    positions = np.array([[0.0, 0, 0], [2.0, 0, 0], [0.5, 1.1, 0]])  # O, C, and a bromine where an upward arc would go
+    numbers = [8, 6, 35]
+    arrow = {"from": {"lone_pair": 0}, "to": {"atom": 1}}
+    direction = curves.bulge(positions, numbers, arrow, (0, 1), core=[0, 1], viewer=np.array([0.0, 0.0, 1.0]))
+    assert direction[1] < -0.9  # downwards, in the image plane

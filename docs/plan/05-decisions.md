@@ -289,7 +289,7 @@ exercises: [EX-R1-APPROACH, EX-R1-ARROWS, EX-R1-PRODUCT, EX-R1-PROFILE]
 
 Hydrogens that move (proton transfers, hydride shifts) must carry their own atom-map numbers.
 
-- **Package v1 draft (29 Oct).** `schema/lesson.schema.json` is at `1.0.0-draft.1`, and the SN2 package in `client/tests/fixtures/r1-sn2/` is a real build of it ([01-architecture.md §3](../build/01-architecture.md#3-lesson-package-v1)). It differs from the sketch above in five ways:
+- **Package v1 draft (29 Oct).** `schema/lesson.schema.json` is at `1.0.0-draft.2`, and the SN2 package in `client/tests/fixtures/r1-sn2/` is a real build of it ([01-architecture.md §3](../build/01-architecture.md#3-lesson-package-v1)). It differs from the sketch above in five ways:
   - one `lesson.bin` with byte offsets, instead of a file per array;
   - arrows are timed by the progress of an anchor bond, not by frame windows (ADR-04);
   - `t` is playback time in seconds at 1× speed;
