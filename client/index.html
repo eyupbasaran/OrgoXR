@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OrgoXR</title>
+  </head>
+  <body>
+    <div id="view"></div>
+    <header class="title">
+      <h1 id="lesson-title">OrgoXR</h1>
+      <p id="lesson-subtitle">Loading the lesson…</p>
+    </header>
+    <div class="xr">
+      <button id="enter-xr" hidden>Enter mixed reality</button>
+      <p id="xr-note">Open this page in Quest Browser on Meta Quest 3 for mixed reality.</p>
+    </div>
+    <footer class="controls">
+      <button id="play">Pause</button>
+      <div id="speeds" class="speeds" role="group" aria-label="Speed"></div>
+      <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time along the path" />
+      <output id="clock">0.00 s</output>
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
