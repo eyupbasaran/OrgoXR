@@ -166,7 +166,7 @@ Each elementary step is one of three kinds:
 | FR-P10 | Run correctness gates 1–5 on every built lesson; a failing gate fails the build. Gate 6, the chemistry review, is a recorded human sign-off | Must | O1(b, c); [gates](../build/02-reaction-pipeline.md#3-correctness-gates) | Partly. SN2 passes gates 1–4 in its scripts and tests. Gate 5 checks only the arrow sites until the automatic arrows (W4). Gate 6 pending. The gates move into `orgoxr build` in W3 |
 | FR-P11 | Write the lesson package (a JSON manifest and binary arrays) so that it validates against `schema/lesson.schema.json` v1. Rebuilding from the same inputs gives a byte-identical package | Must | O1(e); ADR-06 | Built (package v1; schema `1.0.0-draft.2`). Frozen as v1 at G1, after K's review |
 | FR-P12 | Build a lesson with one command, `orgoxr build <definition>`. Render a storyboard contact sheet per step, `orgoxr storyboard <lesson>`, for the chemistry review | Must | O1(a); [quality §2](../build/07-quality.md#2-storyboards-every-lesson-build) | W3 (build), W4 (storyboard) |
-| FR-P13 | Benchmark the arrow derivation on ≥ 500 labelled polar steps from mech-USPTO-31K or PMechDB, and compare our steps' arrows with an adjudicated instructor key | Must | O1(f); C4 | Not scheduled. It belongs with the automatic arrows (W4) and the W6 review |
+| FR-P13 | Benchmark the arrow derivation on ≥ 500 labelled polar steps from mech-USPTO-31K or PMechDB, and compare our steps' arrows with an adjudicated instructor key | Must | O1(f); C4 | W10, with the instructor key from the arrow review sheet (FR-X07) |
 | FR-P14 | Join the steps of a multi-step lesson: merge matching intermediates, or insert a short bridge labelled interpolated; align each step to the one before | Must | 04-animation §2 | W5 |
 
 ### 5.2 Lesson playback and rendering (FR-L, owner K)
@@ -194,10 +194,10 @@ Each elementary step is one of three kinds:
 | FR-I02 | Scale the molecule with two hands, both grips or the mouse wheel | Must | Build plan §4 | Built |
 | FR-I03 | Scrub by pinching the handle on the energy curve and sliding, and jump by pinching the curve; the trigger does the same with controllers. On the desktop: a slider and the arrow keys | Must | O2(b, e) | Built, without a separate handle: pinch or pull the trigger on the curve to jump, hold to scrub |
 | FR-I04 | Place the stage on the real desk by hit test or plane detection; recenter everything with one button | Must | Interaction §2–3 | Partly: the stage is placed in front of the viewer, and Recenter works. Desk placement not yet |
-| FR-I05 | Feedback: a hover highlight on whatever would be grabbed; held atoms brighten; with controllers, a haptic pulse on grab and snap and when the handle passes the TS or an intermediate | Must | O2(e); [interaction §4](../build/05-interaction-and-ui.md#4-feedback) | Not scheduled |
+| FR-I05 | Feedback: a hover highlight on whatever would be grabbed; held atoms brighten; with controllers, a haptic pulse on grab and snap and when the handle passes the TS or an intermediate | Must | O2(e); [interaction §4](../build/05-interaction-and-ui.md#4-feedback) | W3 |
 | FR-I06 | Draw arrows by pinch-dragging from an electron source to a sink, snapping to lone pairs, bonds and atoms | Must | O2(e) | W8 |
 | FR-I07 | Exercise interactions: orient the molecule, set a dihedral by grabbing a bond and twisting, bring a reagent in along a direction. Targets get enlarged invisible colliders and commit on release | Must | O3 | W7–W8 |
-| FR-I08 | First-run onboarding: "tap your desk", then ghost hands show grabbing and scrubbing. Each hint disappears once the user has done the action | Should | [Interaction §6](../build/05-interaction-and-ui.md#6-onboarding-first-run) | Not scheduled |
+| FR-I08 | First-run onboarding: "tap your desk", then ghost hands show grabbing and scrubbing. Each hint disappears once the user has done the action | Should | [Interaction §6](../build/05-interaction-and-ui.md#6-onboarding-first-run) | W8, before demo day |
 
 ### 5.4 Panels (FR-U, owner K)
 
@@ -227,8 +227,8 @@ Each elementary step is one of three kinds:
 | FR-X03 | A Python reference and the client's TypeScript validators pass the same shared golden vectors | Must | O3(b), O5(b); ADR-08 | W7 |
 | FR-X04 | Every exercise has the same feedback loop: check → hint (two levels) → retry → the answer after three attempts | Must | Exercise catalog §2 | W7 |
 | FR-X05 | Generate ≥ 20 variants per stereochemistry and conformation type with the RDKit variant generator | Should | O3(c); C2 | W7, with the stereo library. Cut list of the master plan: R/S and Newman types only |
-| FR-X06 | Record attempts, time and hints per exercise on the device, without personal data | Should | Exercise catalog §2 | Not scheduled |
-| FR-X07 | An arrow review tool that logs the reviewer's corrections | Should | Master plan §5 | Not scheduled; a notebook if cut |
+| FR-X06 | Record attempts, time and hints per exercise on the device, without personal data | Should | Exercise catalog §2 | W7 |
+| FR-X07 | An arrow review tool that logs the reviewer's corrections | Should | Master plan §5; O1(f) | W3, in its simplest form: a review sheet generated from the packages, with each arrow's verdict (canonical, accepted alternative or wrong) and any correction. The sheet is also the instructor key for FR-P13 |
 
 ### 5.7 Desktop and web version (FR-W, owner K)
 
@@ -409,4 +409,4 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 draft | 4 Nov 2026 | First version for sign-off: assembled from the plan and build documents, with the build status of W2 |
+| 1.0 draft | 4 Nov 2026 | First version for sign-off: assembled from the plan and build documents, with the build status of W2. The five requirements that had no week (FR-P13, FR-I05, FR-I08, FR-X06, FR-X07) are placed on the [roadmap](../build/06-roadmap.md), within the same capacity |
