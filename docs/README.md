@@ -7,9 +7,10 @@ Planning and research documents for OrgoXR (Koç University, COMP 491, Fall 2026
 Where to start reading:
 
 1. [Build plan](build/README.md) — priorities, quality bar and the document map.
-2. [Roadmap](build/06-roadmap.md) — week by week, per person.
-3. [Reaction pipeline](build/02-reaction-pipeline.md) and [architecture](build/01-architecture.md).
-4. The verification record in [`plan/`](plan/00-master-plan.md) and the [synthesis report](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>), for the evidence behind the decisions.
+2. [Requirements (D1.1)](plan/10-requirements.md) — what the product must do, the reaction list and the acceptance criteria, for sign-off at G1.
+3. [Roadmap](build/06-roadmap.md) — week by week, per person.
+4. [Reaction pipeline](build/02-reaction-pipeline.md) and [architecture](build/01-architecture.md).
+5. The verification record in [`plan/`](plan/00-master-plan.md) and the [synthesis report](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>), for the evidence behind the decisions.
 
 ## Build plan (`build/`)
 
@@ -27,7 +28,7 @@ Where to start reading:
 
 ## Verification record (`plan/`)
 
-This is the earlier planning set. Its decisions (ADRs), the reaction and exercise catalogs, and the dev-environment guide still apply. Its schedule and WBS are superseded by [build/06-roadmap.md](build/06-roadmap.md).
+This is the earlier planning set, plus the requirements document (D1.1). Its decisions (ADRs), the reaction and exercise catalogs, and the dev-environment guide still apply. Its schedule and WBS are superseded by [build/06-roadmap.md](build/06-roadmap.md).
 
 | Document | What it answers |
 |---|---|
@@ -41,6 +42,7 @@ This is the earlier planning set. Its decisions (ADRs), the reaction and exercis
 | [07 Exercise catalog](plan/07-exercise-catalog.md) | Exercise types, validators, tolerances |
 | [08 Dev environment](plan/08-dev-environment.md) | Day-1 actions, pipeline in WSL2, client options, repository layout |
 | [09 Evaluation plan](plan/09-evaluation-plan.md) | Technical evaluation; the parked study and ethics material |
+| [10 Requirements (D1.1)](plan/10-requirements.md) | Functional, non-functional and UI requirements; the reaction list; acceptance criteria; the changes from the proposal and the questions for sign-off |
 
 ## Literature review (`lit-review/`)
 
