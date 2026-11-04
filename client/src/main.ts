@@ -30,6 +30,7 @@ const SCALE = 0.042; // m per Å: SN2 is then about 40 cm across
 const HOLDER = new Vector3(0, 0.05, 0); // m, the molecule above the panel
 const PANEL = new Vector3(0, -0.2, 0.03);
 const PANEL_TILT = -0.32; // rad, turned up towards the eyes
+const HALF_HEIGHT = 0.33; // m: the molecule and the panel, plus room for the page header and the control bar
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -52,23 +53,14 @@ async function main(): Promise<void> {
 
   const camera = new PerspectiveCamera(38, 1, 0.01, 30);
   camera.position.set(0, -0.03, 0.95);
-  // The page can start hidden (a background tab reports a zero-sized window), so follow the container.
-  const resize = () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    if (!width || !height || renderer.xr.isPresenting) return;
-    renderer.setSize(width, height, false); // the stylesheet sizes the canvas
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-  };
-  new ResizeObserver(resize).observe(container);
-  resize();
 
   const lesson = await load(LESSON);
   const step = lesson.steps[0];
   const timeline = new Timeline(step);
   const { manifest } = lesson;
-  const subtitle = `${manifest.provenance.method} · energies qualitative · ${step.frames} frames from the computed IRC`;
+  const kinds = new Set(step.manifest.segments.map((segment) => segment.kind));
+  const route = kinds.has('approach') || kinds.has('departure') ? 'IRC path, with relaxed scans in and out' : 'IRC path';
+  const subtitle = `${manifest.provenance.method} · energies qualitative · ${route}`;
 
   const stage = new Group();
   const holder = new Group();
@@ -92,6 +84,7 @@ async function main(): Promise<void> {
 
   const extent = reachOf(step, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
+  const halfWidth = widthOf(step, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole step
 
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
@@ -118,8 +111,26 @@ async function main(): Promise<void> {
   controls.enableDamping = true;
   controls.minDistance = 0.25;
   controls.maxDistance = 2.5;
-  controls.update();
-  controls.saveState();
+  // Fit the whole step, from the far reactants to the far products, and the panel, into the window.
+  // The page can start hidden (a background tab reports a zero-sized window), so follow the container.
+  const fit = () => {
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const distance = Math.max(halfWidth / (tan * camera.aspect), HALF_HEIGHT / tan, 0.6);
+    camera.position.set(controls.target.x, controls.target.y + 0.055, distance);
+    controls.update();
+    controls.saveState();
+  };
+  const resize = () => {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (!width || !height || renderer.xr.isPresenting) return;
+    renderer.setSize(width, height, false); // the stylesheet sizes the canvas
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    fit();
+  };
+  new ResizeObserver(resize).observe(container);
+  resize();
   const pointers = new Pointers(renderer, scene, { panel, reach, holder, spin }, onPanel);
 
   const overlay = new Overlay(timeline, manifest.title, subtitle);
@@ -155,6 +166,20 @@ async function main(): Promise<void> {
     overlay.update();
     renderer.render(scene, camera);
   });
+}
+
+/** How wide the molecule gets across the default view over the whole step, Å. */
+function widthOf(step: Step, elements: string[], view: Quaternion): number {
+  const point = new Vector3();
+  let [left, right] = [0, 0];
+  for (let k = 0; k < step.frames; k++) {
+    for (let i = 0; i < step.atoms; i++) {
+      point.fromArray(step.positions, 3 * (k * step.atoms + i)).applyQuaternion(view);
+      left = Math.min(left, point.x - atomRadius(elements[i]));
+      right = Math.max(right, point.x + atomRadius(elements[i]));
+    }
+  }
+  return 2 * Math.max(-left, right); // about the centre, which the camera looks at
 }
 
 /** How far the molecule reaches from its centre over the path, Å, for grabbing it. */

@@ -103,3 +103,14 @@ def test_sn2_transition_state_and_irc(sn2):
     assert bonds.is_monotonic(orders[:, row[2], row[6]]) and bonds.is_monotonic(orders[:, row[2], row[3]])
     assert structures.cip_labels_from_3d(definitions.numbered(defn, "I0"), path[0]) == {2: "S"}
     assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), path[-1]) == {2: "R"}
+
+
+def test_pull_apart_moves_the_fragment_straight_out():
+    # water and a hydroxide 2.6 Å apart, pulled to 3.6 Å along the O···O line
+    atoms = Atoms("OH2OH", positions=[[0, 0, 0], [0.76, 0.59, 0], [-0.76, 0.59, 0], [0, -2.6, 0], [0.5, -2.9, 0.5]])
+    level = xtb.Level(-1, 1, "water")
+    points, energies = segments.pull_apart(atoms, 0, 3, [3, 4], level, hold=(1,), end=3.6, step=0.5)
+    assert len(points) == len(energies) == 3  # the start, 3.1 Å and 3.6 Å
+    assert np.linalg.norm(points[-1, 3] - points[-1, 0]) == pytest.approx(3.6, abs=1e-6)
+    assert np.allclose(points[:, 3, [0, 2]], 0.0, atol=1e-9)  # the hydroxide O stays on its line
+    assert np.allclose(points[:, [0, 1]], points[0, [0, 1]])  # the held atoms do not move

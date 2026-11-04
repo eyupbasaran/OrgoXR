@@ -12,8 +12,8 @@
   },
   "binary": {
     "uri": "lesson.bin",
-    "byte_length": 39900,
-    "sha256": "37b42f635912f93c67685435eb97bcbd89d193074972804d2a4c7035cf99f2c6"
+    "byte_length": 55860,
+    "sha256": "7ff7c6e08a8a5be3723ee3fef9f6e05751467e1a2e6a4488c0ec1d64013ffee6"
   },
   "atoms": [
     {"element": "C", "map": 1},
@@ -58,17 +58,21 @@
       "to": "I1",
       "kind": "irc",
       "qualitative": false,
-      "ts_frame": 59,
+      "ts_frame": 89,
       "frames": {
-        "count": 150,
-        "positions": {"offset": 0, "dtype": "f32", "shape": [150, 16, 3]},
-        "energy": {"offset": 28800, "dtype": "f32", "shape": [150]},
-        "s": {"offset": 29400, "dtype": "f32", "shape": [150]},
-        "t": {"offset": 30000, "dtype": "f32", "shape": [150]},
-        "bond_orders": {"offset": 30600, "dtype": "f16", "shape": [150, 15]},
-        "charges": {"offset": 35100, "dtype": "f16", "shape": [150, 16]}
+        "count": 210,
+        "positions": {"offset": 0, "dtype": "f32", "shape": [210, 16, 3]},
+        "energy": {"offset": 40320, "dtype": "f32", "shape": [210]},
+        "s": {"offset": 41160, "dtype": "f32", "shape": [210]},
+        "t": {"offset": 42000, "dtype": "f32", "shape": [210]},
+        "bond_orders": {"offset": 42840, "dtype": "f16", "shape": [210, 15]},
+        "charges": {"offset": 49140, "dtype": "f16", "shape": [210, 16]}
       },
-      "segments": [{"kind": "path", "start": 0, "end": 149, "interpolated": false}],
+      "segments": [
+        {"kind": "approach", "start": 0, "end": 29, "interpolated": false},
+        {"kind": "path", "start": 30, "end": 179, "interpolated": false},
+        {"kind": "departure", "start": 180, "end": 209, "interpolated": false}
+      ],
       "bonds": [
         {"atoms": [0, 1], "role": "spectator", "order_start": 1, "order_end": 1},
         {"atoms": [0, 6], "role": "spectator", "order_start": 1, "order_end": 1},
@@ -91,7 +95,7 @@
           "from": {"lone_pair": 5},
           "to": {"atom": 1},
           "anchor_bond": 6,
-          "bulge": {"frame_atoms": [1, 5, 3], "direction": [0.0, 0.7025, -0.7117]},
+          "bulge": {"frame_atoms": [1, 5, 3], "direction": [0.0, 0.6992, -0.715]},
           "group": 0,
           "number": 1
         },
@@ -99,13 +103,13 @@
           "from": {"bond": [1, 2]},
           "to": {"atom": 2},
           "anchor_bond": 4,
-          "bulge": {"frame_atoms": [1, 2, 3], "direction": [0.0, 0.6991, 0.7151]},
+          "bulge": {"frame_atoms": [1, 2, 3], "direction": [0.0, 0.7006, 0.7136]},
           "group": 0,
           "number": 2
         }
       ],
       "focus": [0.5, 1.0, 1.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5],
-      "view": {"quaternion": [0.02268, 0.780869, -0.020917, 0.623933], "pivot": [0.0, 0.0, 0.0]}
+      "view": {"quaternion": [-0.003168, 0.775069, -0.001541, 0.631867], "pivot": [0.0, 0.0, 0.0]}
     }
   ],
   "depiction_2d": {
