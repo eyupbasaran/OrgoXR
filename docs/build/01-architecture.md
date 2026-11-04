@@ -200,9 +200,9 @@ The loop is `renderer.setAnimationLoop`, at the locked XR frame rate (72 or 90 H
 ## 5. Development loop
 
 - **Pipeline.** For now the compute stages run as the S02, B1.1 and B2.1 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
-- **Desktop.** Run `npm run dev` and open Chrome. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
+- **Desktop.** Run `npm --prefix client run dev` and open Chrome at `http://localhost:5173`. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
 - **Quest.**
   - USB with developer mode: run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` in Quest Browser.
-  - Without developer mode: serve HTTPS on the LAN.
+  - Without developer mode: `npm --prefix client run quest` serves HTTPS on the LAN with a self-signed certificate, and Quest Browser opens the Wi-Fi address after one warning ([client/README.md](../../client/README.md)).
   - Remote debugging via `chrome://inspect`. On-device check at least once a day.
 - **Fixtures.** The SN2 package in `client/tests/fixtures/r1-sn2/` keeps the client independent of the pipeline. It is a real build, rewritten with `--out client/tests/fixtures/r1-sn2` when the pipeline changes; a pipeline test fails once it no longer matches the definition.
