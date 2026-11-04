@@ -3,7 +3,7 @@
 // in passthrough (ADR-17 tunes it in S09).
 import { Quaternion, Vector3, type Object3D, type WebGLRenderer } from 'three';
 
-const AHEAD = 0.6; // m in front of the eyes
+const AHEAD = 0.65; // m in front of the eyes
 const BELOW = 0.12; // m below eye height
 const FRAME_RATE = 72;
 

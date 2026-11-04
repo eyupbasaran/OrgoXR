@@ -24,7 +24,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - resample to 150 frames by visual arc length, keeping the TS frame exact;
   - tapered Savitzky–Golay smoothing within its four gates;
   - the time map (slower where bonds change, eased at both ends) and the default view, worked out when the package is written;
-  - the shape of the curved arrows: the side each one bulges to, chosen at the TS.
+  - the shape of the curved arrows: the side each one bulges to, chosen at the TS;
+  - approach and departure segments around the path: relaxed scans out to 6.5 Å, paced from the path ([stage 7](../docs/build/spikes/stage7-segments.md)).
 
   [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames, and [B2.1](../docs/build/spikes/b21-smoothing.md) smooths them.
 - **2D depiction** (`orgoxr.depiction`): one layout for the whole lesson, the wedges of each intermediate and a base SVG per step ([B2.3](../docs/build/spikes/b23-arrows-depiction.md)).
@@ -32,7 +33,7 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - `orgoxr package FILE --frames FRAMES.npz` writes `manifest.json` and `lesson.bin` from a step's frames;
   - `orgoxr validate` also checks packages (folders), against the schema and for internal consistency.
 
-  The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the B2.1 frames.
+  The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the stage 7 frames.
 
 There is no `orgoxr build` command yet: the compute stages run as the spike scripts below, and `orgoxr package` writes their result. The W3 automation joins them into one command.
 
@@ -47,7 +48,7 @@ pipeline/.venv/Scripts/python -m pytest pipeline
 pipeline/.venv/Scripts/orgoxr validate content/reactions/*.yaml client/tests/fixtures/*/
 ```
 
-On Windows, Smart App Control can block RDKit's freshly installed DLLs the first time they load. A second run works.
+On Windows, Smart App Control can block RDKit's DLLs: sometimes only the first time they load, sometimes for good, as on our laptop since 4 Nov. Then use the WSL environment below; CI is not affected.
 
 The **compute stack** (xtb, tblite, Sella, pysisyphus, PySCF) runs in WSL2 Ubuntu (ADR-01). Create the environment from inside `pipeline/`, with Miniforge installed in WSL:
 
@@ -66,12 +67,13 @@ python -m pytest pipeline             # all tests, including the GFN2-xTB ones (
 python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
 python pipeline/spikes/b11_frames.py  # the S02 path as 150 animation frames (about 5 s)
 python pipeline/spikes/b21_smooth.py  # those frames smoothed, with the time map and view checked (about 4 s)
+python pipeline/spikes/stage7_segments.py  # approach and departure around them (about 4 s)
 ```
 
-Then write the SN2 lesson package from the smoothed frames, into `client/public/lessons/r1-sn2/`. Add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy.
+Then write the SN2 lesson package from those frames, into `client/public/lessons/r1-sn2/`. Add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy.
 
 ```bash
-orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz
+orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/stage7/frames.npz
 python pipeline/spikes/b23_shapes.py   # the arrows and the 2D panel rebuilt from the committed package
 ```
 

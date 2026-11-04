@@ -24,6 +24,7 @@ from .animation import curves, timing, view
 SCHEMA = "orgoxr.lesson/1.0.0-draft.2"
 METHOD = "GFN2-xTB"  # as in orgoxr.xtb, which needs tblite; packaging does not
 EV_KCAL = 23.060548  # kcal/mol per eV
+KINDS = ("approach", "path", "departure", "hold")  # segment kinds, as numbered in StepFrames.segments
 
 
 @dataclass(frozen=True)
@@ -38,14 +39,16 @@ class StepFrames:
     s: np.ndarray  # (frames,), reaction coordinate
     ts_frame: int | None
     interpolated: np.ndarray  # (frames,), True where geodesic rather than computed
+    segments: np.ndarray | None = None  # (frames,), an index into KINDS; None when every frame is path
 
     @classmethod
     def load(cls, path: str | Path) -> StepFrames:
-        """Frames as the B1.1 script writes them (frames.npz)."""
+        """Frames as the B1.1, B2.1 and stage 7 scripts write them (frames.npz)."""
         data = np.load(Path(path).expanduser())
         return cls(maps=data["maps"], positions=data["positions"], energies=data["energies_eV"],
                    bond_orders=data["bond_orders"], charges=data["charges"], s=data["s"],
-                   ts_frame=int(data["ts_frame"]), interpolated=data["interpolated"])
+                   ts_frame=int(data["ts_frame"]), interpolated=data["interpolated"],
+                   segments=data["segments"] if "segments" in data.files else None)
 
 
 @dataclass(frozen=True)
@@ -68,9 +71,10 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
     maps = [number for number, _ in order]
     numbered = {key: definitions.numbered(defn, key) for key in defn.intermediates}
     reference = float(frames[defn.steps[0].id].energies[0])  # energies are relative to the lesson's first frame
+    numbers = [Chem.GetPeriodicTable().GetAtomicNumber(element) for _, element in order]
     steps, arrays = [], {}
     for step in defn.steps:
-        entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference)
+        entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference, numbers)
         steps.append(entry)
     drawing = depiction.depict(defn)
     manifest = {
@@ -101,7 +105,8 @@ def _intermediate(inter: definitions.Intermediate, mol, maps: list[int]) -> dict
             "cip": [cip.get(n) for n in maps]}
 
 
-def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered: dict, reference: float) -> tuple[dict, dict]:
+def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered: dict, reference: float,
+          numbers: list[int]) -> tuple[dict, dict]:
     _check(step, frames, maps)
     count, atoms = frames.positions.shape[:2]
     row = {number: i for i, number in enumerate(maps)}
@@ -127,7 +132,10 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
     left = _atoms(sites[0]["from"]) if sites else []  # the first arrow starts at the incoming group
     quaternion = view.default_view(frames.positions, core, left)
-    arrow_entries = _arrows(sites, anchors, frames, pairs, core, quaternion, numbered[step.source], maps)
+    arrow_entries = _arrows(sites, anchors, frames, pairs, core, quaternion, numbers)
+    kinds = frames.segments if frames.segments is not None else np.full(count, KINDS.index("path"))
+    path = np.flatnonzero(kinds == KINDS.index("path"))
+    paced = (int(path[0]), int(path[-1])) if 0 < len(path) < count else None
     entry = {
         "id": step.id,
         "from": step.source,
@@ -136,7 +144,7 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "qualitative": step.kind != "irc",
         "ts_frame": frames.ts_frame,
         "frames": {"count": count},
-        "segments": _segments(frames.interpolated),
+        "segments": _segments(kinds, frames.interpolated),
         "bonds": [{"atoms": [i, j], "role": r, "order_start": a, "order_end": b}
                   for (i, j), r, (a, b) in zip(pairs, roles, lewis)],
         "arrows": arrow_entries,
@@ -148,7 +156,7 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "positions": frames.positions.astype("<f4"),
         "energy": ((frames.energies - reference) * EV_KCAL).astype("<f4"),
         "s": frames.s.astype("<f4"),
-        "t": timing.time_map(orders[:, changing]).astype("<f4"),
+        "t": timing.time_map(orders[:, changing], frames=frames.positions.astype(float), path=paced).astype("<f4"),
         "bond_orders": orders.astype("<f2"),
         "charges": frames.charges.astype("<f2"),
     }
@@ -156,13 +164,11 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
 
 
 def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: list[tuple[int, int]],
-            core: list[int], quaternion, source: Chem.Mol, maps: list[int]) -> list[dict]:
+            core: list[int], quaternion, numbers: list[int]) -> list[dict]:
     """Arrow entries with their shape: the bulge, chosen at the TS and stored in a frame of three
     atoms (04-animation §5)."""
     here = frames.positions[frames.ts_frame if frames.ts_frame is not None else len(frames.positions) // 2].astype(float)
-    elements = structures.atom_maps(source)
-    numbers = [Chem.GetPeriodicTable().GetAtomicNumber(elements[n]) for n in maps]
-    neighbours = {k: set() for k in range(len(maps))}
+    neighbours = {k: set() for k in range(len(numbers))}
     for i, j in pairs:
         neighbours[i].add(j)
         neighbours[j].add(i)
@@ -187,8 +193,9 @@ def _check(step: definitions.Step, frames: StepFrames, maps: list[int]) -> None:
         raise ValueError(f"step {step.id}: the frames were computed for another atom order")
     count, atoms = frames.positions.shape[:2]
     shapes = {"positions": (count, atoms, 3), "energies": (count,), "bond_orders": (count, atoms, atoms),
-              "charges": (count, atoms), "s": (count,), "interpolated": (count,)}
-    if wrong := [name for name, shape in shapes.items() if getattr(frames, name).shape != shape]:
+              "charges": (count, atoms), "s": (count,), "interpolated": (count,), "segments": (count,)}
+    if wrong := [name for name, shape in shapes.items()
+                 if getattr(frames, name) is not None and getattr(frames, name).shape != shape]:
         raise ValueError(f"step {step.id}: frame arrays of the wrong shape: {', '.join(wrong)}")
     if frames.ts_frame is not None and not 0 <= frames.ts_frame < count:
         raise ValueError(f"step {step.id}: TS frame {frames.ts_frame} is outside the {count} frames")
@@ -205,12 +212,13 @@ def _atoms(site: dict) -> list[int]:
     return list(value) if kind == "bond" else [value]
 
 
-def _segments(interpolated: np.ndarray) -> list[dict]:
-    """The path as runs of computed and of interpolated frames."""
+def _segments(kinds: np.ndarray, interpolated: np.ndarray) -> list[dict]:
+    """Runs of frames of one kind, computed or interpolated."""
     flags = np.asarray(interpolated, dtype=bool)
-    starts = [0] + [k for k in range(1, len(flags)) if flags[k] != flags[k - 1]]
+    starts = [0] + [k for k in range(1, len(flags)) if flags[k] != flags[k - 1] or kinds[k] != kinds[k - 1]]
     ends = starts[1:] + [len(flags)]
-    return [{"kind": "path", "start": a, "end": b - 1, "interpolated": bool(flags[a])} for a, b in zip(starts, ends)]
+    return [{"kind": KINDS[int(kinds[a])], "start": a, "end": b - 1, "interpolated": bool(flags[a])}
+            for a, b in zip(starts, ends)]
 
 
 def _focus(atoms: int, pairs: list[tuple[int, int]], roles: list[str]) -> list[float]:

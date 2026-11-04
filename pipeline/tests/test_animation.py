@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.spatial.transform import Rotation
 
 from orgoxr import definitions
@@ -175,3 +176,20 @@ def test_bulge_keeps_clear_of_atoms_and_faces_the_viewer():
     arrow = {"from": {"lone_pair": 0}, "to": {"atom": 1}}
     direction = curves.bulge(positions, numbers, arrow, (0, 1), core=[0, 1], viewer=np.array([0.0, 0.0, 1.0]))
     assert direction[1] < -0.9  # downwards, in the image plane
+
+
+def test_segments_keep_the_lead_atoms_pace_across_the_joins():
+    # an atom that comes in, goes on along the path, and another atom that leaves, all at 0.1 Å a frame;
+    # the path's time map sets the pace (well inside the segments' time limits)
+    approach = [[[-4.0 + 0.1 * k, 0, 0], [3, 0, 0]] for k in range(10)]
+    middle = [[[-3.0 + 0.1 * k, 0, 0], [3 + 0.1 * k, 0, 0]] for k in range(21)]
+    departure = [[[-1.0, 0, 0], [5.0 + 0.1 * k, 0, 0]] for k in range(1, 11)]
+    frames = np.array(approach + middle + departure, dtype=float)
+    orders = np.zeros((len(frames), 1))
+    orders[10:31, 0] = np.linspace(0, 1, 21)  # a bond forms along the path only
+    t = timing.time_map(orders, frames=frames, path=(10, 30))
+    dt = np.diff(t)
+    speed = np.linalg.norm(np.diff(frames, axis=0), axis=2) / dt[:, None]
+    assert np.all(dt > 0) and t[0] == 0
+    assert speed[9, 0] == pytest.approx(speed[10, 0], rel=0.05)  # atom 0 into the path
+    assert speed[29, 1] == pytest.approx(speed[30, 1], rel=0.05)  # atom 1 out of it

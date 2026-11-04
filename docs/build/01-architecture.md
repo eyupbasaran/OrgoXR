@@ -97,7 +97,7 @@ One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest 
 
 - **Source of truth:** [`schema/lesson.schema.json`](../../schema/lesson.schema.json). `orgoxr validate` checks a package against it and against itself: the binary's length and hash, buffer shapes, indices and segments. CI runs it on the committed packages.
 - **Version:** `orgoxr.lesson/1.0.0-draft.2`. K reviews it from the client side, and it freezes as 1.0.0 at G1. After that, only additive changes are allowed.
-- **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson from the B2.1 frames.
+- **Example:** [`client/tests/fixtures/r1-sn2/`](../../client/tests/fixtures/r1-sn2/), a real build of the SN2 lesson: the approach, the IRC path and the departure, 210 frames.
 - **Conventions:**
   - Atoms are indices into `atoms[]`, in atom-map order, the same in every step. Bonds within a step are indices into that step's `bonds[]`.
   - Units are Å, kcal/mol, seconds and elementary charges.
@@ -151,7 +151,6 @@ The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB m
 
 **Not in the SN2 package yet:**
 
-- approach and departure segments (stage 7);
 - AO and density.
 
 ## 4. Client architecture
@@ -199,7 +198,7 @@ The loop is `renderer.setAnimationLoop`, at the locked XR frame rate (72 or 90 H
 
 ## 5. Development loop
 
-- **Pipeline.** For now the compute stages run as the S02, B1.1 and B2.1 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/b21/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
+- **Pipeline.** For now the compute stages run as the S02, B1.1, B2.1 and stage 7 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/stage7/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
 - **Desktop.** Run `npm --prefix client run dev` and open Chrome at `http://localhost:5173`. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
 - **Quest.**
   - USB with developer mode: run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` in Quest Browser.
