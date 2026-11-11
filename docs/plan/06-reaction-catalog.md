@@ -59,6 +59,10 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
 - **Optional.** The Z-forming TS from the other anti-periplanar conformer, for comparison.
 - **Teaching points.** The anti-periplanar requirement; one concerted step; stereospecificity: which H is anti to Br decides E vs Z.
 - **Exercises.** EX-R3-ANTI (the proposal's demo scenario), EX-R3-PRODUCT, EX-R3-ARROWS.
+- **Built (W3).** `content/reactions/r3-e2.yaml`, from (S)-2-bromobutane; H6 is the hydrogen the base takes.
+  - One concerted TS: −412.3 cm⁻¹, mode overlap 0.695. At the TS O–H is 1.41 Å, C–H 1.25 Å and C–Br 2.39 Å, with H–C3–C2–Br at 179.8°; all four bond changes pass halfway within four frames of it.
+  - E-but-2-ene, as the conformer predicts. The barrier from the reactant complex is 6.2 kcal/mol at GFN2-xTB/ALPB(ethanol), far below experiment.
+  - No approach segment: the separated reactants lie 7.5 kcal/mol above the complex, so the profile would start 1.5 kcal/mol above the TS. The lesson starts at the complex, with ethoxide at the anti hydrogen, and ends with ethanol and bromide leaving together.
 
 ### R4 — Bromine addition to an alkene
 - **Example.** Cyclopentene + Br₂ → trans-1,2-dibromocyclopentane (racemic), in CH₂Cl₂.

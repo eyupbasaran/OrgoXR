@@ -44,8 +44,9 @@ def transition_state(imaginary: list[float], overlap: float, passed: bool) -> Ch
                  f"imaginary {values} cm-1, overlap {overlap:.3f}")
 
 
-def stereo(expected: dict[str, dict[int, str]], found: dict[str, dict[int, str]]) -> Check:
-    """Gate 3: the CIP labels read from the 3D frames match the definition."""
+def stereo(expected: dict[str, dict], found: dict[str, dict]) -> Check:
+    """Gate 3: the CIP labels read from the 3D frames match the definition: R/S keyed by an atom's
+    map number, E/Z by the (map number, map number) of a double bond."""
     detail = "; ".join(f"{key}: {_labels(found[key])} (expected {_labels(expected[key])})" for key in expected)
     return Check("gate 3, stereochemistry: CIP labels from 3D match the definition", found == expected, detail)
 
@@ -83,5 +84,13 @@ def arrows(problems: list[str]) -> Check:
     return Check("gate 5, arrows: every arrow site fits the bond graphs", not problems, "; ".join(problems) or "all sites fit")
 
 
-def _labels(labels: dict[int, str]) -> str:
-    return ", ".join(f"{n}:{label}" for n, label in sorted(labels.items())) or "none"
+def _labels(labels: dict) -> str:
+    """Atoms first, then double bonds, each in map-number order: "2:S", "2=3:E"."""
+    def order(item):
+        site = item[0]
+        return (1, site) if isinstance(site, tuple) else (0, (site,))
+
+    def text(site) -> str:
+        return "=".join(map(str, site)) if isinstance(site, tuple) else str(site)
+
+    return ", ".join(f"{text(site)}:{label}" for site, label in sorted(labels.items(), key=order)) or "none"

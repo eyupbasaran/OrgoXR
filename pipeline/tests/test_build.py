@@ -12,19 +12,27 @@ from orgoxr.animation import segments
 
 ROOT = Path(__file__).resolve().parents[2]
 SN2 = ROOT / "content" / "reactions" / "r1-sn2.yaml"
-FIXTURE = ROOT / "client" / "tests" / "fixtures" / "r1-sn2"
+E2 = ROOT / "content" / "reactions" / "r3-e2.yaml"
+FIXTURES = ROOT / "client" / "tests" / "fixtures"
+FIXTURE = FIXTURES / "r1-sn2"
+
+
+def _committed(definition: Path, fixture: Path):
+    """A definition, its rows, numbered intermediates and bond graphs, and the committed package's
+    path ends: the frames where an approach and a departure join the path."""
+    defn = definitions.load(definition)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    numbered = {key: definitions.numbered(defn, key) for key in ("I0", "I1")}
+    graphs = {key: {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)} for key, mol in numbered.items()}
+    stored = package.read(fixture)
+    path = next(s for s in stored.manifest["steps"][0]["segments"] if s["kind"] == "path")
+    positions = stored.arrays["s1"]["positions"].astype(float)
+    return defn, row, numbered, graphs, positions[path["start"]], positions[path["end"]]
 
 
 @pytest.fixture(scope="module")
 def sn2():
-    defn = definitions.load(SN2)
-    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
-    numbered = {key: definitions.numbered(defn, key) for key in ("I0", "I1")}
-    graphs = {key: {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)} for key, mol in numbered.items()}
-    stored = package.read(FIXTURE)
-    path = next(s for s in stored.manifest["steps"][0]["segments"] if s["kind"] == "path")
-    positions = stored.arrays["s1"]["positions"].astype(float)
-    return defn, row, numbered, graphs, positions[path["start"]], positions[path["end"]]
+    return _committed(SN2, FIXTURE)
 
 
 def test_sn2_lines_hold_the_atom_across_the_carbon(sn2):
@@ -33,8 +41,8 @@ def test_sn2_lines_hold_the_atom_across_the_carbon(sn2):
     forming = [tuple(sorted(row[n] for n in pair)) for pair in step.forming]
     breaking = [tuple(sorted(row[n] for n in pair)) for pair in step.breaking]
     number = {i: n for n, i in row.items()}
-    approach = segments.line(numbered["I0"], row, graphs["I0"], forming, first)
-    departure = segments.line(numbered["I1"], row, graphs["I1"], breaking, last)
+    (approach,) = segments.lines(numbered["I0"], row, graphs["I0"], forming, first)
+    (departure,) = segments.lines(numbered["I1"], row, graphs["I1"], breaking, last)
     # the hydroxide (O6 and its H) comes in to C2 with Br3 held; the bromide leaves C2 with O6 held
     assert (number[approach.fixed], number[approach.moving], [number[k] for k in approach.hold]) == (2, 6, [3])
     assert len(approach.fragment) == 2 and row[6] in approach.fragment
@@ -42,16 +50,30 @@ def test_sn2_lines_hold_the_atom_across_the_carbon(sn2):
     assert departure.fragment == [row[3]]
 
 
+def test_e2_departure_pulls_the_alcohol_and_the_bromide_off_the_alkene():
+    defn, row, numbered, graphs, _, last = _committed(E2, FIXTURES / "r3-e2")
+    breaking = [tuple(sorted(row[n] for n in pair)) for pair in defn.steps[0].breaking]
+    number = {i: n for n, i in row.items()}
+    alcohol, bromide = segments.lines(numbered["I1"], row, graphs["I1"], breaking, last)
+    # ethanol leaves C3 along the line of the hydrogen it took, the bromide leaves C2, and the butene stays
+    assert (number[alcohol.fixed], number[alcohol.moving]) == (3, 6)
+    assert [number[k] for k in alcohol.fragment][:4] == [6, 7, 8, 9]
+    assert (number[bromide.fixed], number[bromide.moving], bromide.fragment) == (2, 5, [row[5]])
+    butene = {row[n] for n in (1, 2, 3, 4)}
+    assert all(len(line.hold) == 1 and number[line.hold[0]] not in (5, 6, 7, 8, 9) for line in (alcohol, bromide))
+    assert {alcohol.fixed, bromide.fixed} <= butene
+
+
 def test_no_line_when_an_end_is_one_molecule():
     mol = Chem.MolFromSmiles("[CH3:1][OH:2]")
-    assert segments.line(mol, {1: 0, 2: 1}, {frozenset({0, 1})}, [(0, 1)], np.zeros((2, 3))) is None
+    assert segments.lines(mol, {1: 0, 2: 1}, {frozenset({0, 1})}, [(0, 1)], np.zeros((2, 3))) == []
 
 
 def test_two_bonds_between_the_fragments_are_not_supported_yet():
     mol = Chem.MolFromSmiles("[CH2:1]=[CH2:2].[CH2:3]=[CH2:4]")  # two bonds form between the fragments, as in a cycloaddition
     with pytest.raises(ValueError, match="2 reacting bonds"):
-        segments.line(mol, {1: 0, 2: 1, 3: 2, 4: 3}, {frozenset({0, 1}), frozenset({2, 3})}, [(0, 2), (1, 3)],
-                      np.zeros((4, 3)))
+        segments.lines(mol, {1: 0, 2: 1, 3: 2, 4: 3}, {frozenset({0, 1}), frozenset({2, 3})}, [(0, 2), (1, 3)],
+                       np.zeros((4, 3)))
 
 
 def test_scan_becomes_evenly_spaced_frames_with_the_centre_pinned():
@@ -62,6 +84,13 @@ def test_scan_becomes_evenly_spaced_frames_with_the_centre_pinned():
     assert np.allclose(made[:, 0], 0.0)  # the centre stays at the origin
     assert np.allclose(made[:, 1:3], points[0, 1:3])  # the fragment that stays does not move
     assert np.allclose(np.diff(made[:, 3, 0]), (6.5 - 2.0) / 4)  # even steps along the line
+
+
+def test_scan_keeps_the_part_of_the_centre_that_stays():
+    # atom 3 arrives at atoms 0-2; the centre is atoms 0 and 3, as when both ends of a new bond count
+    points = np.array([[[1.0, 0, 0], [1.0, 1.0, 0], [1.0, 0, 1.0], [x, 0, 0]] for x in (3.0, 4.0, 6.5)])
+    made = segments.frames(points[::-1], np.ones(4), np.ones(4), [0, 1, 2], points[0], [0, 3], count=4)
+    assert np.allclose(made[:, :3], points[0, :3])  # no drift while atom 3 arrives: atoms 0-2 keep their places
 
 
 def test_arc_is_mass_weighted():
@@ -103,6 +132,13 @@ def test_stereo_gate_compares_the_labels():
     assert not gates.stereo({"I1": {2: "R"}}, {"I1": {2: "S"}}).passed
 
 
+def test_stereo_gate_reads_double_bonds_too():
+    found = gates.stereo({"I1": {(2, 3): "E"}}, {"I1": {(2, 3): "Z"}})
+    assert not found.passed
+    assert found.detail == "I1: 2=3:Z (expected 2=3:E)"
+    assert gates.stereo({"I0": {2: "S", (5, 6): "E"}}, {"I0": {(5, 6): "E", 2: "S"}}).passed
+
+
 def test_pace_gate_flags_a_change_of_speed_at_a_join():
     positions = np.zeros((7, 1, 3))
     positions[1:, 0, 0] = np.cumsum([0.1, 0.1, 0.1, 0.3, 0.3, 0.3])
@@ -127,14 +163,15 @@ def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
         build.build(scan, tmp_path / "lesson", tmp_path / "work")
 
 
-def test_build_reproduces_the_committed_sn2_lesson(tmp_path):
+@pytest.mark.parametrize("name", ["r1-sn2", "r3-e2"])
+def test_build_reproduces_the_committed_lesson(tmp_path, name):
     pytest.importorskip("tblite")
     pytest.importorskip("sella")
     from orgoxr import build
 
-    result = build.build(SN2, tmp_path / "lesson", tmp_path / "work")
+    result = build.build(ROOT / "content" / "reactions" / f"{name}.yaml", tmp_path / "lesson", tmp_path / "work")
     assert result.passed, [check for checks in result.checks.values() for check in checks if not check.passed]
-    for name in ("manifest.json", "lesson.bin"):
-        assert (tmp_path / "lesson" / name).read_bytes() == (FIXTURE / name).read_bytes(), name
+    for file in ("manifest.json", "lesson.bin"):
+        assert (tmp_path / "lesson" / file).read_bytes() == (FIXTURES / name / file).read_bytes(), file
     assert (tmp_path / "work" / "report.json").exists()
     assert (tmp_path / "work" / "s1-frames.npz").exists()

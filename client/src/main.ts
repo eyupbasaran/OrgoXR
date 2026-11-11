@@ -25,12 +25,13 @@ import { EnergyPanel, type PanelAction } from './ui/energyPanel';
 import { Overlay } from './ui/overlay';
 import { arSupported, placeInFront, startAR } from './xr/session';
 
-const LESSON = 'lessons/r1-sn2';
+const LESSON = 'r1-sn2'; // the lesson shown without ?lesson=<id> in the address
 const SCALE = 0.042; // m per Å: SN2 is then about 40 cm across
 const HOLDER = new Vector3(0, 0.05, 0); // m, the molecule above the panel
 const PANEL = new Vector3(0, -0.2, 0.03);
 const PANEL_TILT = -0.32; // rad, turned up towards the eyes
 const HALF_HEIGHT = 0.33; // m: the molecule and the panel, plus room for the page header and the control bar
+const HEADROOM = 0.09; // m kept free above the molecule's highest point, for the page header
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -54,13 +55,15 @@ async function main(): Promise<void> {
   const camera = new PerspectiveCamera(38, 1, 0.01, 30);
   camera.position.set(0, -0.03, 0.95);
 
-  const lesson = await load(LESSON);
+  const id = lessonId();
+  const lesson = await load(`lessons/${id}`);
   const step = lesson.steps[0];
   const timeline = new Timeline(step);
   const { manifest } = lesson;
   const kinds = new Set(step.manifest.segments.map((segment) => segment.kind));
-  const route = kinds.has('approach') || kinds.has('departure') ? 'IRC path, with relaxed scans in and out' : 'IRC path';
-  const subtitle = `${manifest.provenance.method} · energies qualitative · ${route}`;
+  const scans = kinds.has('approach') && kinds.has('departure') ? ', with relaxed scans in and out'
+    : kinds.has('approach') ? ', with a relaxed scan in' : kinds.has('departure') ? ', with a relaxed scan out' : '';
+  const subtitle = `${manifest.provenance.method} · energies qualitative · IRC path${scans}`;
 
   const stage = new Group();
   const holder = new Group();
@@ -85,6 +88,7 @@ async function main(): Promise<void> {
   const extent = reachOf(step, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
   const halfWidth = widthOf(step, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole step
+  const top = HOLDER.y + topOf(step, lesson.elements, new Quaternion(...view)) * SCALE; // m, over the whole step
 
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
@@ -111,11 +115,13 @@ async function main(): Promise<void> {
   controls.enableDamping = true;
   controls.minDistance = 0.25;
   controls.maxDistance = 2.5;
-  // Fit the whole step, from the far reactants to the far products, and the panel, into the window.
+  // Fit the whole step, from the far reactants to the far products, and the panel, into the window,
+  // with the header clear of molecules that leave upwards (E2's ethanol).
   // The page can start hidden (a background tab reports a zero-sized window), so follow the container.
   const fit = () => {
     const tan = Math.tan((camera.fov * Math.PI) / 360);
-    const distance = Math.max(halfWidth / (tan * camera.aspect), HALF_HEIGHT / tan, 0.6);
+    const halfHeight = Math.max(HALF_HEIGHT, top - controls.target.y + HEADROOM);
+    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan, 0.6);
     camera.position.set(controls.target.x, controls.target.y + 0.055, distance);
     controls.update();
     controls.saveState();
@@ -134,6 +140,7 @@ async function main(): Promise<void> {
   const pointers = new Pointers(renderer, scene, { panel, reach, holder, spin }, onPanel);
 
   const overlay = new Overlay(timeline, manifest.title, subtitle);
+  void overlay.listLessons(id);
   if (await arSupported()) {
     overlay.offerXR(async () => {
       if (renderer.xr.isPresenting) return;
@@ -168,6 +175,12 @@ async function main(): Promise<void> {
   });
 }
 
+/** The lesson named by ?lesson=<id> in the address, else the default one. */
+function lessonId(): string {
+  const asked = new URLSearchParams(window.location.search).get('lesson');
+  return asked && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(asked) ? asked : LESSON;
+}
+
 /** How wide the molecule gets across the default view over the whole step, Å. */
 function widthOf(step: Step, elements: string[], view: Quaternion): number {
   const point = new Vector3();
@@ -180,6 +193,19 @@ function widthOf(step: Step, elements: string[], view: Quaternion): number {
     }
   }
   return 2 * Math.max(-left, right); // about the centre, which the camera looks at
+}
+
+/** How high the molecule reaches above its centre in the default view over the whole step, Å. */
+function topOf(step: Step, elements: string[], view: Quaternion): number {
+  const point = new Vector3();
+  let top = 0;
+  for (let k = 0; k < step.frames; k++) {
+    for (let i = 0; i < step.atoms; i++) {
+      point.fromArray(step.positions, 3 * (k * step.atoms + i)).applyQuaternion(view);
+      top = Math.max(top, point.y + atomRadius(elements[i]));
+    }
+  }
+  return top;
 }
 
 /** How far the molecule reaches from its centre over the path, Å, for grabbing it. */

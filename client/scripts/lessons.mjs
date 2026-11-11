@@ -1,13 +1,21 @@
-// Copy the committed lesson packages into public/lessons/, where the app loads them from.
-// Built packages are not committed there (see .gitignore); `orgoxr package` writes straight into it.
-import { cpSync, existsSync, readdirSync } from 'node:fs';
+// Copy the committed lesson packages into public/lessons/, where the app loads them from, and list
+// every package found there in public/lessons/index.json, for the lesson links in the page header.
+// Built packages are not committed there (see .gitignore); `orgoxr build` writes straight into it.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const client = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixtures = join(client, 'tests', 'fixtures');
+const lessons = join(client, 'public', 'lessons');
+mkdirSync(lessons, { recursive: true });
 for (const lesson of readdirSync(fixtures)) {
   if (!existsSync(join(fixtures, lesson, 'manifest.json'))) continue;
-  cpSync(join(fixtures, lesson), join(client, 'public', 'lessons', lesson), { recursive: true });
+  cpSync(join(fixtures, lesson), join(lessons, lesson), { recursive: true });
   console.log(`lessons: ${lesson}`);
 }
+const index = readdirSync(lessons)
+  .filter((lesson) => existsSync(join(lessons, lesson, 'manifest.json')))
+  .sort()
+  .map((lesson) => ({ id: lesson, title: JSON.parse(readFileSync(join(lessons, lesson, 'manifest.json'), 'utf8')).title }));
+writeFileSync(join(lessons, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);

@@ -6,13 +6,17 @@ import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 import { Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
 import { arrowCurve, length, type V } from '../src/render/curves';
 
-const FIXTURE = fileURLToPath(new URL('./fixtures/r1-sn2', import.meta.url));
+const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
+const FIXTURE = join(FIXTURES, 'r1-sn2');
 
-function sn2(): Lesson {
-  const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
-  const bytes = readFileSync(join(FIXTURE, 'lesson.bin'));
+function fixture(name: string): Lesson {
+  const manifest = JSON.parse(readFileSync(join(FIXTURES, name, 'manifest.json'), 'utf8')) as Manifest;
+  const bytes = readFileSync(join(FIXTURES, name, 'lesson.bin'));
   return decode(manifest, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
+
+const sn2 = () => fixture('r1-sn2');
+const e2 = () => fixture('r3-e2');
 
 describe('lesson package', () => {
   it('decodes the SN2 package into frame arrays of the right sizes', () => {
@@ -34,6 +38,13 @@ describe('lesson package', () => {
     expect(order('1-5', 209)).toBeCloseTo(0.98, 2);
     expect(order('1-2', 0)).toBeCloseTo(0.89, 1);
     expect(order('1-2', 209)).toBeLessThan(0.02);
+  });
+
+  it('decodes the E2 package: the path, then ethanol and bromide leaving together', () => {
+    const [step] = e2().steps;
+    expect([step.frames, step.atoms]).toEqual([180, 22]);
+    expect(step.manifest.segments.map((piece) => [piece.kind, piece.start, piece.end])).toEqual([
+      ['path', 0, 149], ['departure', 150, 179]]);
   });
 
   it('refuses another major schema version', () => {
@@ -97,5 +108,23 @@ describe('arrows', () => {
     expect(chord(1, 0)).toBeCloseTo(1.5, 2);
     expect(chord(1, ts)).toBeCloseTo(1.65, 2);
     expect(chord(1, 209)).toBeCloseTo(3.76, 2);
+  });
+
+  // the same numbers from orgoxr.animation.curves for the E2 package; arrow 2 ends in a bond, the new π bond
+  it('rebuilds the E2 arrows as the pipeline does, the one into the new π bond included', () => {
+    const [step] = e2().steps;
+    const pairs = step.manifest.bonds.map((bond) => bond.atoms);
+    const size = step.atoms * 3;
+    const chord = (arrow: number, frame: number) => {
+      const entry = step.manifest.arrows[arrow];
+      const [start, , , end] = arrowCurve(step.positions.subarray(frame * size, (frame + 1) * size), entry,
+        pairs[entry.anchor_bond]);
+      return length([end[0] - start[0], end[1] - start[1], end[2] - start[2]] as V);
+    };
+    const frames = [0, step.manifest.ts_frame!, 179]; // first, TS, last
+    const expected = [[1.089, 0.873, 0.741], [1.044, 1.067, 3.13], [1.501, 1.707, 3.755]];
+    expect(step.manifest.arrows[1].to).toEqual({ bond: [1, 2] });
+    expected.forEach((chords, arrow) =>
+      frames.forEach((frame, k) => expect(chord(arrow, frame)).toBeCloseTo(chords[k], 2)));
   });
 });

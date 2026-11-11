@@ -1,6 +1,6 @@
 # client
 
-The OrgoXR client: one three.js/WebXR app for Meta Quest 3 (passthrough mixed reality) and desktop browsers. It plays lesson packages ([docs/build/01-architecture.md §3](../docs/build/01-architecture.md#3-lesson-package-v1)); the SN2 package in [`tests/fixtures/r1-sn2/`](tests/fixtures/r1-sn2/) is the first.
+The OrgoXR client: one three.js/WebXR app for Meta Quest 3 (passthrough mixed reality) and desktop browsers. It plays lesson packages ([docs/build/01-architecture.md §3](../docs/build/01-architecture.md#3-lesson-package-v1)): SN2 and E2 so far, from [`tests/fixtures/`](tests/fixtures/).
 
 This is the first WebXR slice. ADR-02 still picks the client at G1, after spike S09, and the S09 frame-rate measurements are still to be made. The fallback is a single Unity project ([ADR-02](../docs/plan/05-decisions.md)).
 
@@ -33,6 +33,8 @@ npm --prefix client run typecheck
 - **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it.
 - **Scale.** Grab with both hands, then pull them apart or together.
 
+**Lessons.** The links under the title switch between the lessons, before or after entering mixed reality; `?lesson=r3-e2` in the address opens one directly. `npm run lessons` copies the committed packages into `public/lessons/` and lists every package there in `public/lessons/index.json`, so a lesson that `orgoxr build` has just written appears too.
+
 **On the desktop.** Drag to orbit and use the wheel to zoom. Click the panel, or use the bar:
 
 - Space plays and pauses;
@@ -43,7 +45,7 @@ npm --prefix client run typecheck
 
 Everything follows [03-visual-design.md](../docs/build/03-visual-design.md) and [04-animation.md](../docs/build/04-animation.md):
 
-- **Molecule.** The computed SN2 step, ball-and-stick in the OrgoXR palette, with outlines: the hydroxide comes in from 6.5 Å, the IRC path, and the bromide leaves to 6.5 Å. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
+- **Molecule.** The computed step, ball-and-stick in the OrgoXR palette, with outlines. SN2: the hydroxide comes in from 6.5 Å, the IRC path, and the bromide leaves to 6.5 Å. E2: from the complex, ethoxide takes the hydrogen anti to the bromine as the π bond forms and Br⁻ leaves; then ethanol and bromide leave the alkene together. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
 - **Bonds.** Bonds that stay the same are solid. Changing bonds are dashed, and the dashes follow the Wiberg bond order. Forming and breaking bonds lean towards the arrow colour.
 - **Arrows.** Both arrows draw on with their bond's progress: first a faint ghost, then the arrow growing, then a trail. An x-ray pass shows any part hidden behind atoms. [`src/render/curves.ts`](src/render/curves.ts) follows the same rules as the pipeline's `orgoxr.animation.curves`, and a test checks that the two agree.
 - **Transition state.** ‡ brackets appear within 1 kcal/mol of the TS energy.

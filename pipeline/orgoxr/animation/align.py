@@ -67,8 +67,26 @@ def pin(frames: np.ndarray, rows: list[int]) -> np.ndarray:
     return frames - frames[:, rows].mean(axis=1, keepdims=True)
 
 
-def reactive_centre(step: Step, elements: dict[int, str]) -> list[int]:
-    """Map numbers whose centroid stays still: heavy atoms in more than one reacting
-    bond (the SN2 carbon), or else every heavy atom of the reacting bonds."""
+def reactive_centre(step: Step, elements: dict[int, str],
+                    molecules: tuple[list[set[int]], list[set[int]]] | None = None) -> list[int]:
+    """Map numbers whose centroid stays still:
+
+    - heavy atoms in more than one reacting bond (the SN2 carbon);
+    - else, given `molecules` (the map numbers of each molecule at the start and at the end of
+      the step), the largest group of reacting heavy atoms that share a molecule at both ends,
+      when no other group is as large (E2: the two carbons of the new double bond, while the
+      base arrives and the bromide leaves);
+    - else every heavy atom of the reacting bonds (Diels–Alder: both ends of both new bonds).
+    """
     counts = Counter(n for pair in step.forming | step.breaking for n in pair if elements[n] != "H")
-    return sorted(n for n, c in counts.items() if c > 1) or sorted(counts)
+    if shared := sorted(n for n, c in counts.items() if c > 1):
+        return shared
+    if molecules is not None:
+        groups: dict[tuple[int, int], list[int]] = {}
+        for n in sorted(counts):
+            key = tuple(next(k for k, molecule in enumerate(end) if n in molecule) for end in molecules)
+            groups.setdefault(key, []).append(n)
+        sizes = sorted((len(group) for group in groups.values()), reverse=True)
+        if len(sizes) > 1 and sizes[0] > sizes[1]:
+            return max(groups.values(), key=len)
+    return sorted(counts)

@@ -23,6 +23,14 @@ def test_cip_labels_follow_the_3d_geometry():
     assert structures.cip_labels_from_3d(mol, positions * [-1.0, 1.0, 1.0]) == {2: "S"}  # the mirror image
 
 
+def test_e_and_z_labels_from_smiles_and_from_3d():
+    e, z = structures.parse("[CH3:1]/[CH:2]=[CH:3]/[CH3:4]"), structures.parse("[CH3:1]/[CH:2]=[CH:3]\\[CH3:4]")
+    assert structures.bond_labels(e) == {(2, 3): "E"} and structures.bond_labels(z) == {(2, 3): "Z"}
+    mol = structures.with_numbered_hydrogens(e, 5)
+    _, positions = structures.coordinates(structures.embed(mol))
+    assert structures.bond_labels_from_3d(mol, positions) == {(2, 3): "E"}
+
+
 def test_fragments_split_the_ion_pair():
     mol = definitions.numbered(definitions.load(SN2), "I0")
     assert sorted(map(sorted, structures.fragments(mol))) == [[1, 2, 3, 4, 5, *range(7, 16)], [6, 16]]
