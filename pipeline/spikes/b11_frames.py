@@ -11,6 +11,8 @@ Reads the SN2 IRC written by spike S02 (`path.npz`) and applies animation steps
 
 tblite then evaluates the 150 frames (energy, Wiberg bond orders, charges).
 
+`orgoxr build` now runs this stage with the others, the same way; this script stays as the record of how it was worked out.
+
 Run it in the conda environment from the repository root, after s02_sn2.py:
 
     python pipeline/spikes/b11_frames.py [--path ~/orgoxr-runs/r1-sn2/s02/path.npz] [--out ~/orgoxr-runs/r1-sn2/b11]

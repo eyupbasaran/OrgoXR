@@ -12,6 +12,8 @@
 A third, short run records what happens when the guess holds the reacting
 bonds at fixed TS-like lengths instead of scanning.
 
+`orgoxr build` now runs this stage with the others, the same way; this script stays as the record of how it was worked out.
+
 Run it in the conda environment from the repository root:
 
     python pipeline/spikes/s02_sn2.py [--out ~/orgoxr-runs/r1-sn2/s02] [--skip-pysisyphus]

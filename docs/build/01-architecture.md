@@ -43,6 +43,8 @@ Two rules keep this simple and fast:
 pipeline/
   pyproject.toml, environment.yml
   orgoxr/
+    build.py            orgoxr build: every stage of a definition's steps, the checks, the package
+    gates.py            correctness gates 1–5 as checks on a built step
     definitions.py      load and validate reaction YAML
     structures.py       RDKit 3D, atom maps (incl. mapped H), CIP labels (also from 3D), conformers
     xtb.py              GFN2-xTB/ALPB through tblite: ASE calculator, single points with bond orders and charges
@@ -63,12 +65,13 @@ pipeline/
       smooth.py         resampling to 150 frames; smoothing
       view.py           preferred viewing orientation per step
       curves.py         curved-arrow anchors and Bézier shape; the bulge side, chosen at the TS
+      segments.py       approach and departure: which fragment is pulled along which line; scan points to frames
     depiction.py        2D layout shared by every intermediate; wedges; base SVG per step
     density/            PySCF density and splat fitting (SN2, Diels–Alder)
     lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames
     package.py          write, read and validate lesson packages
     qa/                 automated checks and storyboard renders
-    cli.py              orgoxr validate | info | package; later build | qa | storyboard
+    cli.py              orgoxr validate | info | build | package; later qa | storyboard
   spikes/               spike and prototype scripts with their checks (S01, S02, B1.1, …)
   tests/
 schema/                 reaction.schema.json, lesson.schema.json
@@ -85,7 +88,7 @@ client/
     interact/           grab / rotate / scale, scrub, arrow drawing
     exercises/          exercise flow and validators (later)
     debug/              performance overlay, frame inspector
-  public/lessons/       built packages, written here by `orgoxr package` (not committed)
+  public/lessons/       built packages, written here by `orgoxr build` or `orgoxr package` (not committed)
   tests/                vitest (unit), Playwright (desktop screenshots)
     fixtures/r1-sn2/    the SN2 package, committed; CI validates it
 validators/vectors/     golden test vectors shared by Python and TypeScript
@@ -198,7 +201,7 @@ The loop is `renderer.setAnimationLoop`, at the locked XR frame rate (72 or 90 H
 
 ## 5. Development loop
 
-- **Pipeline.** For now the compute stages run as the S02, B1.1, B2.1 and stage 7 scripts, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/stage7/frames.npz` writes `client/public/lessons/r1-sn2/`. From the W3 automation on, `orgoxr build content/reactions/r1-sn2.yaml` runs every stage, and `orgoxr storyboard r1-sn2` gives a contact sheet of key frames.
+- **Pipeline.** `orgoxr build content/reactions/r1-sn2.yaml` runs every stage in WSL and writes `client/public/lessons/r1-sn2/` when all its checks pass, in about 20 s for SN2. `orgoxr storyboard r1-sn2` (W4) will give a contact sheet of key frames.
 - **Desktop.** Run `npm --prefix client run dev` and open Chrome at `http://localhost:5173`. The Immersive Web Emulator gives XR input on the desktop. Most iteration happens here.
 - **Quest.**
   - USB with developer mode: run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` in Quest Browser.

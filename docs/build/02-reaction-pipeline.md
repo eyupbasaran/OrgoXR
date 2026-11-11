@@ -2,7 +2,7 @@
 
 Part of the [build plan](README.md). Owner: E.
 
-The pipeline turns a reaction definition into a lesson that is both **chemically right** and **ready to animate**. The parameters below are starting values; spike S02 tunes them on SN2, and every change is recorded in the definition or in `pipeline/orgoxr/defaults.py`.
+The pipeline turns a reaction definition into a lesson that is both **chemically right** and **ready to animate**. `orgoxr build FILE` runs the stages as one command; so far it handles `irc` steps with a collinear hint (SN2-type steps). The parameters below are starting values; spike S02 tunes them on SN2, and every change is recorded in the definition or in `pipeline/orgoxr/defaults.py`.
 
 ## 1. Stages
 
@@ -55,6 +55,8 @@ A lesson enters the client's lesson list only if all of these pass:
 4. **Physical sanity.** No non-bonded pair closer than 0.75 × the sum of covalent radii in any frame. No jump between consecutive frames larger than 0.15 Å per atom after smoothing.
 5. **Arrows.** Applying the arrow set to the first intermediate gives the next one, and every window overlaps the TS region.
 6. **Chemistry review.** The instructor or a TA has seen the storyboard and the arrows. This happens in batches in W2 (SN2) and W6 (all modules).
+
+`orgoxr build` checks gates 1–5 on every lesson it builds (`orgoxr.gates`), with the TS still the highest frame, the approach and departure segments and the schema. It writes the package to `client/public/lessons/` only when every check passes; otherwise the lesson stays in the work folder. Gate 5 checks the arrow sites against the bond graphs until the arrows come from bond-electron matrices (W4).
 
 ## 4. Compute budget
 

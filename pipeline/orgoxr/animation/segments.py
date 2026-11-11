@@ -1,0 +1,100 @@
+"""Approach and departure segments around a step's path (animation step 7), in geometry only.
+
+The relaxed scans run with GFN2-xTB in `paths.segments.pull_apart`. This module decides what they
+pull, and turns their points into frames:
+
+- `line` picks, at one end of a step, the fragment that arrives or leaves: the smaller of two,
+  pulled straight away from its partner across the one reacting bond that joins them. The
+  partner's neighbour most nearly opposite that bond is held as well, so the fragment cannot home
+  in or orbit and the rest cannot turn under it (stage 7, finding 1). For SN2 this holds the
+  bromine while the hydroxide comes in, and the oxygen while the bromide leaves.
+- `frames` resamples a scan by visual arc length, superposes the fragment that stays on the
+  path's end frame, and pins the reactive centre.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from .. import structures
+from . import timing
+
+FRAMES = 30  # per segment (04-animation §2, step 7)
+
+Pair = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class Line:
+    """A fragment pulled straight away from the rest, along the line from `fixed` to `moving`."""
+
+    fixed: int  # row that stays put: the partner across the reacting bond
+    moving: int  # row of the fragment's atom in the reacting bond
+    fragment: list[int]  # rows that move with it, sorted
+    hold: tuple[int, ...]  # rows held in place besides `fixed` and `moving`
+
+
+def line(mol, row: dict[int, int], graph: set[frozenset[int]], pairs: list[Pair], frame: np.ndarray) -> Line | None:
+    """The line for one end of a step, or None when that end is a single molecule.
+
+    `mol` is the end's intermediate with every atom map-numbered, `row` maps map numbers to rows,
+    `graph` is that intermediate's bond graph in rows, `pairs` are the step's reacting bonds in rows
+    (the forming ones at the start, the breaking ones at the end) and `frame` is the path's frame
+    at that end."""
+    fragments = [sorted(row[n] for n in found) for found in structures.fragments(mol)]
+    if len(fragments) == 1:
+        return None
+    if len(fragments) > 2:
+        raise ValueError(f"{len(fragments)} fragments: only two can be pulled apart so far")
+    small = min(fragments, key=len)
+    across = [(a, b) for a, b in pairs if (a in small) != (b in small)]
+    if len(across) != 1:
+        raise ValueError(f"{len(across)} reacting bonds join the two fragments: only one is supported so far")
+    a, b = across[0]
+    moving, fixed = (a, b) if a in small else (b, a)
+    neighbours = sorted(n for bond in graph if fixed in bond for n in bond if n != fixed and n not in small)
+    if not neighbours:
+        return Line(fixed, moving, small, ())
+    return Line(fixed, moving, small, (max(neighbours, key=lambda n: _angle(frame, moving, fixed, n)),))
+
+
+def frames(points: np.ndarray, weights: np.ndarray, masses: np.ndarray, rest: list[int], joint: np.ndarray,
+           centre: list[int], count: int = FRAMES) -> np.ndarray:
+    """`count` + 1 frames evenly spaced in visual arc length along the scan `points`, the atoms in
+    `rest` superposed (mass-weighted) on the `joint` frame of the path, the `centre` at the origin."""
+    lengths = timing.visual_arc_length(points, weights)
+    values = np.linspace(0.0, lengths[-1], count + 1)
+    lower = np.clip(np.searchsorted(lengths, values, side="right") - 1, 0, len(lengths) - 2)
+    fraction = ((values - lengths[lower]) / (lengths[lower + 1] - lengths[lower]))[:, None, None]
+    resampled = (1 - fraction) * points[lower] + fraction * points[lower + 1]
+    w = masses[rest] / masses[rest].sum()
+    target = joint[rest] - w @ joint[rest]
+    aligned = []
+    for frame in resampled:
+        moving = frame - w @ frame[rest]
+        turn, _ = Rotation.align_vectors(target, moving[rest], weights=masses[rest])
+        placed = turn.apply(moving) + w @ joint[rest]
+        aligned.append(placed - placed[centre].mean(axis=0))
+    return np.array(aligned)
+
+
+def arc(frames: np.ndarray, masses: np.ndarray) -> np.ndarray:
+    """Cumulative mass-weighted arc length, Å·√amu, 0 at the first frame."""
+    squared = (np.diff(frames, axis=0) ** 2).sum(axis=2)
+    return np.concatenate([[0.0], np.cumsum(np.sqrt(squared @ masses))])
+
+
+def off_line(frames: np.ndarray, pulled: Line, joint: np.ndarray) -> float:
+    """How far the pulled atom strays, in Å, from the line through `fixed` and its place in `joint`."""
+    axis = joint[pulled.moving] - joint[pulled.fixed]
+    axis = axis / np.linalg.norm(axis)
+    offset = frames[:, pulled.moving] - frames[:, pulled.fixed]
+    return float(np.linalg.norm(offset - (offset @ axis)[:, None] * axis, axis=1).max(initial=0.0))
+
+
+def _angle(positions: np.ndarray, i: int, j: int, k: int) -> float:
+    a, b = positions[i] - positions[j], positions[k] - positions[j]
+    return float(np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1.0, 1.0))))
