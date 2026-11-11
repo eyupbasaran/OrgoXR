@@ -4,6 +4,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 
 ## What works today
 
+- **`orgoxr build FILE`** computes a lesson from its definition alone and writes the package only if every check passes:
+  - all the stages below, for `irc` steps with a collinear hint (SN2-type steps so far);
+  - correctness gates 1–5 (`orgoxr.gates`), the TS still the highest frame, the segments and the schema;
+  - SN2 builds in about 20 s, byte for byte the committed package. E2 and Diels–Alder come next.
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;
@@ -35,7 +39,7 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 
   The [SN2 package](../client/tests/fixtures/r1-sn2/) is built from the stage 7 frames.
 
-There is no `orgoxr build` command yet: the compute stages run as the spike scripts below, and `orgoxr package` writes their result. The W3 automation joins them into one command.
+The spike scripts below stay as the record of how each stage was worked out, with their plots; `orgoxr build` runs the same stages, the same way, in one command.
 
 ## Setup
 
@@ -63,7 +67,15 @@ Then, from the repository root inside WSL:
 
 ```bash
 python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
-python -m pytest pipeline             # all tests, including the GFN2-xTB ones (about 15 s)
+python -m pytest pipeline             # all tests, including the GFN2-xTB ones and a full SN2 build (about 35 s)
+orgoxr build content/reactions/r1-sn2.yaml  # SN2 from its definition (about 20 s)
+```
+
+`orgoxr build` writes the package to `client/public/lessons/r1-sn2/`; add `--out client/tests/fixtures/r1-sn2` to refresh the committed copy. The frames, the package and `report.json` (every check, the stage timings) go to `~/orgoxr-runs/r1-sn2/build/`, and `orgoxr package content/reactions/r1-sn2.yaml --frames ~/orgoxr-runs/r1-sn2/build/s1-frames.npz` rewrites the package from those frames.
+
+The spike scripts, one stage at a time, with their reports and plots:
+
+```bash
 python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
 python pipeline/spikes/b11_frames.py  # the S02 path as 150 animation frames (about 5 s)
 python pipeline/spikes/b21_smooth.py  # those frames smoothed, with the time map and view checked (about 4 s)

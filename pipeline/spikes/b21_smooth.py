@@ -7,6 +7,8 @@ tblite then evaluates the smoothed frames again (energy, Wiberg bond orders,
 charges). Steps 10 and 11, the time map and the default view, are worked out
 when the package is written (`orgoxr.lesson`); this script checks them too.
 
+`orgoxr build` now runs this stage with the others, the same way; this script stays as the record of how it was worked out.
+
 Run it in the conda environment from the repository root, after b11_frames.py:
 
     python pipeline/spikes/b21_smooth.py [--frames ~/orgoxr-runs/r1-sn2/b11/frames.npz] [--out ~/orgoxr-runs/r1-sn2/b21]

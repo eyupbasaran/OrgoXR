@@ -8,6 +8,8 @@ Each scan is resampled to 30 frames by visual arc length, aligned onto the path 
 fragment, with the reactive centre pinned, and evaluated again with tblite. The three pieces
 then make one step: 30 + 150 + 30 frames.
 
+`orgoxr build` now runs this stage with the others, the same way; this script stays as the record of how it was worked out.
+
 Run it in the conda environment from the repository root, after b21_smooth.py:
 
     python pipeline/spikes/stage7_segments.py [--frames ~/orgoxr-runs/r1-sn2/b21/frames.npz] [--out ~/orgoxr-runs/r1-sn2/stage7]
