@@ -7,12 +7,14 @@
 - `pull_apart`: the relaxed scan behind the approach and departure segments. It moves one
   fragment straight away from the other, holding the two atoms of that line in place, plus
   an atom that pins the other fragment's orientation, so the incoming group never homes in
-  or orbits. Everything else relaxes.
+  or orbits. Everything else relaxes. `pull_apart_all` moves several fragments at once, each
+  along its own line, so that they reach the end together (E2: the alcohol and the bromide).
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 import numpy as np
 from ase import Atoms
@@ -42,6 +44,17 @@ def bridge(numbers, start: np.ndarray, end: np.ndarray, spacing: float = SPACING
     return placed
 
 
+@dataclass(frozen=True)
+class Pull:
+    """One fragment to move: `fragment` (rows, holding `moving`) straight away from row `fixed`, with
+    the rows in `hold` kept in place too (`animation.segments.Line` has the same fields)."""
+
+    fixed: int
+    moving: int
+    fragment: list[int]
+    hold: tuple[int, ...] = ()
+
+
 def pull_apart(atoms: Atoms, fixed: int, moving: int, fragment: list[int], level: xtb.Level, hold: tuple[int, ...] = (),
                end: float = APART, step: float = SCAN_STEP, fmax: float = 0.05,
                steps: int = 300) -> tuple[np.ndarray, np.ndarray]:
@@ -49,19 +62,34 @@ def pull_apart(atoms: Atoms, fixed: int, moving: int, fragment: list[int], level
     are `end` Å apart, relaxing everything else at each point. `fixed`, `moving` and the atoms in `hold`
     stay where they are put: with only `fixed` held, the other fragment would turn about it.
     Returns the positions and energies (eV) of the points, nearest first; the first point is `atoms` itself."""
+    return pull_apart_all(atoms, [Pull(fixed, moving, fragment, hold)], level, end, step, fmax, steps)
+
+
+def pull_apart_all(atoms: Atoms, pulls: list, level: xtb.Level, end: float = APART, step: float = SCAN_STEP,
+                   fmax: float = 0.05, steps: int = 300) -> tuple[np.ndarray, np.ndarray]:
+    """`pull_apart` for several fragments at once, each along its own line. The one with the farthest
+    to go moves in `step` Å steps; the others keep pace in proportion, so all of them are `end` Å from
+    their fixed atoms at the last point. `pulls` are `Pull`s, or anything with the same fields."""
     work = atoms.copy()
     work.calc = xtb.calculator(level)
     positions = work.get_positions()
-    direction = positions[moving] - positions[fixed]
-    start = float(np.linalg.norm(direction))
-    direction /= start
+    directions, starts = [], []
+    for pull in pulls:
+        direction = positions[pull.moving] - positions[pull.fixed]
+        start = float(np.linalg.norm(direction))
+        directions.append(direction / start)
+        starts.append(start)
+    lead = int(np.argmin(starts))
+    held = list(dict.fromkeys(k for pull in pulls for k in (pull.fixed, pull.moving, *pull.hold)))
     points, energies = [positions.copy()], [work.get_potential_energy()]
-    for distance in [*np.arange(start + step, end - 1e-6, step), end]:
+    for distance in [*np.arange(starts[lead] + step, end - 1e-6, step), end]:
         positions = points[-1].copy()
-        positions[fragment] += (distance - np.linalg.norm(positions[moving] - positions[fixed])) * direction
+        for k, pull in enumerate(pulls):  # the others cover the same fraction of their own way out as the lead
+            target = distance if k == lead else starts[k] + (distance - starts[lead]) * (end - starts[k]) / (end - starts[lead])
+            positions[pull.fragment] += (target - np.linalg.norm(positions[pull.moving] - positions[pull.fixed])) * directions[k]
         work.set_constraint()
         work.set_positions(positions)
-        work.set_constraint(FixAtoms(indices=[fixed, moving, *hold]))
+        work.set_constraint(FixAtoms(indices=held))
         BFGS(work, logfile=None).run(fmax=fmax, steps=steps)
         points.append(work.get_positions())
         energies.append(work.get_potential_energy())

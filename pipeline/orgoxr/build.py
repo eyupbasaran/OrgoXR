@@ -11,7 +11,8 @@ script worked out for SN2, now in one run:
    Kabsch outward from the TS; the reactive centre pinned; 150 frames by visual arc length.
 3. **Smoothing** (step 6), within its four gates.
 4. **Approach and departure** (step 7), when the step asks for them: relaxed scans that pull the
-   arriving and the leaving fragment straight out to 6.5 Å, 30 frames each.
+   arriving and the leaving molecules straight out to 6.5 Å, 30 frames each. After an E2 two
+   molecules leave together, the alcohol and the bromide.
 5. **Checks**: correctness gates 1–5 (`gates`), the TS still the highest frame, the segments, and
    the package against the schema. Only a lesson that passes all of them goes to the lessons
    folder; otherwise it stays in the work folder.
@@ -68,7 +69,8 @@ class Setup:
         spectators = definitions.spectator_hydrogens(defn)
         self.groups = [[self.row[n] for n in hydrogens] for hydrogens in spectators.values() if len(hydrogens) > 1]
         self.spectators = [self.row[n] for hydrogens in spectators.values() for n in hydrogens]
-        self.centre = [self.row[n] for n in align.reactive_centre(step, dict(order))]
+        molecules = tuple(structures.fragments(self.topology[key]) for key in (step.source, step.target))
+        self.centre = [self.row[n] for n in align.reactive_centre(step, dict(order), molecules)]
         self.weights = timing.visual_weights(self.numbers, self.spectators)
 
     def matches(self, sp: xtb.SinglePoints, positions: np.ndarray) -> list[str]:
@@ -95,9 +97,9 @@ class IrcPath:
 
 @dataclass(frozen=True)
 class Segment:
-    """An approach or a departure as built: the line it was pulled along, and its frames."""
+    """An approach or a departure as built: the lines its molecules were pulled along, and its frames."""
 
-    line: encounter.Line
+    lines: list[encounter.Line]
     frames: np.ndarray  # without the frame it shares with the path
     joint: np.ndarray  # the path's frame where it joins
 
@@ -174,15 +176,19 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
     """Pipeline stages 3–5, as spike S02 ran them with ASE, tblite and Sella."""
     level, step = setup.level, setup.step
     if len(step.collinear) != 3:
-        raise BuildError(f"step {step.id}: the complexes need a collinear hint so far (SN2-type steps)")
+        raise BuildError(f"step {step.id}: the complexes need a collinear hint so far (SN2, E2)")
     sp = xtb.SinglePoints(setup.numbers, level)
-    reactant = engine.minimize(complexes.build(setup.defn, step.source, step), level)
-    product = engine.minimize(complexes.build(setup.defn, step.target, step), level)
+    built = {"reactant": engine.minimize(complexes.build(setup.defn, step.source, step), level)}
+    # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
+    # product complex is left out: the IRC's product end stands for it.
+    if len(structures.fragments(setup.topology[step.target])) <= 2:
+        built["product"] = engine.minimize(complexes.build(setup.defn, step.target, step), level)
+    reactant = built["reactant"]
     e_ref = reactant.atoms.get_potential_energy()
     report["complexes"] = {
         name: {"converged": result.converged, "steps": result.steps, "matches": setup.matches(sp, result.atoms.positions),
                "energy_kcal": round((result.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
-        for name, result in (("reactant", reactant), ("product", product))}
+        for name, result in built.items()}
 
     scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
     if scan.peak is None:
@@ -284,10 +290,10 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
         if not wanted:
             continue
         try:
-            found = encounter.line(setup.topology[key], setup.row, setup.graphs[key], pairs, joint)
+            found = encounter.lines(setup.topology[key], setup.row, setup.graphs[key], pairs, joint)
         except ValueError as exc:
             raise BuildError(f"step {step.id}, {name}: {exc}") from exc
-        if found is not None:
+        if found:
             lines[name] = found
     if not lines:
         return path, {}
@@ -295,19 +301,19 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
     built = {}
     for name, pulled in lines.items():
         joint = first if name == "approach" else last
-        points, energies = scans.pull_apart(Atoms(numbers, joint), pulled.fixed, pulled.moving, pulled.fragment,
-                                            setup.level, hold=pulled.hold)
-        rest = [k for k in range(len(numbers)) if k not in pulled.fragment]
+        points, energies = scans.pull_apart_all(Atoms(numbers, joint), pulled, setup.level)
+        moved = {k for line in pulled for k in line.fragment}
+        rest = [k for k in range(len(numbers)) if k not in moved]
         if name == "approach":  # the scan runs outward: play it backwards, and drop the frame the path starts with
             made = encounter.frames(points[::-1], setup.weights, masses, rest, joint, setup.centre)[:-1]
         else:
             made = encounter.frames(points, setup.weights, masses, rest, joint, setup.centre)[1:]
         built[name] = Segment(pulled, made, joint)
         report.setdefault("segments", {})[name] = {
-            "fixed": setup.maps[pulled.fixed], "moving": setup.maps[pulled.moving],
-            "hold": [setup.maps[k] for k in pulled.hold], "scan_points": len(points),
-            "scan_kcal": [round(float((e - energies[0]) * EV_KCAL), 2) for e in energies],
-            "off_line_A": round(encounter.off_line(made, pulled, joint), 5)}
+            "lines": [{"fixed": setup.maps[line.fixed], "moving": setup.maps[line.moving],
+                       "hold": [setup.maps[k] for k in line.hold]} for line in pulled],
+            "scan_points": len(points), "scan_kcal": [round(float((e - energies[0]) * EV_KCAL), 2) for e in energies],
+            "off_line_A": round(max(encounter.off_line(made, line, joint) for line in pulled), 5)}
 
     count = len(numbers)
     approach = built["approach"].frames if "approach" in built else np.empty((0, count, 3))
@@ -343,9 +349,11 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, t: np.ndarray, mode: ts
                 segments: dict[str, Segment]) -> list[gates.Check]:
     """Gates 1–5 and the other checks a built step must pass."""
     step, numbers, positions = setup.step, setup.numbers, frames.positions
-    found = {step.source: structures.cip_labels_from_3d(setup.topology[step.source], positions[0]),
-             step.target: structures.cip_labels_from_3d(setup.topology[step.target], positions[-1])}
-    expected = {key: setup.defn.intermediates[key].expected_cip for key in found}
+    found = {key: {**structures.cip_labels_from_3d(setup.topology[key], frame),
+                   **structures.bond_labels_from_3d(setup.topology[key], frame)}
+             for key, frame in ((step.source, positions[0]), (step.target, positions[-1]))}
+    expected = {key: {**setup.defn.intermediates[key].expected_cip,
+                      **structures.bond_labels(setup.defn.intermediates[key].mol)} for key in found}
     arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow ")]
     barrier = (frames.energies[frames.ts_frame] - frames.energies[0]) * EV_KCAL
     checks = [
@@ -363,8 +371,10 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, t: np.ndarray, mode: ts
         reach = {}
         for name, seg in segments.items():
             end = 0 if name == "approach" else -1  # where the segment starts or finishes, far apart
-            reach[name] = float(np.linalg.norm(positions[end, seg.line.moving] - positions[end, seg.line.fixed]))
-        off = max(encounter.off_line(seg.frames, seg.line, seg.joint) for seg in segments.values())
+            for line in seg.lines:
+                reach[f"{name} {setup.maps[line.fixed]}-{setup.maps[line.moving]}"] = float(
+                    np.linalg.norm(positions[end, line.moving] - positions[end, line.fixed]))
+        off = max(encounter.off_line(seg.frames, line, seg.joint) for seg in segments.values() for line in seg.lines)
         checks += [
             gates.Check(f"the fragments start and end {scans.APART} A apart", min(reach.values()) >= scans.APART - 1e-6,
                         ", ".join(f"{name} {value:.2f} A" for name, value in reach.items())),

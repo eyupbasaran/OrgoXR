@@ -5,9 +5,12 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 ## What works today
 
 - **`orgoxr build FILE`** computes a lesson from its definition alone and writes the package only if every check passes:
-  - all the stages below, for `irc` steps with a collinear hint (SN2-type steps so far);
+  - all the stages below, for `irc` steps with a collinear hint: SN2 and E2 so far;
   - correctness gates 1–5 (`orgoxr.gates`), the TS still the highest frame, the segments and the schema;
-  - SN2 builds in about 20 s, byte for byte the committed package. E2 and Diels–Alder come next.
+  - SN2 and E2 build in about 20 s each, byte for byte the committed packages. Diels–Alder comes next.
+- **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
+  bond it breaks, one concerted TS (−412.3 cm⁻¹), and ethanol and bromide leaving the alkene together. Gate 3
+  reads the alkene's E/Z from 3D as well as the R/S labels.
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;

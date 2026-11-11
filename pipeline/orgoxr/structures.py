@@ -172,3 +172,23 @@ def cip_labels_from_3d(mol: Chem.Mol, positions) -> dict[int, str]:
     mol = with_coordinates(mol, positions)
     Chem.AssignStereochemistryFrom3D(mol)
     return cip_labels(mol)
+
+
+def bond_labels(mol: Chem.Mol) -> dict[tuple[int, int], str]:
+    """(map number, map number) -> E/Z for stereo double bonds, from RDKit's new CIP labeler."""
+    mol = Chem.Mol(mol)
+    rdCIPLabeler.AssignCIPLabels(mol)
+    labels = {}
+    for bond in mol.GetBonds():
+        i, j = bond.GetBeginAtom().GetAtomMapNum(), bond.GetEndAtom().GetAtomMapNum()
+        if i and j and bond.HasProp("_CIPCode") and bond.GetProp("_CIPCode") in ("E", "Z"):
+            labels[(min(i, j), max(i, j))] = bond.GetProp("_CIPCode")
+    return labels
+
+
+def bond_labels_from_3d(mol: Chem.Mol, positions) -> dict[tuple[int, int], str]:
+    """E/Z labels of `mol`'s double bonds as they sit at `positions` (map-number order). The two
+    carbons may still be sp3, as in an E2 substrate: its conformer then shows the alkene it gives."""
+    mol = with_coordinates(mol, positions)
+    Chem.AssignStereochemistryFrom3D(mol)
+    return bond_labels(mol)

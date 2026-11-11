@@ -32,6 +32,24 @@ export class Overlay {
     window.addEventListener('keydown', (event) => this.key(event));
   }
 
+  /** Links to every lesson in lessons/index.json, written by `npm run lessons`; none when there is only one. */
+  async listLessons(current: string): Promise<void> {
+    const nav = document.querySelector<HTMLElement>('#lessons')!;
+    const response = await fetch('lessons/index.json').catch(() => undefined);
+    if (!response?.ok) return;
+    const lessons: { id: string; title: string }[] = await response.json();
+    if (lessons.length < 2) return;
+    for (const { id, title } of lessons) {
+      const link = document.createElement('a');
+      link.href = `?lesson=${encodeURIComponent(id)}`;
+      link.textContent = title.split(':')[0]; // "E2: (S)-2-bromobutane + ethoxide" -> "E2"
+      link.title = title;
+      if (id === current) link.setAttribute('aria-current', 'page');
+      nav.append(link);
+    }
+    nav.hidden = false;
+  }
+
   offerXR(enter: () => void): void {
     const button = document.querySelector<HTMLButtonElement>('#enter-xr')!;
     button.hidden = false;

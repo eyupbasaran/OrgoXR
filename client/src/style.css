@@ -46,6 +46,33 @@ body {
   color: var(--muted);
 }
 
+.lessons {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.lessons[hidden] {
+  display: none;
+}
+
+.lessons a {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.lessons a:hover {
+  color: var(--ink);
+}
+
+.lessons a[aria-current='page'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
 .xr {
   position: fixed;
   top: 20px;

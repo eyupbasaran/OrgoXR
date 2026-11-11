@@ -131,7 +131,8 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     changing = [k for k, r in enumerate(roles) if r != "spectator"]
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
     left = _atoms(sites[0]["from"]) if sites else []  # the first arrow starts at the incoming group
-    quaternion = view.default_view(frames.positions, core, left)
+    plane = [row[n] for n in step.anti_periplanar]  # E2: the H–C–C–Br plane faces the viewer at the TS
+    quaternion = view.default_view(frames.positions, core, left, plane, frames.ts_frame or 0)
     arrow_entries = _arrows(sites, anchors, frames, pairs, core, quaternion, numbers)
     kinds = frames.segments if frames.segments is not None else np.full(count, KINDS.index("path"))
     path = np.flatnonzero(kinds == KINDS.index("path"))

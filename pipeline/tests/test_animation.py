@@ -4,10 +4,11 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from orgoxr import definitions
+from orgoxr import definitions, structures
 from orgoxr.animation import align, curves, smooth, timing, view
 
 SN2 = Path(__file__).resolve().parents[2] / "content" / "reactions" / "r1-sn2.yaml"
+E2 = SN2.with_name("r3-e2.yaml")
 
 
 def _methyl(angle_deg: float) -> np.ndarray:
@@ -66,6 +67,22 @@ def test_sn2_centre_and_spectator_hydrogens():
     defn = definitions.load(SN2)
     assert align.reactive_centre(defn.steps[0], dict(definitions.atom_order(defn))) == [2]
     assert definitions.spectator_hydrogens(defn) == {1: [7, 8, 9], 2: [10], 4: [11, 12], 5: [13, 14, 15], 6: [16]}
+
+
+def test_e2_centre_is_the_new_double_bond():
+    defn = definitions.load(E2)
+    step, elements = defn.steps[0], dict(definitions.atom_order(defn))
+    molecules = tuple(structures.fragments(definitions.numbered(defn, key)) for key in ("I0", "I1"))
+    assert align.reactive_centre(step, elements, molecules) == [2, 3]  # not the arriving O7 or the leaving Br5
+    assert align.reactive_centre(step, elements) == [2, 3, 5, 7]  # without the molecules: every reacting heavy atom
+
+
+def test_cycloaddition_centre_keeps_all_four_carbons():
+    # diene C1-C4 + dienophile C5=C6 -> one ring: two groups of two, neither larger, so all four count
+    step = definitions.Step("s1", "I0", "I1", "irc", frozenset({frozenset({1, 6}), frozenset({4, 5})}), frozenset(),
+                            (), (), (), False, False)
+    molecules = ([{1, 2, 3, 4}, {5, 6}], [{1, 2, 3, 4, 5, 6}])
+    assert align.reactive_centre(step, dict.fromkeys(range(1, 7), "C"), molecules) == [1, 4, 5, 6]
 
 
 def _noisy_bump(count: int = 61, ts_frame: int = 30, noise: float = 0.002) -> np.ndarray:
