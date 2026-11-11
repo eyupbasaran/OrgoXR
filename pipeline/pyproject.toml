@@ -16,7 +16,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+# ASE for the tests of the gates (`analysis.bonds` reads its covalent radii); the rest of the
+# compute stack (tblite, Sella, xtb) comes from conda in WSL2, and the tests that need it skip without it.
+dev = ["pytest>=8", "ase>=3.23"]
 
 [project.scripts]
 orgoxr = "orgoxr.cli:main"
