@@ -122,3 +122,9 @@ def test_cli_validate_and_info(capsys):
     assert cli.main(["info", str(SN2)]) == 0
     out = capsys.readouterr().out
     assert "ok" in out and "16 atoms" in out
+
+
+def test_attack_angle_with_an_unknown_atom_is_reported(tmp_path):
+    source = REACTIONS / "r8-cyanohydrin.yaml"
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0]["hints"].update(attack_angle=[4, 2, 99, 107]), source)
+    assert "step s1: hints.attack_angle uses unknown atoms [99]" in problems

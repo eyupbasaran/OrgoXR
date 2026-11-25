@@ -19,6 +19,7 @@ the wedges and hashes, the charges and the arrows.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -52,16 +53,45 @@ def depict(defn: definitions.ReactionDefinition) -> Depiction:
     stereo = {key: _stereo(defn, key, numbered[key], layout, maps) for key in defn.intermediates}
     labels = _labels(drawn, numbered[next(iter(numbered))], orders, layout)
 
-    size, coords, base_svg = None, None, {}
+    drawings = {}
     for step in defn.steps:
         first, last = orders[step.source], orders[step.target]
         wedged = {frozenset(maps[i] for i in hint["atoms"]) for key in (step.source, step.target) for hint in stereo[key]}
         kept = {pair: order for pair, order in first.items() if last.get(pair) == order and pair not in wedged}
-        svg, step_size, step_coords = _draw(drawn, numbered[step.source], kept, layout, labels)
-        if size is not None and (step_size != size or step_coords != coords):
-            raise RuntimeError(f"step {step.id}: the base drawing moved; every step must share one layout")
-        size, coords, base_svg[step.id] = step_size, step_coords, svg
+        drawings[step.id] = _draw(drawn, numbered[step.source], kept, layout, labels)
+    size, coords, base_svg = _shared(drawings)
     return Depiction(size=size, coords=[coords.get(n) for n in maps], stereo=stereo, base_svg=base_svg)
+
+
+def _shared(drawings: dict[str, tuple[str, list[float], dict]]) -> tuple[list[float], dict, dict[str, str]]:
+    """One size and one set of atom coordinates for every step's base SVG. RDKit fits each drawing to what it
+    shows, so an atom with no unchanged bond in a step (R8's water, during the proton transfer) can shift
+    that step's drawing a little. Each drawing is then moved into a frame that holds them all."""
+    (first_svg, first_size, first_coords), *_ = drawings.values()
+    offsets = {}
+    for key, (_, step_size, step_coords) in drawings.items():
+        shift = np.mean([np.subtract(step_coords[n], first_coords[n]) for n in first_coords], axis=0)
+        if max(abs(step_coords[n][k] - first_coords[n][k] - shift[k]) for n in first_coords for k in (0, 1)) > 0.05:
+            raise RuntimeError(f"step {key}: the base drawing moved; every step must share one layout")
+        offsets[key] = shift
+    if all(np.allclose(shift, 0.0) and drawings[key][1] == first_size for key, shift in offsets.items()):
+        return first_size, first_coords, {key: svg for key, (svg, _, _) in drawings.items()}
+    low = np.min([-shift for shift in offsets.values()], axis=0)  # every drawing's corners, in the first one's frame
+    high = np.max([np.array(drawings[key][1]) - shift for key, shift in offsets.items()], axis=0)
+    size = [round(float(v), 2) for v in high - low]
+    coords = {n: [round(x - float(low[0]), 2), round(y - float(low[1]), 2)] for n, (x, y) in first_coords.items()}
+    return size, coords, {key: _moved(svg, -offsets[key] - low, size) for key, (svg, _, _) in drawings.items()}
+
+
+def _moved(svg: str, by, size: list[float]) -> str:
+    """An RDKit SVG whose drawing is translated by `by` and whose canvas is `size`."""
+    head, _, body = svg.partition("<!-- END OF HEADER -->")
+    width, height = (f"{v:g}" for v in size)
+    head = re.sub(r"width='[^']*'", f"width='{width}px'", head, count=1)
+    head = re.sub(r"height='[^']*'", f"height='{height}px'", head, count=1)
+    head = re.sub(r"viewBox='[^']*'", f"viewBox='0 0 {width} {height}'", head, count=1)
+    content, _, tail = body.rpartition("</svg>")
+    return f"{head}<!-- END OF HEADER -->\n<g transform='translate({by[0]:.2f},{by[1]:.2f})'>{content}</g>\n</svg>{tail}"
 
 
 def _drawn_atoms(defn: definitions.ReactionDefinition, numbered: dict[str, Chem.Mol]) -> frozenset[int]:

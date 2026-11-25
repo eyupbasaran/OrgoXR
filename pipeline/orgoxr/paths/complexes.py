@@ -22,6 +22,16 @@ endo or exo, and which enantiomer of the mapped product. The pose is the one who
 labels are the product's in the definition, so the definition's stereochemistry
 decides it, as the product's E/Z decides the E2 conformer.
 
+An attack-angle hint (nucleophile, centre, reference, degrees) puts the
+nucleophile's molecule GAP beyond the radii from the centre, at that angle to the
+centre→reference bond and out of the plane of the centre's neighbours: cyanide
+at 107° to the C=O bond, Bürgi–Dunitz. Of the two faces, the one that gives the
+next intermediate's CIP labels is kept.
+
+A molecule that takes no part in the step but does in a later one (the water that
+protonates R8's alkoxide) is placed first, by that later step's collinear hint, so
+it is already where it will react: the water's H on the line to the carbonyl O.
+
 A step whose intermediate is one molecule (the Diels–Alder adduct) leaves it as
 it embeds.
 """
@@ -46,16 +56,73 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
     numbers, positions = structures.coordinates(mol)
     row = {number: i for i, number in enumerate(sorted(structures.atom_maps(mol)))}
     graph = {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)}
+    other = step.target if key == step.source else step.source
+    positions = _spectators(defn, step, mol, numbers, positions, row)
     if len(step.collinear) == 3:
         positions = _collinear(defn, key, step, mol, numbers, positions, row, graph)
+    elif len(step.attack_angle) == 4:
+        nucleophile, centre, reference, angle = step.attack_angle
+        positions = attack(positions, numbers, graph, row[nucleophile], row[centre], row[reference], float(angle),
+                           definitions.numbered(defn, other))
     elif pairs := structures.cycloaddition(mol, step.forming):
-        other = step.target if key == step.source else step.source
         positions = stacked(positions, numbers, graph, [(row[a], row[b]) for a, b in pairs],
                             definitions.numbered(defn, other))
-    elif len(structures.fragments(mol)) > 1:
+    elif len(structures.fragments(mol)) > 1 and not _placed(defn, step, mol):
         raise ValueError(f"step {step.id}: nothing says how to place the molecules of {key}: "
-                         "give a collinear hint, or two forming bonds between them")
+                         "give a collinear or attack-angle hint, or two forming bonds between them")
     return Atoms(numbers=numbers, positions=positions)
+
+
+def attack(positions: np.ndarray, numbers, graph: set[frozenset[int]], nucleophile: int, centre: int, reference: int,
+           angle: float, product) -> np.ndarray:
+    """`positions` with the nucleophile's molecule moved so that the nucleophile (a row) sits GAP beyond the
+    radii from `centre`, at `angle` degrees to the centre→reference bond, out of the plane of the centre and
+    its neighbours: on whichever face gives `product` (the next intermediate, every atom numbered) its labels."""
+    fragment = sorted(_fragment(graph, nucleophile))
+    along = _unit(positions[reference] - positions[centre])
+    normal = _plane_normal(positions, (centre,), graph, along)
+    distance = covalent_radii[numbers[nucleophile]] + covalent_radii[numbers[centre]] + GAP
+    expected = structures.cip_labels(product)
+    for face in (1.0, -1.0):
+        line = np.cos(np.radians(angle)) * along + face * np.sin(np.radians(angle)) * normal
+        trial = positions.copy()
+        trial[fragment] = place(positions[fragment], fragment.index(nucleophile), positions[centre],
+                                positions[centre] - line, distance)
+        if structures.cip_labels_from_3d(product, trial) == expected:
+            return trial
+    raise ValueError(f"neither face of the attack gives the product's stereocentres {expected}")
+
+
+def _spectators(defn: ReactionDefinition, step: Step, mol, numbers, positions: np.ndarray,
+                row: dict[int, int]) -> np.ndarray:
+    """Molecules that take no part in `step` but do in a later step with a collinear hint, placed by that
+    hint: the water of R8's proton transfer goes onto the carbonyl oxygen before the cyanide arrives."""
+    reacting = {n for pair in step.forming | step.breaking for n in pair}
+    molecules = structures.fragments(mol)
+    for later in defn.steps[defn.steps.index(step) + 1:]:
+        if len(later.collinear) != 3:
+            continue
+        first, centre, last = later.collinear
+        holder = next(m for m in molecules if centre in m)
+        if holder & reacting:
+            continue  # the hint's centre takes part in this step: its own placement comes from this step
+        for partner, opposite in ((first, last), (last, first)):
+            fragment = next(m for m in molecules if partner in m)
+            if centre in fragment:
+                continue
+            rows = [row[n] for n in sorted(fragment)]
+            distance = covalent_radii[numbers[row[partner]]] + covalent_radii[numbers[row[centre]]] + GAP
+            positions = positions.copy()
+            positions[rows] = place(positions[rows], rows.index(row[partner]), positions[row[centre]],
+                                    positions[row[opposite]], distance)
+    return positions
+
+
+def _placed(defn: ReactionDefinition, step: Step, mol) -> bool:
+    """Whether a later step's collinear hint places the molecules of `mol` that `step` does not."""
+    reacting = {n for pair in step.forming | step.breaking for n in pair}
+    return any(len(later.collinear) == 3 and not (next(m for m in structures.fragments(mol) if later.collinear[1] in m) & reacting)
+               for later in defn.steps[defn.steps.index(step) + 1:])
 
 
 def stacked(positions: np.ndarray, numbers, graph: set[frozenset[int]], pairs: list[tuple[int, int]],

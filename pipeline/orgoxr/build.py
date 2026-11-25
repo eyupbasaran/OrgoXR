@@ -17,6 +17,10 @@ script worked out for SN2, now in one run:
    the package against the schema. Only a lesson that passes all of them goes to the lessons
    folder; otherwise it stays in the work folder.
 
+A step of kind `scan` has no TS: a relaxed scan along one reacting bond stands for its path, and
+the lesson labels it qualitative (`scan_step`). In a lesson of several steps each step starts on
+the last frame of the one before, so they join without a jump.
+
 Each stage hands its arrays on in the precision the spike scripts stored them in, and makes the
 same tblite calls in the same order (`xtb.SinglePoints` starts each one from the previous
 wavefunction), so a build reproduces the packages those scripts wrote, byte for byte.
@@ -43,6 +47,7 @@ from .paths import segments as scans
 
 EV_KCAL = 23.060548
 MAX_OFF_LINE = 0.02  # Å a pulled atom may stray from its line: no homing
+SCAN_STEP = 0.05  # Å between the points of a scan step: finer than a TS guess, since its frames come from them
 WORK = Path("~/orgoxr-runs")  # default work folder: WORK/<definition file name>/build
 
 
@@ -72,6 +77,7 @@ class Setup:
         molecules = tuple(structures.fragments(self.topology[key]) for key in (step.source, step.target))
         self.centre = [self.row[n] for n in align.reactive_centre(step, dict(order), molecules)]
         self.weights = timing.visual_weights(self.numbers, self.spectators)
+        self.off_line: float | None = None  # how far a scan along a forming bond's line strayed from it, Å
 
     def matches(self, sp: xtb.SinglePoints, positions: np.ndarray) -> list[str]:
         """The intermediates whose bond graph this geometry has, by Wiberg order and by distance."""
@@ -124,30 +130,40 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     defn = definitions.load(path)
     if problems := definitions.check(defn):
         raise BuildError(f"{path}: " + "; ".join(problems))
-    for step in defn.steps:
-        if step.kind != "irc":
-            raise BuildError(f"step {step.id} is a {step.kind} step: only irc steps can be built so far")
+    for index, step in enumerate(defn.steps):
+        if step.kind == "summary":
+            raise BuildError(f"step {step.id} is a summary step: only irc and scan steps can be built so far")
+        if step.kind == "irc" and index:
+            raise BuildError(f"step {step.id}: an irc step after another step cannot be built yet")
     work = Path(work or WORK / path.stem / "build").expanduser()
     work.mkdir(parents=True, exist_ok=True)
     report: dict = {"definition": str(path), "threads": xtb.THREADS, "steps": {}}
     frames, checks = {}, {}
     pending = []
+    previous = None  # the last frame of the step before, where the next one starts
     for step in defn.steps:
         setup = Setup(defn, step)
         section = report["steps"][step.id] = {"seconds": {}}
-        with _timed(section["seconds"], "path"):
-            computed = compute_path(setup, work, section)
-        _save(work / f"{step.id}-path.npz", setup, computed.positions, computed.energies, computed.bond_orders,
-              computed.charges, computed.s, computed.ts_index, start_minimum=computed.start_minimum,
-              end_minimum=computed.end_minimum)
-        with _timed(section["seconds"], "frames"):
-            raw = path_frames(setup, computed, section)
-        with _timed(section["seconds"], "smoothing"):
-            smoothed, window = smooth_frames(setup, raw, section)
-        with _timed(section["seconds"], "segments"):
-            frames[step.id], segments = add_segments(setup, smoothed, section)
+        if step.kind == "scan":
+            with _timed(section["seconds"], "scan"):
+                frames[step.id] = scan_step(setup, previous, work, section)
+            mode, window, segments = None, None, {}
+        else:
+            with _timed(section["seconds"], "path"):
+                computed = compute_path(setup, work, section)
+            _save(work / f"{step.id}-path.npz", setup, computed.positions, computed.energies, computed.bond_orders,
+                  computed.charges, computed.s, computed.ts_index, start_minimum=computed.start_minimum,
+                  end_minimum=computed.end_minimum)
+            with _timed(section["seconds"], "frames"):
+                raw = path_frames(setup, computed, section)
+            with _timed(section["seconds"], "smoothing"):
+                smoothed, window = smooth_frames(setup, raw, section)
+            with _timed(section["seconds"], "segments"):
+                frames[step.id], segments = add_segments(setup, smoothed, section)
+            mode = computed.mode
         _save_frames(work / f"{step.id}-frames.npz", setup, frames[step.id])
-        pending.append((setup, computed.mode, window, segments))
+        pending.append((setup, mode, window, segments))
+        previous = frames[step.id].positions[-1]
 
     built = lesson.assemble(path, frames)
     entries = {entry["id"]: entry for entry in built.manifest["steps"]}
@@ -158,6 +174,12 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     problems = package.validate(folder)
     checks["package"] = [gates.Check("the package validates against schema v1", not problems,
                                      "; ".join(problems) or "valid")]
+    if len(defn.steps) > 1:
+        gaps = [float(np.abs(frames[b.id].positions[0] - frames[a.id].positions[-1]).max())
+                for a, b in zip(defn.steps, defn.steps[1:])]
+        checks["package"].append(gates.Check("each step starts on the last frame of the one before", max(gaps) <= 1e-4,
+                                             ", ".join(f"{a.id}->{b.id} {gap:.1e} A" for (a, b), gap
+                                                       in zip(zip(defn.steps, defn.steps[1:]), gaps))))
     passed = all(check.passed for found in checks.values() for check in found)
     written = package.write(built, out) if passed else None
     report["checks"] = {key: [vars(check) for check in found] for key, found in checks.items()}
@@ -367,10 +389,95 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
     return joined, built
 
 
+def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dict) -> lesson.StepFrames:
+    """A step of kind `scan`: a relaxed scan along one reacting bond, labelled qualitative (FR-P04).
+
+    - A forming bond that joins two molecules, in a step that starts the lesson: the molecules are placed
+      by the hints (an attack angle) and minimized. When they fall straight into the next intermediate,
+      the addition has no barrier at this level, and the scan runs the other way: out from that minimum
+      along the new bond's line to 6.5 Å, held as in an approach (`paths.segments.pull_apart_all`), and
+      played inwards. The step is then its own approach: no homing, the product end exact.
+    - Otherwise the step's one forming bond is scanned from where the step starts, the previous step's
+      last frame, down to a bonded length, everything else relaxed at each point (`paths.ts.scan_guess`).
+      Its last point is where the scan stops: when released it may fall back, which the report records.
+      A scan along a breaking bond (SN1's ionization) is not built yet.
+
+    150 frames by visual arc length; s is the mass-weighted arc length from the first frame."""
+    step, numbers, masses, level = setup.step, setup.numbers, setup.masses, setup.level
+    sp = xtb.SinglePoints(numbers, level)
+    source_molecules = structures.fragments(setup.topology[step.source])
+    joining = [pair for pair in setup.forming
+               if len({next(k for k, m in enumerate(source_molecules) if setup.maps[i] in m) for i in pair}) == 2]
+    if previous is None:
+        try:
+            placed = complexes.build(setup.defn, step.source, step)
+        except ValueError as exc:
+            raise BuildError(f"step {step.id}: {exc}") from exc
+        if not joining:
+            raise BuildError(f"step {step.id}: a scan that starts the lesson must form a bond between two molecules")
+        relaxed = engine.minimize(placed, level)
+        found = setup.matches(sp, relaxed.atoms.positions)
+        report["placed"] = {"converged": relaxed.converged, "steps": relaxed.steps, "matches": found}
+        if found != [step.target]:
+            raise BuildError(f"step {step.id}: the placed molecules relax to {found or 'neither intermediate'}, not to "
+                             f"{step.target}: with a barrier, make it an irc step")
+        joint = relaxed.atoms.positions
+        lines = encounter.lines(setup.topology[step.source], setup.row, setup.graphs[step.source], setup.forming, joint)
+        points, energies = scans.pull_apart_all(relaxed.atoms, lines, level)
+        moved = {k for line in lines for k in line.fragment}
+        # The scan holds the line and the atom across it, so its own coordinates already keep everything
+        # in place: no superposition, which would tilt the line as the aldehyde flattens.
+        inwards = points[::-1]
+        lengths = timing.visual_arc_length(inwards, setup.weights)
+        made = smooth.resample(inwards, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
+        staying = [k for k in setup.centre if k not in moved] or [k for k in range(len(numbers)) if k not in moved]
+        made = made - joint[staying].mean(axis=0)  # the part of the centre that stays sits at the origin
+        report["scan"] = {"kind": "addition along its own line, out from the product and played inwards",
+                          "lines": [{"fixed": _numbers(setup, line.fixed), "moving": _numbers(setup, line.moving),
+                                     "hold": [setup.maps[k] for k in line.hold]} for line in lines],
+                          "points": len(points), "kcal": [round(float((e - energies[-1]) * EV_KCAL), 2) for e in energies[::-1]]}
+        setup.off_line = max(encounter.off_line(made, line, made[-1]) for line in lines)
+        report["scan"]["off_line_A"] = round(setup.off_line, 5)
+        _save(work / f"{step.id}-scan.npz", setup, points[::-1], energies[::-1], np.zeros(0), np.zeros(0), np.zeros(0), 0)
+    else:
+        pairs = setup.forming
+        if len(pairs) != 1:
+            raise BuildError(f"step {step.id}: a scan follows one forming bond; this step has {len(pairs)} "
+                             "(a scan along a breaking bond is not built yet)")
+        start = Atoms(numbers=numbers, positions=np.asarray(previous, dtype=float))
+        scan = ts.scan_guess(start, pairs[0], setup.graphs[step.source], level, step=SCAN_STEP)
+        points = np.array([start.positions] + [p.positions for p in scan.points[1:]])  # it starts exactly where the last step ended
+        lengths = timing.visual_arc_length(points, setup.weights)
+        made = smooth.resample(points, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
+        made, _ = align.relabel(made, setup.groups, 0)
+        made = align.align(made, masses, 0)
+        released = engine.minimize(Atoms(numbers=numbers, positions=points[-1]), level)
+        report["scan"] = {"kind": "relaxed scan of the forming bond from the previous step's end",
+                          "bond": "-".join(str(setup.maps[k]) for k in pairs[0]), "points": len(points),
+                          "lengths_A": [round(float(v), 3) for v in scan.lengths],
+                          "kcal": [round(float((e - scan.energies[0]) * EV_KCAL), 2) for e in scan.energies],
+                          "released_end_matches": setup.matches(sp, released.atoms.positions)}
+        _save(work / f"{step.id}-scan.npz", setup, points, scan.energies, np.zeros(0), np.zeros(0), np.zeros(0), 0)
+    positions = made.astype(np.float32)
+    # Each frame's SCF starts from its neighbour's wavefunction, in the order the scan computed them: an
+    # addition from its product outwards. From scratch, the separated cyanide and aldehyde do not converge.
+    along = xtb.SinglePoints(numbers, level)
+    order = range(len(positions) - 1, -1, -1) if previous is None else range(len(positions))
+    computed = {k: along(positions[k]) for k in order}
+    results = [computed[k] for k in range(len(positions))]
+    report["frames"] = {"frames": len(positions)}
+    return lesson.StepFrames(maps=np.array(setup.maps), positions=positions, energies=np.array([r.energy for r in results]),
+                             bond_orders=np.array([r.bond_orders for r in results]).astype(np.float32),
+                             charges=np.array([r.charges for r in results]).astype(np.float32),
+                             s=encounter.arc(positions.astype(float), masses), ts_frame=None,
+                             interpolated=np.zeros(len(positions), dtype=bool))
+
+
 def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: dict[str, np.ndarray],
-                mode: ts.ModeCheck, window: int, segments: dict[str, Segment]) -> list[gates.Check]:
+                mode: ts.ModeCheck | None, window: int | None, segments: dict[str, Segment]) -> list[gates.Check]:
     """Gates 1–5 and the other checks a built step must pass. `entry` and `arrays` are the step as the
-    package has it: its manifest entry and its frame arrays."""
+    package has it: its manifest entry and its frame arrays. A scan step (`mode` None) has no TS and
+    no smoothing to check."""
     step, numbers, positions, t = setup.step, setup.numbers, frames.positions, arrays["t"]
     found = {key: {**structures.cip_labels_from_3d(setup.topology[key], frame),
                    **structures.bond_labels_from_3d(setup.topology[key], frame)}
@@ -378,21 +485,29 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
     expected = {key: {**setup.defn.intermediates[key].expected_cip,
                       **structures.bond_labels(setup.defn.intermediates[key].mol)} for key in found}
     arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow")]
-    barrier = (frames.energies[frames.ts_frame] - frames.energies[0]) * EV_KCAL
     checks = [
         gates.topology(setup.graphs[step.source], setup.graphs[step.target], frames.bond_orders, numbers, positions),
         gates.transition_state(mode.imaginary, mode.overlap, mode.passed,
-                               {f"{setup.maps[i]}-{setup.maps[j]}": rate for (i, j), rate in mode.rates.items()}),
+                               {f"{setup.maps[i]}-{setup.maps[j]}": rate for (i, j), rate in mode.rates.items()})
+        if mode else gates.Check("gate 2, transition state: none in a scan step", True,
+                                 "a relaxed scan stands for the path, and the lesson labels the step qualitative"),
         gates.stereo(expected, found),
         gates.contact(numbers, positions, setup.graphs[step.source] | setup.graphs[step.target]),
         gates.steps(positions),
         gates.arrows(arrow_problems),
         gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays["energy"],
                       entry["ts_frame"]),
-        gates.Check("the TS is the highest frame", int(np.argmax(frames.energies)) == frames.ts_frame,
-                    f"TS at frame {frames.ts_frame}, {barrier:.2f} kcal/mol above the first frame"),
-        gates.Check("smoothing passes its four gates", window > 0, f"window {window}"),
     ]
+    if (off := setup.off_line) is not None:  # a scan along the line of a forming bond: no homing, as in an approach
+        checks.append(gates.Check("no homing: the scanned molecule stays on its line", off <= MAX_OFF_LINE,
+                                  f"largest step off the line {off:.4f} A"))
+    if mode:
+        barrier = (frames.energies[frames.ts_frame] - frames.energies[0]) * EV_KCAL
+        checks += [
+            gates.Check("the TS is the highest frame", int(np.argmax(frames.energies)) == frames.ts_frame,
+                        f"TS at frame {frames.ts_frame}, {barrier:.2f} kcal/mol above the first frame"),
+            gates.Check("smoothing passes its four gates", window > 0, f"window {window}"),
+        ]
     if segments:
         reach = {}
         for name, seg in segments.items():

@@ -2,7 +2,7 @@
 
 JSON Schemas for the contracts between the pipeline and the client:
 
-- reaction definition: `reaction.schema.json`, `orgoxr.reaction/0.1.0`;
+- reaction definition: `reaction.schema.json`, `orgoxr.reaction/0.1.0`. Additive since: the optional `attack_angle` hint (26 Nov, for the carbonyl addition);
 - lesson package manifest: `lesson.schema.json`, `orgoxr.lesson/1.0.0-draft.2`;
 - validator golden vectors (later);
 - telemetry log (later).

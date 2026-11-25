@@ -131,7 +131,7 @@ Each elementary step is one of three kinds:
 | R6 Diels–Alder | cyclopentadiene + maleic anhydride | 1 (+1 exo, optional): 1 (+1) / – / – | **Yes** | **Built.** `orgoxr build` from the definition: one synchronous endo TS (−238.5 cm⁻¹), the adduct's four stereocentres read from 3D, 150 frames from the stacked complex; plays in the client. No approach: at GFN2-xTB the separated reactants lie above the TS. The exo TS is not built. Chemistry review pending |
 | R7a Epoxide, base | 2,2-dimethyloxirane + CH₃O⁻ (methanol) | 2: 1 / 1 / – | – | W6 |
 | R7b Epoxide, acid | 2,2-dimethyloxirane + CH₃OH / H⁺ (methanol) | 3: 1 / 2 / – | – | W6 |
-| R8 Carbonyl addition | CN⁻ + acetaldehyde (water) | 2: 1 / 1 / – | – | W4 |
+| R8 Carbonyl addition | CN⁻ + acetaldehyde (water) | 2: 1 / 1 / – | – | **Built, as two scans.** At GFN2-xTB the addition has no TS and is about 60 kcal/mol too exothermic, and water cannot protonate the alkoxide: both steps are qualitative relaxed scans (catalog §2, R8; question 13). Plays in the client as a two-step lesson |
 | **Total** | | **17: 8–10 / 7–8 / 1** | | |
 
 **Non-reaction modules:**
@@ -157,7 +157,7 @@ Each elementary step is one of three kinds:
 | FR-P01 | Read a reaction definition (YAML: atom-mapped SMILES, the steps, conditions, charge and multiplicity, TS hints). Reject an inconsistent one: unknown atoms, formed or broken bonds that differ from the hints, arrows from or to bonds that do not exist | Must | O1(a); [ADR-06](05-decisions.md#adr-06-lesson-package-format) | Built |
 | FR-P02 | Build 3D structures of every intermediate with the defined stereochemistry. CIP labels assigned from the 3D coordinates must match the definition (gate 3) | Must | O1(c) | Built for SN2, E2 and Diels–Alder (gate 3 reads R/S and E/Z from 3D; the Diels–Alder pose is chosen by its product's labels) |
 | FR-P03 | For each irc step, find the TS from the definition's hints, without hand-editing geometry. Verify it: exactly one imaginary frequency, below −100 cm⁻¹, with its mode along the reacting bonds. Follow the IRC to both sides. Level: GFN2-xTB with ALPB implicit solvent | Must | O1(a, b, c); gate 2; ADR-03 | Built for SN2, E2 and Diels–Alder: `orgoxr build` runs it from the definition (one imaginary frequency each, −454.5, −412.3 and −238.5 cm⁻¹; Diels–Alder's two forming bonds shorten together along its mode) |
-| FR-P04 | Compute scan steps as relaxed constrained scans and flag them `qualitative`. Give summary steps structures and arrows only, labelled as such | Must | O1(d); ADR-10 | W5 (SN1, Br₂), W6 (epoxides) |
+| FR-P04 | Compute scan steps as relaxed constrained scans and flag them `qualitative`. Give summary steps structures and arrows only, labelled as such | Must | O1(d); ADR-10 | Partly: scan steps built (R8: an addition along its own line, out from the product; a proton transfer from the step before), labelled qualitative. Summary steps: not yet |
 | FR-P05 | Turn each path into animation frames: alignment; resampling to 150 frames by visual arc length, with the TS frame exact; gated smoothing; a time map that slows where bonds change; a default view. The client only interpolates | Must | O2; ADR-15; [04-animation §2–3](../build/04-animation.md#2-from-irc-to-frames) | Built for SN2 (B1.1, B2.1), E2 and Diels–Alder, through `orgoxr build` |
 | FR-P06 | Start bimolecular steps with the reactants apart and end them with the products apart: relaxed scans out to separation, with no homing or orbiting, keeping the path's pace across the joins | Should | Build plan §4 | Built for SN2 (stage 7, to 6.5 Å) and E2 (the departure of ethanol and bromide together). A molecule joined by two bonds, as a dienophile is, has its own line. E2 and Diels–Alder have no approach: at GFN2-xTB their separated reactants lie above the TS (catalog §4, question 11) |
 | FR-P07 | Give every frame Wiberg bond orders and partial charges, and every bond a role: forming, breaking, changing or spectator | Must | O2(d) | Built for SN2, E2 and Diels–Alder |
@@ -167,7 +167,7 @@ Each elementary step is one of three kinds:
 | FR-P11 | Write the lesson package (a JSON manifest and binary arrays) so that it validates against `schema/lesson.schema.json` v1. Rebuilding from the same inputs gives a byte-identical package | Must | O1(e); ADR-06 | Built (package v1; schema `1.0.0-draft.2`). Frozen as v1 at G1, after K's review |
 | FR-P12 | Build a lesson with one command, `orgoxr build <definition>`. Render a storyboard contact sheet per step, `orgoxr storyboard <lesson>`, for the chemistry review | Must | O1(a); [quality §2](../build/07-quality.md#2-storyboards-every-lesson-build) | Partly: `orgoxr build` built (SN2, E2 and Diels–Alder in 20–35 s each, byte-identical to the committed packages). Storyboard: not yet |
 | FR-P13 | Benchmark the arrow derivation on ≥ 500 labelled polar steps from mech-USPTO-31K or PMechDB, and compare our steps' arrows with an adjudicated instructor key | Must | O1(f); C4 | W10, with the instructor key from the arrow review sheet (FR-X07) |
-| FR-P14 | Join the steps of a multi-step lesson: merge matching intermediates, or insert a short bridge labelled interpolated; align each step to the one before | Must | 04-animation §2 | W5 |
+| FR-P14 | Join the steps of a multi-step lesson: merge matching intermediates, or insert a short bridge labelled interpolated; align each step to the one before | Must | 04-animation §2 | Partly: a step that follows another starts on its last frame, so the two join exactly (R8); a build checks it. An irc step after another step: not yet |
 
 ### 5.2 Lesson playback and rendering (FR-L, owner K)
 
@@ -180,7 +180,7 @@ Each elementary step is one of three kinds:
 | FR-L05 | Draw each curved arrow on during its window. No arrow is hidden in the default view; at most five show at a time | Must | O2; [04-animation §5](../build/04-animation.md#5-curved-arrows) | Built |
 | FR-L06 | Mark the transition state with gold brackets and ‡ around the molecule and at the peak of the energy curve, with no glow | Must | 04-animation §4 | Built |
 | FR-L07 | Show charges as δ−/δ+ halos with a glyph, and lone-pair lobes on the lone pairs that take part (at most 8) | Must | Build plan §4; [visual design §6](../build/03-visual-design.md#6-partial-bonds-arrows-lone-pairs-charges) | W4 |
-| FR-L08 | Play multi-step lessons: previous and next step, holds at intermediates, captions, seamless joins | Must | Roadmap W5 | W5 |
+| FR-L08 | Play multi-step lessons: previous and next step, holds at intermediates, captions, seamless joins | Must | Roadmap W5 | Partly: the client plays the steps in turn, holds 1.5 s on each intermediate with its name in the caption, and steps frames across the joins. The geometry joins exactly; the bond styles switch at the join (a bond can change in one step and not the next). Previous/next step buttons: not yet |
 | FR-L09 | Toggle hydrogens, labels, charges, arrows, density and focus | Must | [Interaction §3](../build/05-interaction-and-ui.md#3-actions) | W4–W5 |
 | FR-L10 | Focus mode: dim the spectator atoms and hide spectator hydrogens | Should | Build plan §4 | Partly: the package carries the focus values. Client: W5 |
 | FR-L11 | Animate the change between representations | Should | Build plan §4 | W5 |
@@ -205,7 +205,7 @@ Each elementary step is one of three kinds:
 |---|---|---|---|---|
 | FR-U01 | Energy panel: the profile over the reaction coordinate (not time) with R, TS‡, I and P marked; a dot that follows playback; the scrub handle; the step name and the solvent; approach and departure segments shaded and named; a "qualitative" badge on scanned steps | Must | O2(b); UI-02 | Partly: the profile over the reaction coordinate, ‡ with the barrier, reactants and products, the dot, scrubbing and the shaded segments. Step name, intermediate markers and badges: W4 |
 | FR-U02 | 2D panel: the skeletal formula, drawn by the client from the package's 2D layout. Changing bonds are dashed in step with the 3D view, and the arrows appear in their windows. Hovering an atom in 3D highlights it in 2D, and the reverse | Must | O2(c); ADR-14 | Partly: the package data is built (B2.3). Client panel: W4 |
-| FR-U03 | A lesson menu to choose a reaction and a step, and a lesson flow with captions | Must | Roadmap W5 | W5 |
+| FR-U03 | A lesson menu to choose a reaction and a step, and a lesson flow with captions | Must | Roadmap W5 | Partly: links to every lesson; captions name the step playing and the intermediate held. Choosing a step: not yet |
 | FR-U04 | Panels face the user and stay where they were placed | Must | [Interaction §2](../build/05-interaction-and-ui.md#2-scene-layout-mixed-reality) | Partly: the energy panel sits under the molecule, facing the viewer when the stage is placed; it cannot be moved on its own yet |
 
 ### 5.5 Electron density (FR-D, owners E and K)
@@ -377,7 +377,7 @@ These are the criteria of [master plan §6](00-master-plan.md#6-objectives-and-a
 
 ## 9. Questions for the instructor
 
-These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-for-the-instructor-meeting-checklist-s12). Question 10 is updated for the parked study; questions 11 and 12 are new (12 is the catalog's question 11). Answers go into the table at the meeting.
+These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-for-the-instructor-meeting-checklist-s12). Question 10 is updated for the parked study; questions 11–13 are new (12 and 13 are the catalog's 11 and 12). Answers go into the table at the meeting.
 
 | # | Question | Answer |
 |---|---|---|
@@ -393,6 +393,7 @@ These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-fo
 | 10 | Could you or a TA look at the SN2 lesson and its arrows this week (gate 6), and review all compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? | |
 | 11 | We plan about 12 core exercise types by demo day (§3.2, C2). Which matter most for your course: stereochemistry, conformations, arrows or reaction outcomes? | |
 | 12 | At GFN2-xTB the separated reactants of E2 and Diels–Alder lie above the TS (by 1.5 and 8.2 kcal/mol), so those lessons start at the reactant complex, with no approach. Is that acceptable, or would you rather see the approach with a schematic profile, labelled as such? | |
+| 13 | Carbonyl addition at GFN2-xTB: the addition of cyanide has no barrier and is about 60 kcal/mol too exothermic, and water cannot protonate the alkoxide. The lesson shows both steps as qualitative scans. Would you rather see hydride from NaBH₄ (question 8), protonation by HCN, or the energy profile hidden for this module? | |
 
 ## 10. Sign-off
 
@@ -412,3 +413,4 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 |---|---|---|
 | 1.0 draft | 4 Nov 2026 | First version for sign-off: assembled from the plan and build documents, with the build status of W2. The five requirements that had no week (FR-P13, FR-I05, FR-I08, FR-X06, FR-X07) are placed on the [roadmap](../build/06-roadmap.md), within the same capacity |
 | 1.0 draft | 26 Nov 2026 | Build status: Diels–Alder (R6) built (FR-P02, P03, P05, P06, P07, P08, P10, P12, NFR-05, O1); question 12 added on lessons without an approach. No requirement changed |
+| 1.0 draft | 26 Nov 2026 | Build status: carbonyl addition (R8) built as two scan steps, with multi-step lessons in the pipeline and the client (FR-P04, P14, L08, U01, U03); question 13 added on R8's energies. No requirement changed |

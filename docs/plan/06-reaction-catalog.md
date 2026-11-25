@@ -124,6 +124,19 @@ One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because 
 - **Teaching points.** The ~107° Bürgi–Dunitz angle; sp² → sp³; Re and Si faces → racemic product.
 - **Exercises.** EX-R8-APPROACH (stretch: EX-R8-ARROWS, EX-R8-FACE).
 - **For the instructor.** Cyanohydrin formation or hydride reduction?
+- **Built (W5), as two scan steps.** `content/reactions/r8-cyanohydrin.yaml`: acetaldehyde, cyanide and one water, which sits on the carbonyl O from the start. The lesson follows the face that gives (R)-2-hydroxypropanenitrile.
+  - **Step 1 is a scan, not an IRC: GFN2-xTB/ALPB(water) has no barrier for the addition.**
+    - Cyanide placed at the Bürgi–Dunitz angle, 3.1 Å from the carbon, falls straight into the alkoxide.
+    - A free scan of the C–C distance lets the cyanide take a methyl proton instead, to HCN + enolate, which the method puts 25 kcal/mol downhill; in water it is about 10 kcal/mol uphill.
+    - So the step is a relaxed scan along the line of the new C–C bond, out from the alkoxide to 6.5 Å with the line held, played inwards: 107.6° to C=O at the alkoxide, no homing.
+  - **The energies are far off.**
+    - The addition drops 63.9 kcal/mol along the scan (57 kcal/mol between isolated species).
+    - pKa and equilibrium data put it near thermoneutral (CN⁻ + MeCHO → alkoxide, about −2 kcal/mol).
+    - GFN1-xTB is no better (−61 kcal/mol): the tight-binding methods do not describe the small cyanide anion well.
+  - **Step 2 is a scan of the proton transfer** from the H-bonded water to the alkoxide O (O–H from 1.55 to 1.05 Å).
+    - It only climbs, 7.7 kcal/mol, and released, the proton returns to the water: the hydroxide is the stronger base, as the pKa values say (water 15.7, the cyanohydrin about 11).
+    - The step therefore ends where the scan stops. Both steps are labelled qualitative.
+  - 2 × 150 frames, the second step starting on the first one's last frame. It builds in 10 s.
 
 ## 3. Non-reaction modules
 
@@ -161,3 +174,4 @@ Exercises: EX-S01 to EX-S08.
 9. Epoxide opening: 2,2-dimethyloxirane only, or add a chiral example?
 10. Could you review the compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? Could you help us reach students for the study (W6–W7 announcement)?
 11. At GFN2-xTB the separated reactants of E2 and of Diels–Alder lie above the TS (by 1.5 and 8.2 kcal/mol), because the method overbinds the complexes and underestimates these barriers. Both lessons therefore start at the reactant complex, with no approach, and label their energies qualitative. Is that acceptable, or would you rather see the approach with a schematic energy profile, labelled as such?
+12. Carbonyl addition at GFN2-xTB: the addition of cyanide has no barrier and is about 60 kcal/mol too exothermic, and water cannot protonate the alkoxide (uphill, as the pKa values also say). The lesson shows both steps as qualitative scans. Would you rather see hydride from NaBH₄ (question 8), protonation by HCN as textbooks often draw it, or the energy profile hidden for this module?

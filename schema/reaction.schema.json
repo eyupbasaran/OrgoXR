@@ -76,7 +76,15 @@
             "forming": { "type": "array", "items": { "$ref": "#/$defs/pair" } },
             "breaking": { "type": "array", "items": { "$ref": "#/$defs/pair" } },
             "collinear": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 3, "maxItems": 3 },
-            "anti_periplanar": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 4, "maxItems": 4 }
+            "anti_periplanar": { "type": "array", "items": { "$ref": "#/$defs/map" }, "minItems": 4, "maxItems": 4 },
+            "attack_angle": {
+              "type": "array",
+              "description": "[nucleophile, centre, reference, degrees]: the nucleophile approaches the centre at this angle to the centre→reference bond, from one face of the centre's plane (Bürgi–Dunitz: [Nu, C, O, 107]). The face is the one that gives the next intermediate's CIP labels",
+              "prefixItems": [{ "$ref": "#/$defs/map" }, { "$ref": "#/$defs/map" }, { "$ref": "#/$defs/map" }, { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180 }],
+              "minItems": 4,
+              "maxItems": 4,
+              "items": false
+            }
           }
         },
         "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" }, "description": "Hand-written arrows until automatic derivation lands (ADR-04)" }

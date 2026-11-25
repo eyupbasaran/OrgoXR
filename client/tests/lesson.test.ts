@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
-import { Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
+import { INTERMEDIATE_HOLD, LessonTimeline, Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
 import { bracketWindow } from '../src/render/brackets';
 import { arrowCurve, length, type V } from '../src/render/curves';
 
@@ -19,6 +19,7 @@ function fixture(name: string): Lesson {
 const sn2 = () => fixture('r1-sn2');
 const e2 = () => fixture('r3-e2');
 const da = () => fixture('r6-diels-alder');
+const r8 = () => fixture('r8-cyanohydrin');
 
 describe('lesson package', () => {
   it('decodes the SN2 package into frame arrays of the right sizes', () => {
@@ -63,6 +64,17 @@ describe('lesson package', () => {
     expect(order('1-2', 149) - order('1-2', 0)).toBeGreaterThan(0.5); // C2–C3 becomes the new double bond
   });
 
+  it('decodes the two scan steps of the carbonyl addition, the second starting where the first ends', () => {
+    const lesson = r8();
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.manifest.ts_frame, step.frames, step.manifest.qualitative]))
+      .toEqual([['scan', null, 150, true], ['scan', null, 150, true]]);
+    expect(lesson.steps.map((step) => [step.manifest.from, step.manifest.to])).toEqual([['I0', 'I1'], ['I1', 'I2']]);
+    const [first, second] = lesson.steps;
+    const size = first.atoms * 3;
+    expect(Array.from(second.positions.subarray(0, size))).toEqual(Array.from(first.positions.subarray(149 * size)));
+    expect(second.energy[0]).toBe(first.energy[149]); // one energy scale: the lesson's first frame
+  });
+
   it('refuses another major schema version', () => {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
     expect(() => decode({ ...manifest, schema: 'orgoxr.lesson/0.1.0' }, new ArrayBuffer(0))).toThrow(/unsupported/);
@@ -103,6 +115,38 @@ describe('timeline', () => {
     expect(between).toBeGreaterThanOrEqual(Math.min(a, b) - 0.01);
     expect(between).toBeLessThanOrEqual(Math.max(a, b) + 0.01);
     expect(sampleSeries(step.energy, 1, 0, 89)).toBe(step.energy[89]);
+  });
+});
+
+describe('lesson timeline', () => {
+  it('plays a one-step lesson as its step', () => {
+    const [step] = sn2().steps;
+    const timeline = new LessonTimeline([step]);
+    expect(timeline.duration).toBeCloseTo(step.t[step.frames - 1], 6);
+    const ts = step.manifest.ts_frame!;
+    expect(timeline.place(step.t[ts])).toEqual({ index: 0, frame: expect.closeTo(ts, 6), hold: false });
+  });
+
+  it('plays the steps in turn, holding on the intermediate between them', () => {
+    const steps = r8().steps;
+    const timeline = new LessonTimeline(steps);
+    const [first, second] = steps.map((step) => step.t[step.frames - 1]);
+    expect(timeline.starts).toEqual([0, first + INTERMEDIATE_HOLD]);
+    expect(timeline.duration).toBeCloseTo(first + INTERMEDIATE_HOLD + second, 6);
+    expect(timeline.place(first / 2).index).toBe(0);
+    expect(timeline.place(first + INTERMEDIATE_HOLD / 2)).toEqual({ index: 0, frame: 149, hold: true });
+    expect(timeline.place(timeline.starts[1] + 0.01)).toMatchObject({ index: 1, hold: false });
+    expect(timeline.timeAt(1, 0)).toBe(timeline.starts[1]);
+  });
+
+  it('steps one frame at a time across the join', () => {
+    const timeline = new LessonTimeline(r8().steps);
+    timeline.seek(timeline.timeAt(0, 149));
+    timeline.nudge(1);
+    expect(timeline.place(timeline.time)).toMatchObject({ index: 1, frame: expect.closeTo(1, 6) });
+    timeline.nudge(-1);
+    timeline.nudge(-1);
+    expect(timeline.place(timeline.time)).toMatchObject({ index: 0, frame: expect.closeTo(148, 6) });
   });
 });
 
