@@ -96,6 +96,11 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
 - **Exercises.** EX-R6-ENDO, EX-R6-ARROWS (either cyclic direction accepted). Stretch: EX-R6-SCIS uses butadiene, because cyclopentadiene is locked s-cis.
 - **Density.** Total, deformation and difference views (O4).
 - **For the instructor.** Is either cyclic arrow direction accepted in your grading?
+- **Built (W5).** `content/reactions/r6-diels-alder.yaml`, in implicit toluene. The product's CIP labels (C1 R, C4 S, C6 S, C7 R) make it the endo adduct, and the pipeline stacks the dienophile on the diene in the pose that gives them.
+  - One concerted TS: −238.5 cm⁻¹, mode overlap 0.798. It is synchronous: both new C···C bonds are 2.35 Å at the TS and shorten together along the mode (0.793 and 0.802).
+  - Gate 3 reads all four labels of the adduct from 3D: endo, with a cis ring fusion. The three cyclic arrows pass gate 5; the reverse direction passes too.
+  - The barrier from the stacked complex (C···C 2.80 Å) is 1.0 kcal/mol, and the complex lies 9.3 kcal/mol below the separated reactants. So the separated reactants are 8.2 kcal/mol above the TS, as for E2: GFN2-xTB overbinds the complex and puts the barrier far below experiment. The reaction energy, −54.7 kcal/mol from the separated reactants, is too large as well.
+  - The lesson starts at the complex, with no approach, and the adduct is one molecule, so there is no departure: 150 frames, the TS at frame 46. The exo TS, an optional second computation, is not built.
 
 ### R7 — Epoxide ring opening under basic and acidic conditions
 One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because its regiochemistry is clean (primary vs tertiary carbon); inversion is already taught in R1.
@@ -155,3 +160,4 @@ Exercises: EX-S01 to EX-S08.
 8. Carbonyl addition: cyanohydrin or NaBH₄ reduction?
 9. Epoxide opening: 2,2-dimethyloxirane only, or add a chiral example?
 10. Could you review the compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? Could you help us reach students for the study (W6–W7 announcement)?
+11. At GFN2-xTB the separated reactants of E2 and of Diels–Alder lie above the TS (by 1.5 and 8.2 kcal/mol), because the method overbinds the complexes and underestimates these barriers. Both lessons therefore start at the reactant complex, with no approach, and label their energies qualitative. Is that acceptable, or would you rather see the approach with a schematic energy profile, labelled as such?

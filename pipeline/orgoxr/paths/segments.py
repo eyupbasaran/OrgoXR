@@ -25,6 +25,7 @@ from geodesic_interpolate.geodesic import Geodesic
 from geodesic_interpolate.interpolation import redistribute
 
 from .. import xtb
+from ..animation.segments import Rows, point, rows_of
 
 SPACING = 0.05  # Å: roughly how far the farthest-moving atom travels between images
 QUIET = logging.DEBUG  # geodesic-interpolate logs its progress at the level it is given
@@ -47,10 +48,11 @@ def bridge(numbers, start: np.ndarray, end: np.ndarray, spacing: float = SPACING
 @dataclass(frozen=True)
 class Pull:
     """One fragment to move: `fragment` (rows, holding `moving`) straight away from row `fixed`, with
-    the rows in `hold` kept in place too (`animation.segments.Line` has the same fields)."""
+    the rows in `hold` kept in place too (`animation.segments.Line` has the same fields). `fixed` and
+    `moving` may each be several rows, whose midpoints make the line (two bonds, as in Diels–Alder)."""
 
-    fixed: int
-    moving: int
+    fixed: Rows
+    moving: Rows
     fragment: list[int]
     hold: tuple[int, ...] = ()
 
@@ -75,18 +77,19 @@ def pull_apart_all(atoms: Atoms, pulls: list, level: xtb.Level, end: float = APA
     positions = work.get_positions()
     directions, starts = [], []
     for pull in pulls:
-        direction = positions[pull.moving] - positions[pull.fixed]
+        direction = point(positions, pull.moving) - point(positions, pull.fixed)
         start = float(np.linalg.norm(direction))
         directions.append(direction / start)
         starts.append(start)
     lead = int(np.argmin(starts))
-    held = list(dict.fromkeys(k for pull in pulls for k in (pull.fixed, pull.moving, *pull.hold)))
+    held = list(dict.fromkeys(k for pull in pulls for k in (*rows_of(pull.fixed), *rows_of(pull.moving), *pull.hold)))
     points, energies = [positions.copy()], [work.get_potential_energy()]
     for distance in [*np.arange(starts[lead] + step, end - 1e-6, step), end]:
         positions = points[-1].copy()
         for k, pull in enumerate(pulls):  # the others cover the same fraction of their own way out as the lead
             target = distance if k == lead else starts[k] + (distance - starts[lead]) * (end - starts[k]) / (end - starts[lead])
-            positions[pull.fragment] += (target - np.linalg.norm(positions[pull.moving] - positions[pull.fixed])) * directions[k]
+            reached = np.linalg.norm(point(positions, pull.moving) - point(positions, pull.fixed))
+            positions[pull.fragment] += (target - reached) * directions[k]
         work.set_constraint()
         work.set_positions(positions)
         work.set_constraint(FixAtoms(indices=held))

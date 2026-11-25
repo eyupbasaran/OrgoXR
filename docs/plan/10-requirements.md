@@ -128,7 +128,7 @@ Each elementary step is one of three kinds:
 | R3 E2 | 2-bromobutane + EtO⁻ (ethanol) | 1: 1 / – / – | – | **Built.** `orgoxr build` from the definition: one concerted TS (−412.3 cm⁻¹), E-but-2-ene, 180 frames with the departure of ethanol and bromide; plays in the client. No approach: at GFN2-xTB the separated reactants lie above the TS. Chemistry review pending |
 | R4 Br₂ addition | cyclopentene + Br₂ (CH₂Cl₂) | 2: 1–2 / 0–1 / – | – | W5. Step 1 is the hardest in the catalog (probe S03, W3) |
 | R5 Hydroboration | 1-methylcyclopentene + BH₃ (THF) | 2: 1 / – / 1 | – | W4 |
-| R6 Diels–Alder | cyclopentadiene + maleic anhydride | 1 (+1 exo, optional): 1 (+1) / – / – | **Yes** | W3 |
+| R6 Diels–Alder | cyclopentadiene + maleic anhydride | 1 (+1 exo, optional): 1 (+1) / – / – | **Yes** | **Built.** `orgoxr build` from the definition: one synchronous endo TS (−238.5 cm⁻¹), the adduct's four stereocentres read from 3D, 150 frames from the stacked complex; plays in the client. No approach: at GFN2-xTB the separated reactants lie above the TS. The exo TS is not built. Chemistry review pending |
 | R7a Epoxide, base | 2,2-dimethyloxirane + CH₃O⁻ (methanol) | 2: 1 / 1 / – | – | W6 |
 | R7b Epoxide, acid | 2,2-dimethyloxirane + CH₃OH / H⁺ (methanol) | 3: 1 / 2 / – | – | W6 |
 | R8 Carbonyl addition | CN⁻ + acetaldehyde (water) | 2: 1 / 1 / – | – | W4 |
@@ -155,17 +155,17 @@ Each elementary step is one of three kinds:
 | ID | Requirement | Priority | Traces to | Status (4 Nov) |
 |---|---|---|---|---|
 | FR-P01 | Read a reaction definition (YAML: atom-mapped SMILES, the steps, conditions, charge and multiplicity, TS hints). Reject an inconsistent one: unknown atoms, formed or broken bonds that differ from the hints, arrows from or to bonds that do not exist | Must | O1(a); [ADR-06](05-decisions.md#adr-06-lesson-package-format) | Built |
-| FR-P02 | Build 3D structures of every intermediate with the defined stereochemistry. CIP labels assigned from the 3D coordinates must match the definition (gate 3) | Must | O1(c) | Built for SN2 |
-| FR-P03 | For each irc step, find the TS from the definition's hints, without hand-editing geometry. Verify it: exactly one imaginary frequency, below −100 cm⁻¹, with its mode along the reacting bonds. Follow the IRC to both sides. Level: GFN2-xTB with ALPB implicit solvent | Must | O1(a, b, c); gate 2; ADR-03 | Built for SN2 and E2: `orgoxr build` runs it from the definition (one imaginary frequency each, −454.5 and −412.3 cm⁻¹). Diels–Alder: W3 |
+| FR-P02 | Build 3D structures of every intermediate with the defined stereochemistry. CIP labels assigned from the 3D coordinates must match the definition (gate 3) | Must | O1(c) | Built for SN2, E2 and Diels–Alder (gate 3 reads R/S and E/Z from 3D; the Diels–Alder pose is chosen by its product's labels) |
+| FR-P03 | For each irc step, find the TS from the definition's hints, without hand-editing geometry. Verify it: exactly one imaginary frequency, below −100 cm⁻¹, with its mode along the reacting bonds. Follow the IRC to both sides. Level: GFN2-xTB with ALPB implicit solvent | Must | O1(a, b, c); gate 2; ADR-03 | Built for SN2, E2 and Diels–Alder: `orgoxr build` runs it from the definition (one imaginary frequency each, −454.5, −412.3 and −238.5 cm⁻¹; Diels–Alder's two forming bonds shorten together along its mode) |
 | FR-P04 | Compute scan steps as relaxed constrained scans and flag them `qualitative`. Give summary steps structures and arrows only, labelled as such | Must | O1(d); ADR-10 | W5 (SN1, Br₂), W6 (epoxides) |
-| FR-P05 | Turn each path into animation frames: alignment; resampling to 150 frames by visual arc length, with the TS frame exact; gated smoothing; a time map that slows where bonds change; a default view. The client only interpolates | Must | O2; ADR-15; [04-animation §2–3](../build/04-animation.md#2-from-irc-to-frames) | Built for SN2 (B1.1, B2.1) and E2, through `orgoxr build` |
-| FR-P06 | Start bimolecular steps with the reactants apart and end them with the products apart: relaxed scans out to separation, with no homing or orbiting, keeping the path's pace across the joins | Should | Build plan §4 | Built for SN2 (stage 7, to 6.5 Å). Other modules from W3 |
-| FR-P07 | Give every frame Wiberg bond orders and partial charges, and every bond a role: forming, breaking, changing or spectator | Must | O2(d) | Built for SN2 |
-| FR-P08 | Give each step its curved arrows: source and sink (a lone pair or a bond), a timing window around the TS, and a 3D shape that stays clear of the atoms in the default view. Derive them automatically from bond-electron matrices, with declared equivalent arrow sets | Must | O1(f); gate 5; ADR-04; C7 | Partly. SN2's arrows are written in its definition; their anchors, windows and shapes are computed (package v1, B2.3). Automatic derivation: W4 |
+| FR-P05 | Turn each path into animation frames: alignment; resampling to 150 frames by visual arc length, with the TS frame exact; gated smoothing; a time map that slows where bonds change; a default view. The client only interpolates | Must | O2; ADR-15; [04-animation §2–3](../build/04-animation.md#2-from-irc-to-frames) | Built for SN2 (B1.1, B2.1), E2 and Diels–Alder, through `orgoxr build` |
+| FR-P06 | Start bimolecular steps with the reactants apart and end them with the products apart: relaxed scans out to separation, with no homing or orbiting, keeping the path's pace across the joins | Should | Build plan §4 | Built for SN2 (stage 7, to 6.5 Å) and E2 (the departure of ethanol and bromide together). A molecule joined by two bonds, as a dienophile is, has its own line. E2 and Diels–Alder have no approach: at GFN2-xTB their separated reactants lie above the TS (catalog §4, question 11) |
+| FR-P07 | Give every frame Wiberg bond orders and partial charges, and every bond a role: forming, breaking, changing or spectator | Must | O2(d) | Built for SN2, E2 and Diels–Alder |
+| FR-P08 | Give each step its curved arrows: source and sink (a lone pair or a bond), a timing window around the TS, and a 3D shape that stays clear of the atoms in the default view. Derive them automatically from bond-electron matrices, with declared equivalent arrow sets | Must | O1(f); gate 5; ADR-04; C7 | Partly. The arrows are written in the definitions; their anchors, windows and shapes are computed (package v1, B2.3), and a cyclic set bulges out of its ring. Gate 5 checks their electron bookkeeping and windows. Automatic derivation: not yet |
 | FR-P09 | Give each step a 2D depiction: one layout shared by both intermediates, wedges at stereocentres, and a base drawing of the bonds that do not change | Must | O2(c); ADR-14 | Built for SN2 (B2.3) |
-| FR-P10 | Run correctness gates 1–5 on every built lesson; a failing gate fails the build. Gate 6, the chemistry review, is a recorded human sign-off | Must | O1(b, c); [gates](../build/02-reaction-pipeline.md#3-correctness-gates) | Partly. `orgoxr build` runs gates 1–5 and keeps a failing lesson out of the lessons folder; SN2 passes them. Gate 5 checks only the arrow sites until the automatic arrows (W4). Gate 6 pending |
+| FR-P10 | Run correctness gates 1–5 on every built lesson; a failing gate fails the build. Gate 6, the chemistry review, is a recorded human sign-off | Must | O1(b, c); [gates](../build/02-reaction-pipeline.md#3-correctness-gates) | Partly. `orgoxr build` runs gates 1–5 and keeps a failing lesson out of the lessons folder; SN2, E2 and Diels–Alder pass them. Gate 5 applies the hand-written arrows to the first intermediate, one electron pair each, and checks that each grows while its step passes the TS. Gate 6 pending |
 | FR-P11 | Write the lesson package (a JSON manifest and binary arrays) so that it validates against `schema/lesson.schema.json` v1. Rebuilding from the same inputs gives a byte-identical package | Must | O1(e); ADR-06 | Built (package v1; schema `1.0.0-draft.2`). Frozen as v1 at G1, after K's review |
-| FR-P12 | Build a lesson with one command, `orgoxr build <definition>`. Render a storyboard contact sheet per step, `orgoxr storyboard <lesson>`, for the chemistry review | Must | O1(a); [quality §2](../build/07-quality.md#2-storyboards-every-lesson-build) | Partly: `orgoxr build` built (SN2 and E2 in about 20 s each, byte-identical to the committed packages). Storyboard: W4 |
+| FR-P12 | Build a lesson with one command, `orgoxr build <definition>`. Render a storyboard contact sheet per step, `orgoxr storyboard <lesson>`, for the chemistry review | Must | O1(a); [quality §2](../build/07-quality.md#2-storyboards-every-lesson-build) | Partly: `orgoxr build` built (SN2, E2 and Diels–Alder in 20–35 s each, byte-identical to the committed packages). Storyboard: not yet |
 | FR-P13 | Benchmark the arrow derivation on ≥ 500 labelled polar steps from mech-USPTO-31K or PMechDB, and compare our steps' arrows with an adjudicated instructor key | Must | O1(f); C4 | W10, with the instructor key from the arrow review sheet (FR-X07) |
 | FR-P14 | Join the steps of a multi-step lesson: merge matching intermediates, or insert a short bridge labelled interpolated; align each step to the one before | Must | 04-animation §2 | W5 |
 
@@ -263,7 +263,7 @@ Each elementary step is one of three kinds:
 
 | ID | Requirement | Measure | Traces to | Status (4 Nov) |
 |---|---|---|---|---|
-| NFR-05 | A lesson enters the lesson list only if all six correctness gates pass: topology, transition state, stereochemistry, physical sanity, arrows and chemistry review | Gates in the build; the review record | O1(b, c); build plan §3 | SN2 passes gates 1–4; gate 5 partly (FR-P10); gate 6 pending |
+| NFR-05 | A lesson enters the lesson list only if all six correctness gates pass: topology, transition state, stereochemistry, physical sanity, arrows and chemistry review | Gates in the build; the review record | O1(b, c); build plan §3 | SN2, E2 and Diels–Alder pass gates 1–5; gate 6 pending |
 | NFR-06 | The animation is honest about the computation. Smoothing never moves the reactive core beyond its limits. Scan and summary steps are labelled; interpolated or simplified segments carry a badge. Energies come from GFN2-xTB with implicit solvent and are shown as a profile to read qualitatively | Smoothing gates (e.g. no atom shifted by more than 0.03 Å); review | [04-animation §1](../build/04-animation.md#1-principles), §8 | Built for SN2 (B2.1, stage 7) |
 | NFR-07 | No jumps, jitter or popping at any scrub speed; the joins between steps and segments are invisible | ≤ 0.15 Å per atom between frames (gate 4); the fastest atom's speed changes by at most 1.5× at a join | Build plan §3 | SN2: largest step 0.10 Å; 1.38× at the departure join |
 
@@ -327,7 +327,7 @@ These are the criteria of [master plan §6](00-master-plan.md#6-objectives-and-a
   - on ≥ 500 labelled polar steps from mech-USPTO-31K or PMechDB, the decomposition reproduces the labelled arrow set for ≥ 95% of steps, where declared equivalent sets count as matches;
   - on our ~17 steps, agreement with an adjudicated instructor key is reported as n/N with a 95% CI.
 - Measured by the pipeline test suite, the arrow benchmark script and the instructor's review sheet.
-- **Today:** (b), (c) and (e) hold for SN2.
+- **Today:** (b), (c) and (e) hold for SN2, E2 and Diels–Alder.
 
 **O2 MR client** (feature-complete W7, release candidate W9; FR-L, FR-I, FR-U, NFR-01–04, NFR-08–11):
 
@@ -377,7 +377,7 @@ These are the criteria of [master plan §6](00-master-plan.md#6-objectives-and-a
 
 ## 9. Questions for the instructor
 
-These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-for-the-instructor-meeting-checklist-s12). Question 10 is updated for the parked study, and question 11 is new. Answers go into the table at the meeting.
+These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-for-the-instructor-meeting-checklist-s12). Question 10 is updated for the parked study; questions 11 and 12 are new (12 is the catalog's question 11). Answers go into the table at the meeting.
 
 | # | Question | Answer |
 |---|---|---|
@@ -392,6 +392,7 @@ These come from the [reaction catalog §4](06-reaction-catalog.md#4-questions-fo
 | 9 | Epoxide opening: 2,2-dimethyloxirane only, or also a chiral example? | |
 | 10 | Could you or a TA look at the SN2 lesson and its arrows this week (gate 6), and review all compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? | |
 | 11 | We plan about 12 core exercise types by demo day (§3.2, C2). Which matter most for your course: stereochemistry, conformations, arrows or reaction outcomes? | |
+| 12 | At GFN2-xTB the separated reactants of E2 and Diels–Alder lie above the TS (by 1.5 and 8.2 kcal/mol), so those lessons start at the reactant complex, with no approach. Is that acceptable, or would you rather see the approach with a schematic profile, labelled as such? | |
 
 ## 10. Sign-off
 
@@ -410,3 +411,4 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 | Version | Date | Change |
 |---|---|---|
 | 1.0 draft | 4 Nov 2026 | First version for sign-off: assembled from the plan and build documents, with the build status of W2. The five requirements that had no week (FR-P13, FR-I05, FR-I08, FR-X06, FR-X07) are placed on the [roadmap](../build/06-roadmap.md), within the same capacity |
+| 1.0 draft | 26 Nov 2026 | Build status: Diels–Alder (R6) built (FR-P02, P03, P05, P06, P07, P08, P10, P12, NFR-05, O1); question 12 added on lessons without an approach. No requirement changed |

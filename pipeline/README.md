@@ -5,20 +5,27 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 ## What works today
 
 - **`orgoxr build FILE`** computes a lesson from its definition alone and writes the package only if every check passes:
-  - all the stages below, for `irc` steps with a collinear hint: SN2 and E2 so far;
-  - correctness gates 1–5 (`orgoxr.gates`), the TS still the highest frame, the segments and the schema;
-  - SN2 and E2 build in about 20 s each, byte for byte the committed packages. Diels–Alder comes next.
+  - all the stages below, for `irc` steps with a collinear hint (SN2, E2) or two bonds forming between two
+    molecules (Diels–Alder);
+  - correctness gates 1–5 (`orgoxr.gates`), the TS still the highest frame, the segments and the schema. Gate 5
+    applies the arrows to the first intermediate, one electron pair each, and checks that every arrow grows while
+    the step passes its TS;
+  - SN2, E2 and Diels–Alder build in 20–35 s each, byte for byte the committed packages. Carbonyl addition comes next.
 - **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
   bond it breaks, one concerted TS (−412.3 cm⁻¹), and ethanol and bromide leaving the alkene together. Gate 3
   reads the alkene's E/Z from 3D as well as the R/S labels.
+- **Diels–Alder** (`content/reactions/r6-diels-alder.yaml`): the maleic anhydride stacked face to face on the
+  cyclopentadiene in the pose whose product labels are the definition's (endo), both C–C bonds scanned shut
+  together, one synchronous TS, and the endo adduct with its four stereocentres checked by gate 3. No approach:
+  at GFN2-xTB the separated reactants lie above the TS, as in E2.
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;
     - for chemical consistency: every heavy atom mapped, charge and hydrogen balance, bond changes matching the hints, CIP labels matching RDKit's labeler, arrows pointing at existing lone pairs, atoms and bonds.
   - `orgoxr info FILE` prints the atom order (hydrogens get stable map numbers), stereocentres and steps.
 - **Path stages 3–5 and 8 with GFN2-xTB/ALPB** (`orgoxr.xtb`, `orgoxr.paths`, `orgoxr.analysis`):
-  - reactant and product complexes;
-  - a TS guess from a relaxed scan;
+  - reactant and product complexes: on the line of a collinear hint, or stacked face to face for a cycloaddition;
+  - a TS guess from a relaxed scan of the forming bond, or of both forming bonds together;
   - Sella saddle search and the frequency check;
   - the IRC both ways;
   - bond graphs, Wiberg bond orders and charges on every point.
@@ -31,7 +38,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - resample to 150 frames by visual arc length, keeping the TS frame exact;
   - tapered Savitzky–Golay smoothing within its four gates;
   - the time map (slower where bonds change, eased at both ends) and the default view, worked out when the package is written;
-  - the shape of the curved arrows: the side each one bulges to, chosen at the TS;
+  - the shape of the curved arrows: the side each one bulges to, chosen at the TS, outward from the ring in a
+    cyclic step;
   - approach and departure segments around the path: relaxed scans out to 6.5 Å, paced from the path ([stage 7](../docs/build/spikes/stage7-segments.md)).
 
   [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames, and [B2.1](../docs/build/spikes/b21-smoothing.md) smooths them.
@@ -70,7 +78,7 @@ Then, from the repository root inside WSL:
 
 ```bash
 python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
-python -m pytest pipeline             # all tests, including the GFN2-xTB ones and a full SN2 build (about 35 s)
+python -m pytest pipeline             # all tests, including the GFN2-xTB ones and full builds of every lesson (about 2 min)
 orgoxr build content/reactions/r1-sn2.yaml  # SN2 from its definition (about 20 s)
 ```
 

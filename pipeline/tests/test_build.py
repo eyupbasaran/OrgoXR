@@ -13,8 +13,10 @@ from orgoxr.animation import segments
 ROOT = Path(__file__).resolve().parents[2]
 SN2 = ROOT / "content" / "reactions" / "r1-sn2.yaml"
 E2 = ROOT / "content" / "reactions" / "r3-e2.yaml"
+DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
+LESSONS = ["r1-sn2", "r3-e2", "r6-diels-alder"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -69,11 +71,34 @@ def test_no_line_when_an_end_is_one_molecule():
     assert segments.lines(mol, {1: 0, 2: 1}, {frozenset({0, 1})}, [(0, 1)], np.zeros((2, 3))) == []
 
 
-def test_two_bonds_between_the_fragments_are_not_supported_yet():
-    mol = Chem.MolFromSmiles("[CH2:1]=[CH2:2].[CH2:3]=[CH2:4]")  # two bonds form between the fragments, as in a cycloaddition
-    with pytest.raises(ValueError, match="2 reacting bonds"):
-        segments.lines(mol, {1: 0, 2: 1, 3: 2, 4: 3}, {frozenset({0, 1}), frozenset({2, 3})}, [(0, 2), (1, 3)],
-                       np.zeros((4, 3)))
+def test_two_bonds_between_the_fragments_make_one_line_between_their_midpoints():
+    # two ethylenes stacked 3 Å apart, as in a [2+2]: one comes off the other along the line between the
+    # midpoints of the two pairs of forming atoms; with nothing else on either, nothing more is held
+    mol = Chem.MolFromSmiles("[CH2:1]=[CH2:2].[CH2:3]=[CH2:4]")
+    frame = np.array([[0, 0, 3.0], [1.34, 0, 3.0], [0, 0, 0], [1.34, 0, 0]])
+    (line,) = segments.lines(mol, {1: 0, 2: 1, 3: 2, 4: 3}, {frozenset({0, 1}), frozenset({2, 3})}, [(0, 2), (1, 3)],
+                             frame)
+    assert (line.moving, line.fixed, line.fragment, line.hold) == ((0, 1), (2, 3), [0, 1], ())
+    assert np.allclose(segments.point(frame, line.moving) - segments.point(frame, line.fixed), [0, 0, 3.0])
+    assert line.held == (2, 3, 0, 1)
+
+
+def test_three_bonds_to_one_molecule_are_not_supported():
+    mol = Chem.MolFromSmiles("[CH:1]1=[CH:2][CH2:3]1.[CH2:4]=[CH:5][CH3:6]")
+    with pytest.raises(ValueError, match="3 reacting bonds"):
+        segments.lines(mol, {n: n - 1 for n in range(1, 7)}, set(), [(0, 3), (1, 4), (2, 5)], np.eye(6, 3))
+
+
+def test_diels_alder_line_holds_both_pairs_and_one_atom_on_each_side():
+    defn, row, numbered, graphs, first, _ = _committed(DA, FIXTURES / "r6-diels-alder")
+    forming = [tuple(sorted(row[n] for n in pair)) for pair in defn.steps[0].forming]
+    number = {i: n for n, i in row.items()}
+    (line,) = segments.lines(numbered["I0"], row, graphs["I0"], forming, first)
+    # the dienophile (C4H2O3, nine atoms) comes off the diene (C5H6, eleven) along the C1,C4 -> C6,C7 line
+    assert ([number[k] for k in line.fixed], [number[k] for k in line.moving]) == ([1, 4], [6, 7])
+    assert sorted(number[k] for k in line.fragment) == [6, 7, 8, 9, 10, 11, 12, 19, 20]
+    diene, dienophile = (number[k] for k in line.hold)
+    assert diene in (2, 3, 5) and dienophile in (8, 11)  # heavy neighbours, which keep each molecule from turning
 
 
 def test_scan_becomes_evenly_spaced_frames_with_the_centre_pinned():
@@ -152,6 +177,38 @@ def test_check_holds_a_plain_bool():
     assert gates.Check("numpy", np.bool_(True), "").passed is True
 
 
+def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():
+    small = np.array([0.0, 0.5, 0.9, 1.0, 0.9, 0.5, -5.0])  # a barrier of 1 kcal/mol, as Diels–Alder at GFN2-xTB
+    assert gates.ts_region(small, 3) == (2, 4)  # within 0.25 kcal/mol; within 1, it would start on the first frame
+    tall = np.array([0.0, 3.0, 5.4, 6.0, 5.4, 3.0, -30.0])
+    assert gates.ts_region(tall, 3) == (2, 4)  # within 1 kcal/mol of a 6 kcal/mol barrier
+
+
+def test_windows_gate_wants_every_arrow_to_grow_through_the_ts_region():
+    k = np.arange(11)
+    energy = -0.5 * (k - 5.0) ** 2  # the TS at frame 5; the region is frames 4-6
+    orders = np.stack([k / 10, np.clip(k / 2, 0.0, 1.0)], axis=1)  # the second bond is done by frame 2
+    assert gates.windows(orders, [0], energy, 5).passed
+    late = gates.windows(orders, [0, 1], energy, 5)
+    assert not late.passed and late.detail.endswith("arrows [2] miss it")
+    assert gates.windows(orders, [], energy, None).passed
+
+
+@pytest.mark.parametrize("name", LESSONS)
+def test_committed_arrows_grow_through_the_ts(name):
+    stored = package.read(FIXTURES / name)
+    step = stored.manifest["steps"][0]
+    arrays = stored.arrays[step["id"]]
+    check = gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in step["arrows"]], arrays["energy"],
+                          step["ts_frame"])
+    assert check.passed, check.detail
+
+
+def test_transition_state_gate_shows_how_each_bond_moves_along_the_mode():
+    check = gates.transition_state([-238.1], 0.798, True, {"1-6": 0.793, "4-7": 0.802})
+    assert check.passed and check.detail == "imaginary -238.1 cm-1, overlap 0.798; along the mode 1-6 +0.793, 4-7 +0.802"
+
+
 def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
     pytest.importorskip("tblite")
     pytest.importorskip("sella")
@@ -163,7 +220,7 @@ def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
         build.build(scan, tmp_path / "lesson", tmp_path / "work")
 
 
-@pytest.mark.parametrize("name", ["r1-sn2", "r3-e2"])
+@pytest.mark.parametrize("name", LESSONS)
 def test_build_reproduces_the_committed_lesson(tmp_path, name):
     pytest.importorskip("tblite")
     pytest.importorskip("sella")

@@ -10,6 +10,7 @@ occlusion and density.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,8 +133,13 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
     left = _atoms(sites[0]["from"]) if sites else []  # the first arrow starts at the incoming group
     plane = [row[n] for n in step.anti_periplanar]  # E2: the H–C–C–Br plane faces the viewer at the TS
-    quaternion = view.default_view(frames.positions, core, left, plane, frames.ts_frame or 0)
-    arrow_entries = _arrows(sites, anchors, frames, pairs, core, quaternion, numbers)
+    joined = structures.cycloaddition(numbered[step.source], step.forming)  # Diels–Alder: the diene below
+    stack = None
+    if joined:
+        smaller = next(m for m in structures.fragments(numbered[step.source]) if joined[0][1] in m)
+        stack = ([row[a] for a, _ in joined], [row[b] for _, b in joined], sorted(row[n] for n in smaller))
+    quaternion = view.default_view(frames.positions, core, left, plane, frames.ts_frame or 0, stack)
+    arrow_entries = _arrows(sites, anchors, frames, pairs, roles, core, quaternion, numbers)
     kinds = frames.segments if frames.segments is not None else np.full(count, KINDS.index("path"))
     path = np.flatnonzero(kinds == KINDS.index("path"))
     paced = (int(path[0]), int(path[-1])) if 0 < len(path) < count else None
@@ -165,7 +171,7 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
 
 
 def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: list[tuple[int, int]],
-            core: list[int], quaternion, numbers: list[int]) -> list[dict]:
+            roles: list[str], core: list[int], quaternion, numbers: list[int]) -> list[dict]:
     """Arrow entries with their shape: the bulge, chosen at the TS and stored in a frame of three
     atoms (04-animation §5)."""
     here = frames.positions[frames.ts_frame if frames.ts_frame is not None else len(frames.positions) // 2].astype(float)
@@ -174,15 +180,34 @@ def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: li
         neighbours[i].add(j)
         neighbours[j].add(i)
     viewer = Rotation.from_quat(quaternion).inv().apply([0.0, 0.0, 1.0])  # from the molecule towards the camera
+    ring = _ring(pairs, roles)  # a cyclic step (Diels–Alder): every arrow bulges out of the ring
     entries = []
     for number, (site, anchor) in enumerate(zip(sites, anchors), 1):
         pair = pairs[anchor]
-        bulge = curves.bulge(here, numbers, site, pair, core, viewer)
+        bulge = (curves.bulge(here, numbers, site, pair, ring, viewer, curves.OUTWARD) if ring
+                 else curves.bulge(here, numbers, site, pair, core, viewer))
         frame = curves.frame_atoms(frames.positions, pair, neighbours, numbers)
         entries.append({**site, "anchor_bond": anchor,
                         "bulge": {"frame_atoms": frame, "direction": _rounded(curves.axes(here, frame) @ bulge)},
                         "group": 0, "number": number})
     return entries
+
+
+def _ring(pairs: list[tuple[int, int]], roles: list[str]) -> list[int]:
+    """The atoms of the step's changing bonds when those bonds close one ring, each atom in two of them
+    (Diels–Alder: the six atoms of the new ring; a four-centre addition: four); otherwise none."""
+    changing = [pair for pair, r in zip(pairs, roles) if r != "spectator"]
+    counts = Counter(atom for pair in changing for atom in pair)
+    if not changing or any(count != 2 for count in counts.values()):
+        return []
+    seen, todo = {changing[0][0]}, [changing[0][0]]
+    while todo:
+        atom = todo.pop()
+        for pair in changing:
+            if atom in pair and (other := pair[0] if pair[1] == atom else pair[1]) not in seen:
+                seen.add(other)
+                todo.append(other)
+    return sorted(counts) if len(seen) == len(counts) else []
 
 
 def _rounded(vector, digits: int = 4) -> list[float]:
