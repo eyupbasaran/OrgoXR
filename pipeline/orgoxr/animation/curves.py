@@ -29,6 +29,7 @@ ROTATIONS, SAMPLES = 24, 24  # bulge directions tried; points along the curve ch
 ENDS = 0.2  # the first and last fifth of the curve sit next to their atoms by design, so clearance skips them
 CLEARANCE_CAP = 0.4  # Å; clearance beyond this earns nothing more
 AWAY, FACING = 0.2, 0.2  # weights of the two preferences against clearance in Å (start values)
+OUTWARD = 1.0  # the weight of bulging away from the ring in a cyclic step, where it outweighs clearance
 BALL = 0.3  # ball-and-stick radius as a fraction of the van der Waals radius (03-visual-design §1)
 
 
@@ -90,9 +91,12 @@ def curve(points: np.ndarray, count: int = SAMPLES) -> np.ndarray:
 
 
 def bulge(positions: np.ndarray, numbers, arrow: dict, anchor: tuple[int, int], core: list[int],
-          viewer: np.ndarray) -> np.ndarray:
+          viewer: np.ndarray, away: float = AWAY) -> np.ndarray:
     """The bulge direction at one geometry (the TS): the best of ROTATIONS directions around the
-    arrow's axis. `viewer` points from the molecule towards the default view's camera."""
+    arrow's axis. `viewer` points from the molecule towards the default view's camera. The arrow
+    prefers to bulge away from the centroid of `core`, with weight `away`: in a cyclic step `core`
+    is the ring of changing bonds and `away` is OUTWARD, so every arrow curves round the outside of
+    the ring, as a textbook draws the Diels–Alder arrows."""
     radii = BALL * np.array([Chem.GetPeriodicTable().GetRvdw(int(z)) for z in numbers])
     source = arrow["from"]
     if "lone_pair" in source:  # around the line from the atom to its target, so the pair sits beside it
@@ -112,9 +116,9 @@ def bulge(positions: np.ndarray, numbers, arrow: dict, anchor: tuple[int, int], 
         points = curve(control_points(start, end, direction, "lone_pair" in source))
         inner = points[int(ENDS * SAMPLES):SAMPLES - int(ENDS * SAMPLES)]
         clearance = (np.linalg.norm(inner[:, None] - positions[None], axis=2) - radii[None]).min()
-        away = direction @ _unit((start + end) / 2 - centre)
+        outward = direction @ _unit((start + end) / 2 - centre)
         facing = abs(_unit(np.cross(end - start, direction)) @ viewer)
-        score = min(clearance, CLEARANCE_CAP) + AWAY * away + FACING * facing
+        score = min(clearance, CLEARANCE_CAP) + away * outward + FACING * facing
         if score > best_score + 1e-12:
             best, best_score = direction, score
     return best

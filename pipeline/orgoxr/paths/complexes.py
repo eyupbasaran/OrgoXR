@@ -1,7 +1,7 @@
 """Reactant and product complexes for bimolecular steps (pipeline stage 3).
 
-The partner that is not bonded to the reacting centre sits on the line of the
-step's collinear hint: the nucleophile behind the carbon, opposite the leaving
+With a collinear hint, the partner that is not bonded to the reacting centre sits
+on the line of the hint: the nucleophile behind the carbon, opposite the leaving
 group, or the leaving group behind the carbon, opposite the nucleophile; for E2,
 the base beyond the hydrogen it takes, in line with the C–H bond. The partner's
 own bonds tilt away from that line, as they would around a lone pair that points
@@ -12,6 +12,18 @@ about its Cβ–Cα bond until the hydrogen and the leaving group are anti. Whic
 Cβ's hydrogens ends up anti decides the alkene, E or Z. The definition's hydrogen
 is that one only by name: the hydrogens the pipeline numbers on Cβ are
 interchangeable with it, so it takes whichever place gives the product's alkene.
+
+When two forming bonds join the same two molecules (a cycloaddition such as
+Diels–Alder, or a four-centre addition), no hint is needed: the smaller molecule
+is stacked face to face on the larger, each forming pair GAP beyond its covalent
+radii apart, with the two planes parallel. Four such poses exist (which face of
+each molecule), and they give the product's new stereocentres different labels:
+endo or exo, and which enantiomer of the mapped product. The pose is the one whose
+labels are the product's in the definition, so the definition's stereochemistry
+decides it, as the product's E/Z decides the E2 conformer.
+
+A step whose intermediate is one molecule (the Diels–Alder adduct) leaves it as
+it embeds.
 """
 
 from __future__ import annotations
@@ -30,13 +42,53 @@ TILT = np.radians(70.0)  # between the partner's own bonds and the line of attac
 
 def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) -> Atoms:
     """Intermediate `key` of `step` in its reactive pose, with atoms in map-number order."""
-    if len(step.collinear) != 3:
-        raise ValueError(f"step {step.id} needs a collinear hint to place its partner")
-    first, centre, last = step.collinear
     mol = structures.embed(definitions.numbered(defn, key), seed)
     numbers, positions = structures.coordinates(mol)
     row = {number: i for i, number in enumerate(sorted(structures.atom_maps(mol)))}
     graph = {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)}
+    if len(step.collinear) == 3:
+        positions = _collinear(defn, key, step, mol, numbers, positions, row, graph)
+    elif pairs := structures.cycloaddition(mol, step.forming):
+        other = step.target if key == step.source else step.source
+        positions = stacked(positions, numbers, graph, [(row[a], row[b]) for a, b in pairs],
+                            definitions.numbered(defn, other))
+    elif len(structures.fragments(mol)) > 1:
+        raise ValueError(f"step {step.id}: nothing says how to place the molecules of {key}: "
+                         "give a collinear hint, or two forming bonds between them")
+    return Atoms(numbers=numbers, positions=positions)
+
+
+def stacked(positions: np.ndarray, numbers, graph: set[frozenset[int]], pairs: list[tuple[int, int]],
+            product) -> np.ndarray:
+    """`positions` with the smaller molecule moved face to face onto the larger. `pairs` are the two
+    forming bonds as rows (a, b), a in the larger molecule. b₁→b₂ lies parallel to a₁→a₂, both planes
+    (the forming atoms and their neighbours) are parallel, and the smaller molecule sits GAP beyond
+    the covalent radii along the larger one's normal. Of the four poses (either face of each), the
+    first whose stereocentres, read with the bonds of `product` (the other intermediate, every atom
+    numbered), carry the product's labels."""
+    (a1, b1), (a2, b2) = pairs
+    moving = sorted(_fragment(graph, b1))
+    expected = (structures.cip_labels(product), structures.bond_labels(product))
+    x_a, x_b = _unit(positions[a2] - positions[a1]), _unit(positions[b2] - positions[b1])
+    normal_a, normal_b = (_plane_normal(positions, atoms, graph, x) for atoms, x in (((a1, a2), x_a), ((b1, b2), x_b)))
+    centre_a, centre_b = (positions[a1] + positions[a2]) / 2, (positions[b1] + positions[b2]) / 2
+    distance = np.mean([covalent_radii[numbers[a]] + covalent_radii[numbers[b]] for a, b in pairs]) + GAP
+    own = np.stack([x_b, normal_b, np.cross(x_b, normal_b)])
+    for face in (1.0, -1.0):
+        for flip in (1.0, -1.0):
+            target = np.stack([x_a, flip * normal_a, np.cross(x_a, flip * normal_a)])
+            trial = positions.copy()
+            trial[moving] = (positions[moving] - centre_b) @ (target.T @ own).T + centre_a + face * distance * normal_a
+            found = (structures.cip_labels_from_3d(product, trial), structures.bond_labels_from_3d(product, trial))
+            if found == expected:
+                return trial
+    raise ValueError(f"no stacked pose gives the product's stereocentres {expected[0]}")
+
+
+def _collinear(defn: ReactionDefinition, key: str, step: Step, mol, numbers, positions: np.ndarray,
+               row: dict[int, int], graph: set[frozenset[int]]) -> np.ndarray:
+    """The partner placed on the line of the step's collinear hint, after the anti-periplanar turn."""
+    first, centre, last = step.collinear
     chain = [row[n] for n in step.anti_periplanar]
     if chain and all(frozenset(pair) in graph for pair in zip(chain, chain[1:])):
         other = step.target if key == step.source else step.source
@@ -50,7 +102,7 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
         rows = [row[n] for n in sorted(fragment)]
         distance = covalent_radii[numbers[row[partner]]] + covalent_radii[numbers[row[centre]]] + GAP
         positions[rows] = place(positions[rows], rows.index(row[partner]), positions[row[centre]], positions[row[opposite]], distance)
-    return Atoms(numbers=numbers, positions=positions)
+    return positions
 
 
 def anti_periplanar(positions: np.ndarray, chain: list[int], graph: set[frozenset[int]], siblings: list[int],
@@ -107,6 +159,28 @@ def _side(graph: set[frozenset[int]], b: int, c: int) -> set[int]:
     if c in seen:
         raise ValueError("the anti-periplanar bond is in a ring: rings cannot turn about it")
     return seen
+
+
+def _fragment(graph: set[frozenset[int]], start: int) -> set[int]:
+    """Rows of the molecule that holds row `start`."""
+    seen, todo = {start}, [start]
+    while todo:
+        atom = todo.pop()
+        for pair in graph:
+            if atom in pair:
+                (other,) = pair - {atom}
+                if other not in seen:
+                    seen.add(other)
+                    todo.append(other)
+    return seen
+
+
+def _plane_normal(positions: np.ndarray, atoms, graph: set[frozenset[int]], along: np.ndarray) -> np.ndarray:
+    """The unit normal of the plane through `atoms` and their neighbours, made perpendicular to `along`."""
+    rows = sorted({k for a in atoms for pair in graph if a in pair for k in pair} | set(atoms))
+    points = positions[rows] - positions[rows].mean(axis=0)
+    normal = np.linalg.svd(points)[2][-1]
+    return _unit(normal - (normal @ along) * along)
 
 
 def _unit(v: np.ndarray) -> np.ndarray:

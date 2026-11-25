@@ -210,3 +210,50 @@ def test_segments_keep_the_lead_atoms_pace_across_the_joins():
     assert np.all(dt > 0) and t[0] == 0
     assert speed[9, 0] == pytest.approx(speed[10, 0], rel=0.05)  # atom 0 into the path
     assert speed[29, 1] == pytest.approx(speed[30, 1], rel=0.05)  # atom 1 out of it
+
+
+FIXTURES = SN2.parents[2] / "client" / "tests" / "fixtures"
+
+
+def _diels_alder_ts():
+    """The committed Diels–Alder package: its TS frame in the default view, rows by map number, and the step."""
+    from orgoxr import package
+
+    stored = package.read(FIXTURES / "r6-diels-alder")
+    step = stored.manifest["steps"][0]
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    here = stored.arrays["s1"]["positions"][step["ts_frame"]].astype(float)
+    return here, row, step
+
+
+def test_cycloaddition_view_puts_the_dienophile_above_with_its_anhydride_in_front():
+    here, row, step = _diels_alder_ts()
+    seen = Rotation.from_quat(step["view"]["quaternion"]).apply(here)
+    ends, dienophile = seen[[row[1], row[4]]], seen[[row[6], row[7]]]
+    assert dienophile[:, 1].mean() > ends[:, 1].mean() + 1.5  # the dienophile above the diene
+    assert abs(ends[1, 1] - ends[0, 1]) < 0.05 and abs(ends[1, 0] - ends[0, 0]) > 2.0  # C1···C4 across the screen
+    anhydride = seen[[row[n] for n in (8, 9, 10, 11, 12)]]
+    assert anhydride[:, 2].mean() > dienophile[:, 2].mean()  # the anhydride faces the viewer...
+    assert seen[[row[2], row[3]], 2].mean() > seen[row[5], 2]  # ...over the diene's C2=C3, the CH2 behind: endo
+
+
+def test_stacked_view_turns_the_substituents_to_the_viewer():
+    # a "diene" end pair on the x axis, a "dienophile" pair 2 Å above it with a substituent towards -z
+    frames = np.array([[[-1.2, 0, 0], [1.2, 0, 0], [-0.7, 2.0, 0], [0.7, 2.0, 0], [0, 2.2, -1.3]]], dtype=float)
+    turn = Rotation.from_quat(view.default_view(frames, core=[0, 1, 2, 3], left=[0], stack=([0, 1], [2, 3], [2, 3, 4])))
+    seen = turn.apply(frames[0])
+    assert seen[2:4, 1].mean() > seen[0:2, 1].mean()  # above
+    assert seen[4, 2] > seen[2:4, 2].mean()  # the substituent towards the viewer, whatever `left` says
+    tilt = np.degrees(np.arcsin(turn.apply([0.0, 1.0, 0.0])[2]))  # "up" here is +y, diene to dienophile
+    assert tilt == pytest.approx(view.TILT, abs=1e-6) and tilt < 0  # up leans away: the view looks up from below
+
+
+def test_cyclic_arrows_bulge_out_of_the_ring():
+    here, row, step = _diels_alder_ts()
+    pairs = [tuple(bond["atoms"]) for bond in step["bonds"]]
+    centre = here[[row[n] for n in (1, 2, 3, 4, 7, 6)]].mean(axis=0)
+    for arrow in step["arrows"]:
+        bulge = curves.axes(here, arrow["bulge"]["frame_atoms"]).T @ np.array(arrow["bulge"]["direction"])
+        start, end = curves.ends(here, {"from": arrow["from"], "to": arrow["to"]}, pairs[arrow["anchor_bond"]], bulge)
+        outward = (start + end) / 2 - centre
+        assert bulge @ outward / np.linalg.norm(outward) > 0.5, arrow

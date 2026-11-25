@@ -53,3 +53,47 @@ def test_turning_about_a_ring_bond_is_refused():
     ring = {frozenset(pair) for pair in ((0, 1), (1, 2), (2, 3), (3, 0))}
     with pytest.raises(ValueError, match="ring"):
         complexes._side(ring, 1, 2)
+
+
+DA = E2.with_name("r6-diels-alder.yaml")
+ENDO = {1: "R", 4: "S", 6: "S", 7: "R"}
+
+
+def _over(positions: np.ndarray, row: dict[int, int]) -> str:
+    """Whether the dienophile's anhydride (C8, C11) sits over the diene's C2=C3 (endo) or over its CH2 (exo)."""
+    centre = positions[[row[1], row[4]]].mean(axis=0)
+    anhydride = positions[[row[8], row[11]]].mean(axis=0) - centre
+    return "endo" if anhydride @ (positions[[row[2], row[3]]].mean(axis=0) - centre) > anhydride @ (positions[row[5]] - centre) else "exo"
+
+
+def test_diels_alder_complex_is_stacked_endo():
+    defn = definitions.load(DA)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    atoms = complexes.build(defn, "I0", defn.steps[0])
+    positions = atoms.positions
+    for a, b in ((1, 6), (4, 7)):  # each forming pair GAP beyond its radii, along the diene's normal
+        assert atoms.get_distance(row[a], row[b]) == pytest.approx(2 * 0.76 + complexes.GAP, abs=0.1)
+    planes = [np.linalg.svd(positions[rows] - positions[rows].mean(axis=0))[2][-1]
+              for rows in ([row[n] for n in (1, 2, 3, 4, 5)], [row[n] for n in (6, 7, 8, 10, 11)])]
+    assert abs(planes[0] @ planes[1]) == pytest.approx(1.0, abs=1e-3)  # face to face
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), positions) == ENDO
+    assert _over(positions, row) == "endo"
+
+
+def test_the_exo_labels_give_the_exo_pose(tmp_path):
+    exo = tmp_path / "r6-exo.yaml"
+    text = DA.read_text(encoding="utf-8").replace("[C@@H:7]1[C@H:6]2", "[C@H:7]1[C@@H:6]2")
+    exo.write_text(text.replace('"6": S, "7": R', '"6": R, "7": S'), encoding="utf-8")
+    defn = definitions.load(exo)
+    assert definitions.check(defn) == []
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    positions = complexes.build(defn, "I0", defn.steps[0]).positions
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), positions) == {1: "R", 4: "S", 6: "R", 7: "S"}
+    assert _over(positions, row) == "exo"
+
+
+def test_the_adduct_is_one_molecule_as_it_embeds():
+    defn = definitions.load(DA)
+    atoms = complexes.build(defn, "I1", defn.steps[0])
+    assert len(atoms) == 20
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), atoms.positions) == ENDO

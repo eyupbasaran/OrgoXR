@@ -146,6 +146,22 @@ def fragments(mol: Chem.Mol) -> list[set[int]]:
     return [{mol.GetAtomWithIdx(i).GetAtomMapNum() for i in frag} for frag in Chem.GetMolFrags(mol)]
 
 
+def cycloaddition(mol: Chem.Mol, forming) -> list[tuple[int, int]]:
+    """The `forming` bonds (map-number pairs) as (atom in the larger molecule, atom in the smaller), sorted,
+    when exactly two of them join the same two molecules of `mol`, as in a Diels–Alder reaction or a
+    four-centre addition; otherwise an empty list. Of two molecules of one size, the first is the larger."""
+    molecules = fragments(mol)
+
+    def which(number: int) -> int:
+        return next(k for k, molecule in enumerate(molecules) if number in molecule)
+
+    joined = sorted(tuple(sorted(pair)) for pair in forming if len({which(n) for n in pair}) == 2)
+    if len(joined) != 2 or len({frozenset(map(which, pair)) for pair in joined}) != 1:
+        return []
+    larger = max(sorted({which(n) for n in joined[0]}), key=lambda k: len(molecules[k]))
+    return sorted(tuple(sorted(pair, key=lambda n: which(n) != larger)) for pair in joined)
+
+
 # The helpers below need every atom to carry a map number (see definitions.numbered).
 
 def coordinates(mol: Chem.Mol) -> tuple[list[int], np.ndarray]:
