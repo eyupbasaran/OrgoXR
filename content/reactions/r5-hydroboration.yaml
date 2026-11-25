@@ -1,0 +1,43 @@
+# R5 — hydroboration: BH3 adds across 1-methylcyclopentene in one four-centre step.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# C1 carries the methyl (C6) and C2 is the CH of the double bond. B7 goes to C2, the less substituted
+# carbon (anti-Markovnikov), and H8, one of BH3's hydrogens, to C1, from the same face (syn): the
+# methyl and the BH2 end up trans. The product is racemic; the lesson follows one face.
+schema: orgoxr.reaction/0.1.0
+id: r5-hydroboration-methylcyclopentene
+module: R5
+title: "Hydroboration: 1-methylcyclopentene + BH3"
+source: "CHEM 206 textbook, hydroboration section (to confirm with the instructor, T1.1.3)"
+solvent: thf
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:6][C:1]1=[CH:2][CH2:3][CH2:4][CH2:5]1.[BH2:7][H:8]"
+    name: "1-methylcyclopentene + borane"
+  I1:
+    smiles: "[CH3:6][C@@:1]1([H:8])[C@H:2]([BH2:7])[CH2:3][CH2:4][CH2:5]1"
+    name: "(2-methylcyclopentyl)borane"
+    cip: { "1": R, "2": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    # No approach: at GFN2-xTB/ALPB(thf) free BH3 and the alkene fall into a π complex (B 1.96 Å over
+    # C2) 10.8 kcal/mol below them, and the TS lies only 4.2 kcal/mol above that complex, so 6.6 below
+    # the separated molecules. High-level studies find free BH3 adding to alkenes with no net barrier
+    # too (in THF the real barrier comes from freeing BH3 from THF). The lesson starts at the π
+    # complex. The product is one molecule: no departure.
+    approach: false
+    departure: false
+    hints:
+      forming: [[2, 7], [1, 8]]
+      breaking: [[7, 8]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { atom: 7 } }
+      - { from: { bond: [7, 8] }, to: { atom: 1 } }
+
+exercises: [EX-R5-REGIO, EX-R5-SYN]

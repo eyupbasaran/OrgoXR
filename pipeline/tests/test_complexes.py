@@ -113,3 +113,25 @@ def test_cyanide_comes_in_at_the_burgi_dunitz_angle_with_the_water_on_the_oxygen
     # the water, placed by step 2's collinear hint: O6-H7 pointing at O3, 0.66 + 0.31 + GAP from it
     assert atoms.get_angle(row[6], row[7], row[3]) == pytest.approx(180.0, abs=1e-6)
     assert atoms.get_distance(row[7], row[3]) == pytest.approx(0.66 + 0.31 + complexes.GAP, abs=1e-6)
+
+
+R5 = E2.with_name("r5-hydroboration.yaml")
+
+
+def test_borane_stacks_on_the_alkene_for_a_syn_addition():
+    defn = definitions.load(R5)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    atoms = complexes.build(defn, "I0", defn.steps[0])  # boron: MMFF has no parameters, so UFF cleans up the embedding
+    assert atoms.get_distance(row[2], row[7]) == pytest.approx(2.94, abs=0.05)  # B over C2, the less substituted carbon
+    assert atoms.get_distance(row[1], row[8]) == pytest.approx(2.94, abs=0.05)  # and its H8 over C1
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), atoms.positions) == {1: "R", 2: "R"}
+
+
+def test_an_anti_addition_product_has_no_stacked_pose(tmp_path):
+    anti = tmp_path / "r5-anti.yaml"
+    text = R5.read_text(encoding="utf-8").replace("[C@H:2]([BH2:7])", "[C@@H:2]([BH2:7])")
+    anti.write_text(text.replace('cip: { "1": R, "2": R }', 'cip: { "1": R, "2": S }'), encoding="utf-8")
+    defn = definitions.load(anti)
+    assert definitions.check(defn) == []
+    with pytest.raises(ValueError, match="no stacked pose"):
+        complexes.build(defn, "I0", defn.steps[0])

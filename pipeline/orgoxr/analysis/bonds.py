@@ -11,6 +11,7 @@ from ase.data import covalent_radii
 
 BOND_ORDER = 0.5  # a Wiberg bond order above this is a bond
 DISTANCE_SCALE = 1.3  # bonded atoms sit closer than 1.3 × the sum of their covalent radii
+BONDED_SCALE = 1.15  # atoms closer than 1.15 × that sum are bonded, whatever their Wiberg order
 CLASH_SCALE = 0.75  # non-bonded atoms closer than 0.75 × that sum clash (gate 4)
 
 Bond = frozenset[int]
@@ -28,12 +29,20 @@ def from_distances(numbers, positions: np.ndarray, scale: float = DISTANCE_SCALE
 
 
 def mismatch(expected: set[Bond], bond_orders: np.ndarray, numbers, positions: np.ndarray) -> list[str]:
-    """How the bond graph at this geometry differs from `expected`, by Wiberg order and by distance."""
+    """How the bond graph at this geometry differs from `expected`, by Wiberg order and by distance.
+
+    The distance cross-check is asymmetric. A pair closer than BONDED_SCALE × its radii sum is a bond
+    the graph must have; a bond of the graph must be shorter than DISTANCE_SCALE × that sum. Between
+    the two, the Wiberg order alone decides: BH3's π complex with an alkene holds B 1.96 Å over the
+    C=C (1.23 × the radii sum) with a Wiberg order of 0.34, and is no σ bond yet."""
     problems = []
-    for name, found in (("Wiberg", from_bond_orders(bond_orders)), ("distance", from_distances(numbers, positions))):
-        if extra := found - expected:
+    wiberg = from_bond_orders(bond_orders)
+    near, within = from_distances(numbers, positions, BONDED_SCALE), from_distances(numbers, positions)
+    for name, extra, missing in (("Wiberg", wiberg - expected, expected - wiberg),
+                                 ("distance", near - expected, expected - within)):
+        if extra:
             problems.append(f"{name} graph has extra bonds {sorted(sorted(b) for b in extra)}")
-        if missing := expected - found:
+        if missing:
             problems.append(f"{name} graph lacks bonds {sorted(sorted(b) for b in missing)}")
     return problems
 

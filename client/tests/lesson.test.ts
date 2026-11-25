@@ -64,6 +64,16 @@ describe('lesson package', () => {
     expect(order('1-2', 149) - order('1-2', 0)).toBeGreaterThan(0.5); // C2–C3 becomes the new double bond
   });
 
+  it('decodes the hydroboration: one four-centre step, B to C2 and H to C1 while B–H breaks', () => {
+    const lesson = fixture('r5-hydroboration');
+    const [step] = lesson.steps;
+    expect([lesson.steps.length, step.frames, step.atoms]).toEqual([1, 150, 20]);
+    expect(lesson.manifest.atoms[6].element).toBe('B');
+    const roles = step.manifest.bonds.filter((bond) => bond.role !== 'spectator').map((bond) => [bond.atoms, bond.role]);
+    expect(roles).toEqual([[[0, 1], 'changing'], [[0, 7], 'forming'], [[1, 6], 'forming'], [[6, 7], 'breaking']]);
+    expect(step.manifest.segments.map((piece) => piece.kind)).toEqual(['path']);
+  });
+
   it('decodes the two scan steps of the carbonyl addition, the second starting where the first ends', () => {
     const lesson = r8();
     expect(lesson.steps.map((step) => [step.manifest.kind, step.manifest.ts_frame, step.frames, step.manifest.qualitative]))
