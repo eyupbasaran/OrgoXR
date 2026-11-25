@@ -5,6 +5,7 @@ pull, and turns their points into frames:
 
 - `lines` picks, at one end of a step, the fragments that arrive or leave: every molecule but
   the largest, each pulled straight away from it across the one reacting bond that joins them.
+  A molecule that takes no part in the step (a water waiting for a later proton transfer) stays.
   The partner's neighbour most nearly opposite that bond is held as well, so the fragment cannot
   home in or orbit and the rest cannot turn under it (stage 7, finding 1). For SN2 this holds the
   bromine while the hydroxide comes in, and the oxygen while the bromide leaves. After an E2,
@@ -73,6 +74,8 @@ def lines(mol, row: dict[int, int], graph: set[frozenset[int]], pairs: list[Pair
         if small is stays:
             continue
         across = [(a, b) for a, b in pairs if (a in small) != (b in small) and (a in stays or b in stays)]
+        if not across and not any(a in small or b in small for a, b in pairs):
+            continue  # it takes no part in the step (R8's water on the carbonyl oxygen): it stays with the rest
         if len(across) not in (1, 2):
             raise ValueError(f"{len(across)} reacting bonds join a leaving or arriving molecule to the rest: "
                              "only one or two are supported so far")

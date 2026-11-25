@@ -10,7 +10,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - correctness gates 1–5 (`orgoxr.gates`), the TS still the highest frame, the segments and the schema. Gate 5
     applies the arrows to the first intermediate, one electron pair each, and checks that every arrow grows while
     the step passes its TS;
-  - SN2, E2 and Diels–Alder build in 20–35 s each, byte for byte the committed packages. Carbonyl addition comes next.
+  - `scan` steps, one after another: a relaxed scan stands for the path, and the lesson labels it qualitative.
+    A step that follows another starts on its last frame;
+  - SN2, E2, Diels–Alder and the carbonyl addition build in 10–35 s each, byte for byte the committed packages.
 - **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
   bond it breaks, one concerted TS (−412.3 cm⁻¹), and ethanol and bromide leaving the alkene together. Gate 3
   reads the alkene's E/Z from 3D as well as the R/S labels.
@@ -18,6 +20,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   cyclopentadiene in the pose whose product labels are the definition's (endo), both C–C bonds scanned shut
   together, one synchronous TS, and the endo adduct with its four stereocentres checked by gate 3. No approach:
   at GFN2-xTB the separated reactants lie above the TS, as in E2.
+- **Carbonyl addition** (`content/reactions/r8-cyanohydrin.yaml`): two scans, since at GFN2-xTB neither step has a TS.
+  Cyanide comes in at the Bürgi–Dunitz angle along the line of its new bond (scanned out from the alkoxide and
+  played inwards), then the water on the oxygen gives up its proton. The energies are far off (catalog §2, R8).
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;
