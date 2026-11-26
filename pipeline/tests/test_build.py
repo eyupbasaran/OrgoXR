@@ -18,7 +18,7 @@ DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
 R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r8-cyanohydrin"]
+LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r8-cyanohydrin"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -213,6 +213,23 @@ def test_a_scan_step_has_no_ts_and_starts_where_the_last_step_ended():
     approach = positions[:, row[4]] - positions[:, row[2]]  # the cyanide C, along one line from 6.5 A to the bond
     assert np.linalg.norm(approach[0]) == pytest.approx(6.5, abs=1e-3)
     assert np.allclose(np.cross(approach, approach[-1]), 0.0, atol=1e-3)
+
+
+def test_sn1_ionizes_along_the_c_br_line_and_holds_the_cation_before_the_water_comes_in():
+    stored = package.read(FIXTURES / "r2-sn1")
+    steps = stored.manifest["steps"]
+    assert [step["kind"] for step in steps] == ["scan", "scan", "scan"]
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    first = stored.arrays["s1"]["positions"].astype(float)
+    leaving = first[:, row[5]] - first[:, row[1]]  # the bromide, along one line from the C-Br bond out to 6.5 A
+    assert np.linalg.norm(leaving[-1]) == pytest.approx(6.5, abs=1e-3)
+    assert np.allclose(np.cross(leaving, leaving[-1]), 0.0, atol=1e-3)
+    bonds_out = [first[-1][row[n]] - first[-1][row[1]] for n in (2, 3, 4)]  # C1 to its three carbons
+    unit = [v / np.linalg.norm(v) for v in bonds_out]
+    angles = sum(np.degrees(np.arccos(unit[a] @ unit[b])) for a, b in ((0, 1), (1, 2), (0, 2)))
+    assert angles > 355  # the cation is flat (360 degrees; 328.5 tetrahedral), as it waits for the water
+    energy = np.concatenate([stored.arrays[step["id"]]["energy"] for step in steps])
+    assert energy.argmax() < 3 * 150 // 2  # the climb is the ionization (the rate-determining step); no spike later
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():
