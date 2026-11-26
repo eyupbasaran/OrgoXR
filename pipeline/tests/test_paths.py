@@ -12,7 +12,7 @@ from ase import Atoms  # noqa: E402
 
 from orgoxr import definitions, structures, xtb  # noqa: E402
 from orgoxr.analysis import bonds  # noqa: E402
-from orgoxr.paths import complexes, engine, irc, ts  # noqa: E402
+from orgoxr.paths import complexes, engine, irc, segments, ts  # noqa: E402
 
 SN2 = Path(__file__).resolve().parents[2] / "content" / "reactions" / "r1-sn2.yaml"
 
@@ -40,6 +40,32 @@ def test_water_has_three_real_vibrations():
     values = ts.frequencies(relaxed, engine.hessian(relaxed, level)).values
     assert len(values) == 3
     assert values.min() > 1000  # bend and two O-H stretches
+
+
+def test_settled_cuts_where_the_branch_zigzags_or_flattens():
+    masses = np.array([12.0, 1.0])
+    ts_xyz = np.array([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+    straight = np.array([[[0.1 * k, 0, 0], [0.1 * k, 1, 0]] for k in range(1, 11)])
+    zigzag = straight[-1] + np.array([[[0, 0.05 * (-1) ** k, 0]] * 2 for k in range(6)])
+    points = np.concatenate([straight, zigzag])
+    falling = -np.linspace(0.1, 2.0, len(points))  # eV, never flat
+    assert irc.settled(points, ts_xyz, masses, falling, falling.min()) == 10  # the straight part only
+    flat = np.concatenate([-np.linspace(0.1, 1.0, 5), np.full(len(points) - 5, -1.0)])
+    assert irc.settled(points, ts_xyz, masses, flat, -1.0) == 5  # up to where the energy reaches the bottom
+
+
+def test_bridge_keeps_the_bond_while_a_hydroxyl_turns():
+    mol = structures.embed(structures.with_numbered_hydrogens(structures.parse("[CH3:1][OH:2]"), 3))
+    numbers, start = structures.coordinates(mol)
+    o, h = 1, len(numbers) - 1  # map 2 is O; the hydroxyl H has the highest map number
+    axis = (start[o] - start[0]) / np.linalg.norm(start[o] - start[0])
+    turn = np.cos(np.radians(120)) * np.eye(3) + np.sin(np.radians(120)) * np.cross(np.eye(3), axis) + (1 - np.cos(np.radians(120))) * np.outer(axis, axis)
+    end = start.copy()
+    end[h] = start[o] + (start[h] - start[o]) @ turn.T
+    images = segments.bridge(numbers, start, end)
+    assert np.array_equal(images[0], start)
+    bond = np.linalg.norm(images[:, h] - images[:, o], axis=1)
+    assert np.allclose(bond, bond[0], atol=0.02)  # a straight line would shrink O-H to about 0.6 Å halfway
 
 
 def test_monotonic_ignores_small_dips():

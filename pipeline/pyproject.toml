@@ -9,6 +9,7 @@ description = "OrgoXR mechanism compiler: reaction definitions to animation-read
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
+  "scipy>=1.11",
   "pyyaml>=6",
   "jsonschema>=4.20",
   "rdkit>=2024.3",

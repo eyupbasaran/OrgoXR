@@ -16,7 +16,16 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - the IRC both ways;
   - bond graphs, Wiberg bond orders and charges on every point.
 
-  [Spike S02](../docs/build/spikes/s02-sn2.md) runs them on SN2. There is no `orgoxr build` command yet.
+  [Spike S02](../docs/build/spikes/s02-sn2.md) runs them on SN2.
+- **Animation steps 2–5** (`orgoxr.animation`, with `paths.irc.settled` and `paths.segments`):
+  - cut the stalled IRC tails;
+  - relabel equivalent hydrogens;
+  - mass-weighted Kabsch outward from the TS, with the reactive centre pinned;
+  - resample to 150 frames by visual arc length, keeping the TS frame exact.
+
+  [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames.
+
+There is no `orgoxr build` command yet.
 
 ## Setup
 
@@ -46,6 +55,7 @@ Then, from the repository root inside WSL:
 python pipeline/spikes/s01_smoke.py   # the toolchain smoke test
 python -m pytest pipeline             # all tests, including the GFN2-xTB ones (about 15 s)
 python pipeline/spikes/s02_sn2.py     # SN2 TS and IRC with both engines (about 1 min)
+python pipeline/spikes/b11_frames.py  # the S02 path as 150 animation frames (about 5 s)
 ```
 
 Tests that need tblite and Sella skip themselves where those are missing, as in CI.
