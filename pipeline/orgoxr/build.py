@@ -150,9 +150,10 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
         pending.append((setup, computed.mode, window, segments))
 
     built = lesson.assemble(path, frames)
+    entries = {entry["id"]: entry for entry in built.manifest["steps"]}
     for setup, mode, window, segments in pending:
-        checks[setup.step.id] = step_checks(setup, frames[setup.step.id], built.arrays[setup.step.id]["t"], mode,
-                                            window, segments)
+        checks[setup.step.id] = step_checks(setup, frames[setup.step.id], entries[setup.step.id],
+                                            built.arrays[setup.step.id], mode, window, segments)
     folder = package.write(built, work / "package")
     problems = package.validate(folder)
     checks["package"] = [gates.Check("the package validates against schema v1", not problems,
@@ -175,14 +176,20 @@ def _plain(value):
 def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
     """Pipeline stages 3–5, as spike S02 ran them with ASE, tblite and Sella."""
     level, step = setup.level, setup.step
-    if len(step.collinear) != 3:
-        raise BuildError(f"step {step.id}: the complexes need a collinear hint so far (SN2, E2)")
+    cyclo = structures.cycloaddition(setup.topology[step.source], step.forming)
+    if len(step.collinear) != 3 and not cyclo:
+        raise BuildError(f"step {step.id}: the complexes need a collinear hint, or two forming bonds between "
+                         "the same two molecules (a cycloaddition)")
     sp = xtb.SinglePoints(setup.numbers, level)
-    built = {"reactant": engine.minimize(complexes.build(setup.defn, step.source, step), level)}
-    # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
-    # product complex is left out: the IRC's product end stands for it.
-    if len(structures.fragments(setup.topology[step.target])) <= 2:
-        built["product"] = engine.minimize(complexes.build(setup.defn, step.target, step), level)
+    try:
+        built = {"reactant": engine.minimize(complexes.build(setup.defn, step.source, step), level)}
+        # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
+        # product complex is left out: the IRC's product end stands for it. A cycloaddition's product is
+        # one molecule, as it embeds.
+        if len(structures.fragments(setup.topology[step.target])) <= 2:
+            built["product"] = engine.minimize(complexes.build(setup.defn, step.target, step), level)
+    except ValueError as exc:
+        raise BuildError(f"step {step.id}: {exc}") from exc
     reactant = built["reactant"]
     e_ref = reactant.atoms.get_potential_energy()
     report["complexes"] = {
@@ -190,14 +197,24 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
                "energy_kcal": round((result.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
         for name, result in built.items()}
 
-    scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
+    if cyclo:  # both new bonds close at once, the smaller molecule moving in
+        pairs = [(setup.row[a], setup.row[b]) for a, b in cyclo]
+        moving = [setup.row[n] for n in next(m for m in structures.fragments(setup.topology[step.source]) if cyclo[0][1] in m)]
+        scan = ts.scan_together(reactant.atoms, pairs, sorted(moving), level)
+    else:
+        scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
     if scan.peak is None:
-        raise BuildError(f"step {step.id}: the relaxed scan of the forming bond has no energy maximum")
+        raise BuildError(f"step {step.id}: the relaxed scan of the forming bonds has no energy maximum")
     saddle = ts.search(scan.points[scan.peak], level, logfile=str(work / f"{step.id}-ts.log"))
     freqs = ts.frequencies(saddle.atoms, engine.hessian(saddle.atoms, level))
     mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking)
-    report["ts"] = {"scan_points": len(scan.lengths), "converged": saddle.converged, "steps": saddle.steps,
+    distances = {f"{setup.maps[i]}-{setup.maps[j]}": round(float(saddle.atoms.get_distance(i, j)), 3)
+                 for i, j in setup.forming + setup.breaking}
+    report["ts"] = {"scan_points": len(scan.lengths), "scan_peak_A": round(float(scan.lengths[scan.peak]), 3),
+                    "converged": saddle.converged, "steps": saddle.steps,
                     "imaginary_cm1": [round(v, 1) for v in mode.imaginary], "mode_overlap": round(mode.overlap, 3),
+                    "bond_rates": {f"{setup.maps[i]}-{setup.maps[j]}": round(rate, 4) for (i, j), rate in mode.rates.items()},
+                    "distances_A": distances,
                     "barrier_from_complex_kcal": round((saddle.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
 
     branches = irc.follow(saddle.atoms, level, logfile=str(work / f"{step.id}-irc.log"))
@@ -235,9 +252,11 @@ def path_frames(setup: Setup, path: IrcPath, report: dict) -> lesson.StepFrames:
     kept, bridges = {}, {}
     for side, (points, energies) in outward.items():
         lowest = sp(minima[side]).energy
-        kept[side] = points[:irc.settled(points, ts_xyz, masses, energies, min(lowest, energies.min()))]
+        bottom = min(lowest, energies.min())
+        tolerance = irc.flat(path.energies[ts_index], bottom)
+        kept[side] = points[:irc.settled(points, ts_xyz, masses, energies, bottom, tolerance)]
         bridges[side] = np.empty((0, len(numbers), 3))
-        if energies[len(kept[side]) - 1] - lowest > irc.FLAT:
+        if energies[len(kept[side]) - 1] - lowest > tolerance:
             minimum = _matched(kept[side][-1], minima[side], setup.groups, masses)
             bridges[side] = scans.bridge(numbers, kept[side][-1], minimum)[1:]  # its first image is the cut point
     whole = np.concatenate([bridges["reactant"][::-1], kept["reactant"][::-1], ts_xyz[None], kept["product"],
@@ -303,14 +322,17 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
         joint = first if name == "approach" else last
         points, energies = scans.pull_apart_all(Atoms(numbers, joint), pulled, setup.level)
         moved = {k for line in pulled for k in line.fragment}
-        rest = [k for k in range(len(numbers)) if k not in moved]
+        # The frames are superposed on what stays. A two-bond line holds three of its atoms, which do not
+        # move in the scan while the rest of that molecule relaxes: a fit to all of it would tilt the line.
+        held = [k for line in pulled if not isinstance(line.fixed, int) for k in line.held if k not in moved]
+        rest = held or [k for k in range(len(numbers)) if k not in moved]
         if name == "approach":  # the scan runs outward: play it backwards, and drop the frame the path starts with
             made = encounter.frames(points[::-1], setup.weights, masses, rest, joint, setup.centre)[:-1]
         else:
             made = encounter.frames(points, setup.weights, masses, rest, joint, setup.centre)[1:]
         built[name] = Segment(pulled, made, joint)
         report.setdefault("segments", {})[name] = {
-            "lines": [{"fixed": setup.maps[line.fixed], "moving": setup.maps[line.moving],
+            "lines": [{"fixed": _numbers(setup, line.fixed), "moving": _numbers(setup, line.moving),
                        "hold": [setup.maps[k] for k in line.hold]} for line in pulled],
             "scan_points": len(points), "scan_kcal": [round(float((e - energies[0]) * EV_KCAL), 2) for e in energies],
             "off_line_A": round(max(encounter.off_line(made, line, joint) for line in pulled), 5)}
@@ -345,24 +367,28 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
     return joined, built
 
 
-def step_checks(setup: Setup, frames: lesson.StepFrames, t: np.ndarray, mode: ts.ModeCheck, window: int,
-                segments: dict[str, Segment]) -> list[gates.Check]:
-    """Gates 1–5 and the other checks a built step must pass."""
-    step, numbers, positions = setup.step, setup.numbers, frames.positions
+def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: dict[str, np.ndarray],
+                mode: ts.ModeCheck, window: int, segments: dict[str, Segment]) -> list[gates.Check]:
+    """Gates 1–5 and the other checks a built step must pass. `entry` and `arrays` are the step as the
+    package has it: its manifest entry and its frame arrays."""
+    step, numbers, positions, t = setup.step, setup.numbers, frames.positions, arrays["t"]
     found = {key: {**structures.cip_labels_from_3d(setup.topology[key], frame),
                    **structures.bond_labels_from_3d(setup.topology[key], frame)}
              for key, frame in ((step.source, positions[0]), (step.target, positions[-1]))}
     expected = {key: {**setup.defn.intermediates[key].expected_cip,
                       **structures.bond_labels(setup.defn.intermediates[key].mol)} for key in found}
-    arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow ")]
+    arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow")]
     barrier = (frames.energies[frames.ts_frame] - frames.energies[0]) * EV_KCAL
     checks = [
         gates.topology(setup.graphs[step.source], setup.graphs[step.target], frames.bond_orders, numbers, positions),
-        gates.transition_state(mode.imaginary, mode.overlap, mode.passed),
+        gates.transition_state(mode.imaginary, mode.overlap, mode.passed,
+                               {f"{setup.maps[i]}-{setup.maps[j]}": rate for (i, j), rate in mode.rates.items()}),
         gates.stereo(expected, found),
         gates.contact(numbers, positions, setup.graphs[step.source] | setup.graphs[step.target]),
         gates.steps(positions),
         gates.arrows(arrow_problems),
+        gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays["energy"],
+                      entry["ts_frame"]),
         gates.Check("the TS is the highest frame", int(np.argmax(frames.energies)) == frames.ts_frame,
                     f"TS at frame {frames.ts_frame}, {barrier:.2f} kcal/mol above the first frame"),
         gates.Check("smoothing passes its four gates", window > 0, f"window {window}"),
@@ -372,8 +398,9 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, t: np.ndarray, mode: ts
         for name, seg in segments.items():
             end = 0 if name == "approach" else -1  # where the segment starts or finishes, far apart
             for line in seg.lines:
-                reach[f"{name} {setup.maps[line.fixed]}-{setup.maps[line.moving]}"] = float(
-                    np.linalg.norm(positions[end, line.moving] - positions[end, line.fixed]))
+                ends = "-".join(",".join(map(str, encounter.rows_of(_numbers(setup, rows)))) for rows in (line.fixed, line.moving))
+                reach[f"{name} {ends}"] = float(np.linalg.norm(encounter.point(positions[end], line.moving)
+                                                               - encounter.point(positions[end], line.fixed)))
         off = max(encounter.off_line(seg.frames, line, seg.joint) for seg in segments.values() for line in seg.lines)
         checks += [
             gates.Check(f"the fragments start and end {scans.APART} A apart", min(reach.values()) >= scans.APART - 1e-6,
@@ -383,6 +410,12 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, t: np.ndarray, mode: ts
             gates.pace(positions, t, frames.segments),
         ]
     return checks
+
+
+def _numbers(setup: Setup, rows: encounter.Rows) -> int | list[int]:
+    """The map number of a row, or of each of several rows (the ends of a two-bond line)."""
+    found = [setup.maps[k] for k in encounter.rows_of(rows)]
+    return found[0] if isinstance(rows, (int, np.integer)) else found
 
 
 def _matched(reference: np.ndarray, other: np.ndarray, groups: list[list[int]], masses: np.ndarray) -> np.ndarray:

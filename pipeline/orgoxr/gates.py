@@ -1,8 +1,9 @@
 """The correctness gates of docs/build/02-reaction-pipeline.md §3, as checks on a built step.
 
 `orgoxr build` writes a lesson into the lessons folder only when every check passes. Gate 6,
-the chemistry review, is a person's; gate 5 checks the arrow sites against the bond graphs
-until the arrows are derived from bond-electron matrices (W4).
+the chemistry review, is a person's. Gate 5 checks the hand-written arrows: their sites, the
+electron bookkeeping (`analysis.arrows.push`) and their timing windows; deriving the arrows
+from bond-electron matrices is still to come (W4).
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from .analysis import bonds
 
 MAX_STEP = 0.15  # Å an atom may move between consecutive frames (gate 4)
 MAX_SPEED_RATIO = 1.5  # the fastest atom's speed may change at most this much where a segment meets the path
+TS_REGION = 1.0  # kcal/mol below the TS energy: the frames where the client shows the ‡ brackets
+TS_REGION_SHARE = 0.25  # ... or this share of the barrier from the lowest frame before the TS, when that is less
 
 Bond = frozenset[int]
 
@@ -37,11 +40,14 @@ def topology(start: set[Bond], end: set[Bond], orders: np.ndarray, numbers, posi
                  "; ".join(problems) or "both ends match")
 
 
-def transition_state(imaginary: list[float], overlap: float, passed: bool) -> Check:
-    """Gate 2: exactly one imaginary frequency, below −100 cm⁻¹, with its mode along the reacting bonds."""
+def transition_state(imaginary: list[float], overlap: float, passed: bool, rates: dict[str, float] | None = None) -> Check:
+    """Gate 2: exactly one imaginary frequency, below −100 cm⁻¹, with its mode along the reacting bonds.
+    `rates`, bond -> how fast its length changes along the mode, shows that bonds that form together
+    (Diels–Alder) shorten together."""
     values = ", ".join(f"{v:.1f}" for v in imaginary) or "none"
+    along = f"; along the mode {', '.join(f'{bond} {rate:+.3f}' for bond, rate in rates.items())}" if rates else ""
     return Check("gate 2, transition state: one imaginary mode along the reacting bonds", passed,
-                 f"imaginary {values} cm-1, overlap {overlap:.3f}")
+                 f"imaginary {values} cm-1, overlap {overlap:.3f}{along}")
 
 
 def stereo(expected: dict[str, dict], found: dict[str, dict]) -> Check:
@@ -80,8 +86,46 @@ def pace(positions: np.ndarray, t: np.ndarray, segments: np.ndarray, limit: floa
 
 
 def arrows(problems: list[str]) -> Check:
-    """Gate 5, for now: every arrow starts at a lone pair or a bond that exists, and ends where a bond forms or breaks."""
-    return Check("gate 5, arrows: every arrow site fits the bond graphs", not problems, "; ".join(problems) or "all sites fit")
+    """Gate 5, first half: every arrow starts at a lone pair or a bond that exists and ends where a bond
+    forms or breaks, and the set, applied to the step's first intermediate, gives the second (either
+    direction of a cyclic set does)."""
+    return Check("gate 5, arrows: the arrows turn the first intermediate into the second", not problems,
+                 "; ".join(problems) or "every site fits, and the electron pairs balance")
+
+
+def ts_region(energy: np.ndarray, ts_frame: int) -> tuple[int, int]:
+    """The first and last frame of the TS region, where the client shows the ‡ brackets: the frames
+    around the TS within TS_REGION kcal/mol of its energy, or within TS_REGION_SHARE of the barrier from
+    the lowest frame before it when that is less (Diels–Alder at GFN2-xTB: 1 kcal/mol). `energy` is in
+    kcal/mol, as in the package."""
+    energy = np.asarray(energy, dtype=float)
+    top = energy[ts_frame]
+    within = min(TS_REGION, TS_REGION_SHARE * (top - energy[:ts_frame + 1].min()))
+    first, last = ts_frame, ts_frame
+    while first > 0 and energy[first - 1] >= top - within:
+        first -= 1
+    while last < len(energy) - 1 and energy[last + 1] >= top - within:
+        last += 1
+    return first, last
+
+
+def windows(orders: np.ndarray, anchors: list[int], energy: np.ndarray, ts_frame: int | None) -> Check:
+    """Gate 5, second half: every arrow's window, where its anchor bond's progress runs from 0.1 to 0.9
+    as the client draws it, overlaps the TS region (`ts_region`), where the ‡ brackets show. `orders`
+    holds each bond's Wiberg order per frame, `energy` is in kcal/mol."""
+    name = "gate 5, arrows: every arrow grows while the step passes its TS"
+    if ts_frame is None or not anchors:
+        return Check(name, True, "no TS or no arrows")
+    first, last = ts_region(energy, ts_frame)
+    spans = []
+    for k in anchors:
+        b = np.asarray(orders[:, k], dtype=float)
+        progress = np.clip((b - b[0]) / (b[-1] - b[0]), 0.0, 1.0) if b[-1] != b[0] else np.zeros_like(b)
+        spans.append((int(np.argmax(progress >= 0.1)), int(np.argmax(progress >= 0.9))))
+    late = [number for number, (start, end) in enumerate(spans, 1) if end < first or start > last]
+    detail = f"TS region frames {first}-{last}; windows " + ", ".join(
+        f"{number}: {start}-{end}" for number, (start, end) in enumerate(spans, 1))
+    return Check(name, not late, detail + (f"; arrows {late} miss it" if late else ""))
 
 
 def _labels(labels: dict) -> str:

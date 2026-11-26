@@ -54,6 +54,43 @@ def test_settled_cuts_where_the_branch_zigzags_or_flattens():
     assert irc.settled(points, ts_xyz, masses, flat, -1.0) == 5  # up to where the energy reaches the bottom
 
 
+def test_flat_is_a_tenth_of_a_small_drop():
+    kcal = 1 / 23.060548  # eV
+    assert irc.flat(10 * kcal, 0.0) == irc.FLAT  # SN2, E2: 0.3 kcal/mol
+    assert irc.flat(1.05 * kcal, 0.0) == pytest.approx(0.105 * kcal)  # Diels–Alder's 1 kcal/mol climb
+
+
+def _ethylenes(gap_left: float, gap_right: float) -> Atoms:
+    """Two ethylenes stacked face to face along z, their carbons gap_left and gap_right Å apart."""
+    lower = [[-0.667, 0, 0], [0.667, 0, 0], [-1.23, 0.92, 0], [-1.23, -0.92, 0], [1.23, 0.92, 0], [1.23, -0.92, 0]]
+    upper = [[-0.667, 0, gap_left], [0.667, 0, gap_right], [-1.23, 0.92, gap_left], [-1.23, -0.92, gap_left],
+             [1.23, 0.92, gap_right], [1.23, -0.92, gap_right]]
+    return Atoms("C2H4C2H4", positions=lower + upper)
+
+
+def test_scan_together_closes_both_bonds_in_proportion(monkeypatch):
+    # The farther pair (3.2 Å) leads in 0.4 Å steps and the nearer (3.0 Å) keeps pace, so both would reach the
+    # end together. Two ethylenes make a forbidden [2+2], whose energy runs away near bonding distances, so this
+    # scan stops at 1.4 × the radii sum, 2.128 Å, instead of 1.05 ×.
+    monkeypatch.setattr(ts, "SCAN_END", 1.4)
+    end = 1.4 * 2 * 0.76
+    scan = ts.scan_together(_ethylenes(3.0, 3.2), [(0, 6), (1, 7)], [6, 7, 8, 9, 10, 11], xtb.Level(0, 1, None), step=0.4)
+    assert np.allclose(scan.lengths, [3.2, 2.8, 2.4])
+    for length, point in zip(scan.lengths, scan.points):
+        assert point.get_distance(1, 7) == pytest.approx(length, abs=1e-4)
+        assert point.get_distance(0, 6) == pytest.approx(3.0 - (3.2 - length) * (3.0 - end) / (3.2 - end), abs=1e-4)
+
+
+def test_pull_apart_along_a_two_bond_line():
+    atoms = _ethylenes(3.0, 3.0)
+    pulls = [segments.Pull((0, 1), (6, 7), [6, 7, 8, 9, 10, 11])]
+    points, _ = segments.pull_apart_all(atoms, pulls, xtb.Level(0, 1, None), end=4.0, step=0.5)
+    line = points[:, [6, 7]].mean(axis=1) - points[:, [0, 1]].mean(axis=1)
+    assert len(points) == 3 and np.linalg.norm(line[-1]) == pytest.approx(4.0, abs=1e-6)
+    assert np.allclose(line[:, :2], 0.0, atol=1e-9)  # the midpoint goes straight up its line
+    assert np.allclose(points[:, [0, 1]], points[0, [0, 1]])  # the pairs are held
+
+
 def test_bridge_keeps_the_bond_while_a_hydroxyl_turns():
     mol = structures.embed(structures.with_numbered_hydrogens(structures.parse("[CH3:1][OH:2]"), 3))
     numbers, start = structures.coordinates(mol)

@@ -48,3 +48,13 @@ def test_bond_orders_are_kekulized():
     assert sorted(benzene.values()) == [1, 1, 1, 2, 2, 2]
     assert structures.bond_orders(structures.parse("[CH2:1]=[CH:2][C:3]#[N:4]")) == {
         frozenset((1, 2)): 2, frozenset((2, 3)): 1, frozenset((3, 4)): 3}
+
+
+def test_cycloaddition_pairs_the_diene_with_the_dienophile():
+    defn = definitions.load(SN2.with_name("r6-diels-alder.yaml"))
+    step = defn.steps[0]
+    # (atom of the diene, the larger molecule; atom of the dienophile)
+    assert structures.cycloaddition(definitions.numbered(defn, "I0"), step.forming) == [(1, 6), (4, 7)]
+    assert structures.cycloaddition(definitions.numbered(defn, "I1"), step.forming) == []  # one molecule by then
+    sn2 = definitions.load(SN2)
+    assert structures.cycloaddition(definitions.numbered(sn2, "I0"), sn2.steps[0].forming) == []  # one bond
