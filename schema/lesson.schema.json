@@ -7,7 +7,7 @@
   "required": ["schema", "id", "title", "module", "provenance", "binary", "atoms", "intermediates", "steps"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "orgoxr.lesson/1.0.0-draft.1" },
+    "schema": { "const": "orgoxr.lesson/1.0.0-draft.2" },
     "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "The reaction definition's id" },
     "title": { "type": "string", "minLength": 1 },
     "module": { "enum": ["R1", "R2", "R3", "R4", "R5", "R6", "R7a", "R7b", "R8", "C1", "C2", "S"] },
@@ -130,11 +130,12 @@
         "anchor_bond": { "$ref": "#/$defs/index", "description": "Index into the step's bonds; that bond's normalized progress times the arrow" },
         "bulge": {
           "type": "object",
+          "description": "The side the arrow bulges to, chosen at the TS (04-animation §5). An arrow from a lone pair starts 0.6 Å out from its atom along this direction",
           "required": ["frame_atoms", "direction"],
           "additionalProperties": false,
           "properties": {
-            "frame_atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 3, "maxItems": 3 },
-            "direction": { "$ref": "#/$defs/vec3" }
+            "frame_atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 3, "maxItems": 3, "description": "Atoms a, b, c that carry the arrow's frame on every frame: e1 = unit(b − a), e3 = unit(e1 × (c − a)), e2 = e3 × e1" },
+            "direction": { "$ref": "#/$defs/vec3", "description": "The bulge direction, as components along e1, e2 and e3" }
           }
         },
         "group": { "type": "integer", "minimum": 0, "description": "The arrow set it belongs to. Each group is one complete set; different groups are equivalent alternatives, and group 0 is shown by default" },
@@ -180,16 +181,31 @@
     },
     "depiction": {
       "type": "object",
+      "required": ["size", "coords", "stereo", "base_svg"],
       "additionalProperties": false,
       "properties": {
+        "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "description": "Width and height of every base SVG; coords use the same units, with y down" },
         "coords": {
           "type": "object",
-          "description": "2D coordinates per intermediate id, one [x, y] per atom",
-          "additionalProperties": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } }
+          "description": "Per intermediate id: per atom, [x, y] in the units of size, or null for a hydrogen the drawing leaves implicit",
+          "additionalProperties": { "type": "array", "items": { "oneOf": [{ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, { "type": "null" }] } }
+        },
+        "stereo": {
+          "type": "object",
+          "description": "Per intermediate id: the bonds drawn as wedges or hashes, narrow end at atoms[0]",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["atoms", "style"],
+              "additionalProperties": false,
+              "properties": { "atoms": { "$ref": "#/$defs/pair" }, "style": { "enum": ["wedge", "hash"] } }
+            }
+          }
         },
         "base_svg": {
           "type": "object",
-          "description": "Per step id: SVG with the atoms and unchanged bonds (ADR-14)",
+          "description": "Per step id: SVG with every drawn atom and the bonds that stay the same through the step, without charges or wedges; the client draws the rest over it (ADR-14)",
           "additionalProperties": { "type": "string" }
         }
       }

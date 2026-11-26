@@ -14,6 +14,17 @@ FIXTURE = ROOT / "client" / "tests" / "fixtures" / "r1-sn2"
 C2, BR3, O6 = 1, 2, 5  # rows of map numbers 2, 3 and 6
 
 
+def _drawing_loads() -> bool:
+    try:
+        from rdkit.Chem.Draw import rdMolDraw2D  # noqa: F401
+    except ImportError:  # Smart App Control on Windows can block RDKit's drawing library
+        return False
+    return True
+
+
+needs_drawing = pytest.mark.skipif(not _drawing_loads(), reason="assembling a lesson draws its 2D depiction")
+
+
 def _sn2_frames(count: int = 12, interpolated: tuple[int, ...] = ()) -> lesson.StepFrames:
     """Made-up SN2 frames in the lesson's atom order: O6–C2 forms while C2–Br3 breaks."""
     defn = definitions.load(SN2)
@@ -40,6 +51,7 @@ def _sn2_step() -> dict:
     return lesson.assemble(SN2, {"s1": _sn2_frames()}).manifest["steps"][0]
 
 
+@needs_drawing
 def test_sn2_package_round_trips_and_validates(tmp_path):
     built = lesson.assemble(SN2, {"s1": _sn2_frames()})
     folder = package.write(built, tmp_path / "r1-sn2")
@@ -55,8 +67,13 @@ def test_sn2_package_round_trips_and_validates(tmp_path):
     assert t[0] == 0 and np.isclose(t[-1], 3.5) and np.all(np.diff(t) > 0)
     orientation = stored.manifest["steps"][0]["view"]
     assert np.isclose(np.linalg.norm(orientation["quaternion"]), 1.0, atol=1e-5) and orientation["pivot"] == [0.0, 0.0, 0.0]
+    for arrow in stored.manifest["steps"][0]["arrows"]:
+        assert arrow["bulge"]["frame_atoms"][:2] == sorted(arrow["bulge"]["frame_atoms"][:2])
+        assert np.isclose(np.linalg.norm(arrow["bulge"]["direction"]), 1.0, atol=1e-3)
+    assert set(stored.manifest["depiction_2d"]["base_svg"]) == {"s1"}
 
 
+@needs_drawing
 def test_the_same_inputs_give_the_same_bytes(tmp_path):
     first = package.write(lesson.assemble(SN2, {"s1": _sn2_frames()}), tmp_path / "a")
     second = package.write(lesson.assemble(SN2, {"s1": _sn2_frames()}), tmp_path / "b")
@@ -64,6 +81,7 @@ def test_the_same_inputs_give_the_same_bytes(tmp_path):
         assert (first / name).read_bytes() == (second / name).read_bytes()
 
 
+@needs_drawing
 def test_sn2_bonds_are_those_of_the_intermediates_with_their_roles():
     bonds = {tuple(bond["atoms"]): bond for bond in _sn2_step()["bonds"]}
     assert len(bonds) == 15  # 13 in 2-bromobutane, O–H, and the C–O that forms
@@ -73,20 +91,24 @@ def test_sn2_bonds_are_those_of_the_intermediates_with_their_roles():
     assert {bond["role"] for pair, bond in bonds.items() if pair not in ((C2, O6), (C2, BR3))} == {"spectator"}
 
 
+@needs_drawing
 def test_sn2_arrows_are_timed_by_the_bonds_they_make_and_break():
     step = _sn2_step()
     pairs = [tuple(bond["atoms"]) for bond in step["bonds"]]
     assert [arrow["from"] for arrow in step["arrows"]] == [{"lone_pair": O6}, {"bond": [C2, BR3]}]
     assert [pairs[arrow["anchor_bond"]] for arrow in step["arrows"]] == [(C2, O6), (C2, BR3)]
     assert [(arrow["group"], arrow["number"]) for arrow in step["arrows"]] == [(0, 1), (0, 2)]
+    assert [arrow["bulge"]["frame_atoms"][:2] for arrow in step["arrows"]] == [[C2, O6], [C2, BR3]]  # the anchor pairs
 
 
+@needs_drawing
 def test_sn2_focus_marks_the_reacting_atoms_and_their_neighbours():
     focus = _sn2_step()["focus"]
     assert [k for k, w in enumerate(focus) if w == 1.0] == [C2, BR3, O6]
     assert [k for k, w in enumerate(focus) if w == 0.5] == [0, 3, 9, 15]  # C1, C4, H10 on C2, H16 on O6
 
 
+@needs_drawing
 def test_sn2_intermediates_carry_charges_lone_pairs_and_cip():
     inter = {i["id"]: i for i in lesson.assemble(SN2, {"s1": _sn2_frames()}).manifest["intermediates"]}
     assert inter["I0"]["formal_charges"][O6] == -1 and inter["I1"]["formal_charges"][BR3] == -1
@@ -96,6 +118,7 @@ def test_sn2_intermediates_carry_charges_lone_pairs_and_cip():
     assert sum(label is not None for label in inter["I0"]["cip"]) == 1
 
 
+@needs_drawing
 def test_interpolated_frames_get_their_own_segment():
     step = lesson.assemble(SN2, {"s1": _sn2_frames(interpolated=(10, 11))}).manifest["steps"][0]
     assert step["segments"] == [{"kind": "path", "start": 0, "end": 9, "interpolated": False},
@@ -110,6 +133,7 @@ def test_anchor_finds_the_bond_an_arrow_forms_from_a_pi_bond():
         arrows.anchor({"from": {"lone_pair": 3}, "to": {"atom": 0}}, bonds, roles)
 
 
+@needs_drawing
 def test_frames_for_another_atom_order_are_refused():
     frames = _sn2_frames()
     shuffled = dataclasses.replace(frames, maps=frames.maps[::-1])
@@ -117,6 +141,7 @@ def test_frames_for_another_atom_order_are_refused():
         lesson.assemble(SN2, {"s1": shuffled})
 
 
+@needs_drawing
 def test_validate_finds_a_damaged_package(tmp_path):
     folder = package.write(lesson.assemble(SN2, {"s1": _sn2_frames()}), tmp_path / "r1-sn2")
     binary, manifest_path = folder / package.BINARY, folder / package.MANIFEST
@@ -148,6 +173,7 @@ def test_definition_hash_ignores_formatting(tmp_path):
     assert definitions.sha256(retitled) != definitions.sha256(SN2)
 
 
+@needs_drawing
 def test_cli_writes_and_validates_a_package(tmp_path, capsys):
     frames, source = tmp_path / "frames.npz", _sn2_frames()
     np.savez(frames, maps=source.maps, positions=source.positions, energies_eV=source.energies,
