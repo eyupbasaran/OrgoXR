@@ -11,9 +11,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
     applies the arrows to the first intermediate, one electron pair each, and checks that every arrow grows while
     the step passes its TS;
   - `scan` steps, one after another: a relaxed scan stands for the path, and the lesson labels it qualitative.
-    A step that follows another starts on its last frame;
-  - SN2, E2, hydroboration, Diels–Alder and the carbonyl addition build in 10–35 s each, byte for byte the committed
-    packages.
+    A first step joins two molecules (scanned out from the product) or breaks one bond (SN1's ionization); a step
+    that follows another starts on its last frame;
+  - SN2, SN1, E2, hydroboration, Diels–Alder and the carbonyl addition build in 10–35 s each, byte for byte the
+    committed packages.
 - **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
   bond it breaks, one concerted TS (−412.3 cm⁻¹), and ethanol and bromide leaving the alkene together. Gate 3
   reads the alkene's E/Z from 3D as well as the R/S labels.
@@ -27,6 +28,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Carbonyl addition** (`content/reactions/r8-cyanohydrin.yaml`): two scans, since at GFN2-xTB neither step has a TS.
   Cyanide comes in at the Bürgi–Dunitz angle along the line of its new bond (scanned out from the alkoxide and
   played inwards), then the water on the oxygen gives up its proton. The energies are far off (catalog §2, R8).
+- **SN1** (`content/reactions/r2-sn1.yaml`): three scans with two explicit waters, both placed before the first step
+  by the later steps' hints. The bromide is pulled out along the C–Br line to the flat cation, the first water's O
+  is scanned onto it, and its proton onto the second water. Where the scan jumps (a methyl snapping round), the
+  frames between come from geodesic interpolation (`paths.segments.bridge`, seeded).
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;

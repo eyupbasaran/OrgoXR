@@ -1,0 +1,61 @@
+# R2 — SN1: tert-butyl bromide ionizes, water captures the cation, a second water takes a proton.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# C1 is the central carbon; Br5 leaves. Water 1 (O6, with H7) waits behind C1 and captures the
+# cation; water 2 (O8) takes H7 from the oxonium. Both waters are placed by their steps' collinear
+# hints before the first step starts.
+schema: orgoxr.reaction/0.1.0
+id: r2-sn1-tert-butyl-bromide-water
+module: R2
+title: "SN1: tert-butyl bromide + water"
+source: "CHEM 206 textbook, SN1 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:2][C:1]([CH3:3])([CH3:4])[Br:5].[OH:6][H:7].[OH2:8]"
+    name: "tert-butyl bromide + water"
+  I1:
+    smiles: "[CH3:2][C+:1]([CH3:3])[CH3:4].[Br-:5].[OH:6][H:7].[OH2:8]"
+    name: "tert-butyl cation + bromide"
+  I2:
+    smiles: "[CH3:2][C:1]([CH3:3])([CH3:4])[OH+:6][H:7].[Br-:5].[OH2:8]"
+    name: "protonated tert-butanol (oxonium ion)"
+  I3:
+    smiles: "[CH3:2][C:1]([CH3:3])([CH3:4])[OH:6].[Br-:5].[H:7][OH2+:8]"
+    name: "tert-butanol + hydronium + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: scan
+    hints:
+      forming: []
+      breaking: [[1, 5]]
+    arrows:
+      - { from: { bond: [1, 5] }, to: { atom: 5 } }
+  - id: s2
+    from: I1
+    to: I2
+    kind: scan
+    hints:
+      forming: [[6, 1]]
+      breaking: []
+      collinear: [6, 1, 5]
+    arrows:
+      - { from: { lone_pair: 6 }, to: { atom: 1 } }
+  - id: s3
+    from: I2
+    to: I3
+    kind: scan
+    hints:
+      forming: [[8, 7]]
+      breaking: [[6, 7]]
+      collinear: [8, 7, 6]
+    arrows:
+      - { from: { lone_pair: 8 }, to: { atom: 7 } }
+      - { from: { bond: [6, 7] }, to: { atom: 6 } }
+
+exercises: [EX-R2-PROFILE, EX-R2-FACES]

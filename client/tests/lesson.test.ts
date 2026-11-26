@@ -85,6 +85,27 @@ describe('lesson package', () => {
     expect(second.energy[0]).toBe(first.energy[149]); // one energy scale: the lesson's first frame
   });
 
+  it('decodes the three scan steps of SN1: ionization, capture, proton transfer, each from where the last ends', () => {
+    const lesson = fixture('r2-sn1');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.manifest.ts_frame, step.frames, step.atoms]))
+      .toEqual([['scan', null, 150, 20], ['scan', null, 150, 20], ['scan', null, 150, 20]]);
+    const roles = lesson.steps.map((step) =>
+      step.manifest.bonds.filter((bond) => bond.role !== 'spectator').map((bond) => [bond.atoms, bond.role]));
+    expect(roles).toEqual([
+      [[[0, 4], 'breaking']], // C1–Br5 ionizes
+      [[[0, 5], 'forming']], // the first water's O6 captures the cation
+      [[[5, 6], 'breaking'], [[6, 7], 'forming']]]); // H7 moves from O6 to the second water's O8
+    const size = 20 * 3;
+    lesson.steps.slice(1).forEach((step, k) => {
+      const before = lesson.steps[k];
+      expect(Array.from(step.positions.subarray(0, size))).toEqual(Array.from(before.positions.subarray(149 * size)));
+      // one energy scale; each step's single points run on their own, so the join agrees to the SCF tolerance
+      expect(step.energy[0]).toBeCloseTo(before.energy[149], 4);
+    });
+    const [ionization] = lesson.steps;
+    expect(ionization.energy[149]).toBeGreaterThan(15); // uphill: the rate-determining step
+  });
+
   it('refuses another major schema version', () => {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
     expect(() => decode({ ...manifest, schema: 'orgoxr.lesson/0.1.0' }, new ArrayBuffer(0))).toThrow(/unsupported/);
