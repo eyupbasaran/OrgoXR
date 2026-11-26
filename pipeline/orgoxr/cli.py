@@ -1,4 +1,5 @@
-"""Command line: `orgoxr validate PATH...`, `orgoxr info FILE` and `orgoxr package FILE --frames FRAMES`."""
+"""Command line: `orgoxr validate PATH...`, `orgoxr info FILE`, `orgoxr build FILE` and
+`orgoxr package FILE --frames FRAMES`."""
 
 from __future__ import annotations
 
@@ -19,16 +20,22 @@ def main(argv: list[str] | None = None) -> int:
     validate.add_argument("paths", nargs="+")
     info = commands.add_parser("info", help="summarize a reaction definition")
     info.add_argument("file")
+    make = commands.add_parser("build", help="compute a definition's lesson from scratch; write the package if every gate passes")
+    make.add_argument("file")
+    make.add_argument("--out", help="package folder (default: client/public/lessons/<definition file name>)")
+    make.add_argument("--work", help="folder for the frames, the package and report.json (default: ~/orgoxr-runs/<name>/build)")
     pack = commands.add_parser("package", help="write a definition's lesson package from its computed frames")
     pack.add_argument("file")
     pack.add_argument("--frames", action="append", required=True, metavar="[STEP=]FRAMES",
-                      help="frames.npz of a step, as the B1.1 script writes it; name the step when there are several")
+                      help="frames.npz of a step, as `orgoxr build` writes it; name the step when there are several")
     pack.add_argument("--out", help="package folder (default: client/public/lessons/<definition file name>)")
     args = parser.parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
     if args.command == "info":
         return _info(args.file)
+    if args.command == "build":
+        return _build(args.file, args.out, args.work)
     return _package(args.file, args.frames, args.out)
 
 
@@ -63,6 +70,27 @@ def _info(path: str) -> int:
         breaking = sorted(sorted(p) for p in step.breaking)
         print(f"  {step.id}: {step.source} -> {step.target} [{step.kind}] forming {forming}, breaking {breaking}")
     return 0
+
+
+def _build(path: str, out: str | None, work: str | None) -> int:
+    from . import build  # needs the compute environment (tblite, Sella), which the other commands do not
+
+    try:
+        result = build.build(path, out or LESSONS / Path(path).stem, work)
+    except build.BuildError as exc:
+        print(f"FAIL {path}: {exc}")
+        return 1
+    for key, checks in result.checks.items():
+        for check in checks:
+            print(f"{'PASS' if check.passed else 'FAIL'}  {key}: {check.name}: {check.detail}")
+    for step_id, section in result.report["steps"].items():
+        print(f"{step_id}: " + ", ".join(f"{stage} {seconds} s" for stage, seconds in section["seconds"].items()))
+    if result.package:
+        print(f"package written to {result.package}")
+    else:
+        print(f"a check failed: the package is only in {result.work / 'package'}")
+    print(f"report in {result.work / 'report.json'}")
+    return 0 if result.package else 1
 
 
 def _package(path: str, sources: list[str], out: str | None) -> int:
