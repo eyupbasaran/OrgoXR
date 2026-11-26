@@ -1,0 +1,108 @@
+// Lesson packages: manifest.json plus lesson.bin (docs/build/01-architecture.md §3).
+// Arrays are little-endian and frame-major; f16 arrays are widened to Float32Array once, at load.
+import { DataUtils } from 'three';
+
+export type Vec3 = [number, number, number];
+export type Site = { lone_pair: number } | { atom: number } | { bond: [number, number] };
+
+export interface Bond {
+  atoms: [number, number];
+  role: 'forming' | 'breaking' | 'changing' | 'spectator';
+  order_start: number;
+  order_end: number;
+}
+
+export interface Arrow {
+  from: Site;
+  to: Site;
+  anchor_bond: number;
+  bulge: { frame_atoms: [number, number, number]; direction: Vec3 };
+  group: number;
+  number: number;
+}
+
+interface BufferView {
+  offset: number;
+  dtype: 'f32' | 'f16' | 'u8' | 'u16' | 'u32';
+  shape: number[];
+}
+
+export interface StepManifest {
+  id: string;
+  from: string;
+  to: string;
+  kind: 'irc' | 'scan' | 'summary';
+  qualitative: boolean;
+  ts_frame: number | null;
+  frames: { count: number; [array: string]: BufferView | number };
+  bonds: Bond[];
+  arrows: Arrow[];
+  focus: number[];
+  view?: { quaternion: [number, number, number, number]; pivot: Vec3 };
+}
+
+export interface Manifest {
+  schema: string;
+  id: string;
+  title: string;
+  module: string;
+  provenance: { compiler: string; method: string; solvent: string | null; qualitative_energies: boolean };
+  atoms: { element: string; map: number }[];
+  intermediates: { id: string; name: string; formal_charges: number[] }[];
+  steps: StepManifest[];
+}
+
+export interface Step {
+  manifest: StepManifest;
+  frames: number;
+  atoms: number;
+  positions: Float32Array; // [frames, atoms, 3], Å
+  energy: Float32Array; // [frames], kcal/mol from the lesson's first frame
+  s: Float32Array; // [frames], reaction coordinate
+  t: Float32Array; // [frames], seconds at 1× speed
+  bondOrders: Float32Array; // [frames, bonds], Wiberg
+  charges: Float32Array; // [frames, atoms], e
+}
+
+export interface Lesson {
+  manifest: Manifest;
+  elements: string[];
+  steps: Step[];
+}
+
+const MAJOR = 'orgoxr.lesson/1.';
+
+export function decode(manifest: Manifest, buffer: ArrayBuffer): Lesson {
+  if (!manifest.schema.startsWith(MAJOR)) throw new Error(`unsupported lesson schema ${manifest.schema}`);
+  const steps = manifest.steps.map((step) => {
+    const read = (name: string): Float32Array => {
+      const view = step.frames[name] as BufferView | undefined;
+      if (!view) throw new Error(`step ${step.id} has no ${name} array`);
+      const length = view.shape.reduce((a, b) => a * b, 1);
+      if (view.dtype === 'f32') return new Float32Array(buffer, view.offset, length);
+      if (view.dtype !== 'f16') throw new Error(`${name}: unexpected type ${view.dtype}`);
+      const halves = new Uint16Array(buffer, view.offset, length);
+      const out = new Float32Array(length);
+      for (let i = 0; i < length; i++) out[i] = DataUtils.fromHalfFloat(halves[i]);
+      return out;
+    };
+    return {
+      manifest: step,
+      frames: step.frames.count,
+      atoms: manifest.atoms.length,
+      positions: read('positions'),
+      energy: read('energy'),
+      s: read('s'),
+      t: read('t'),
+      bondOrders: read('bond_orders'),
+      charges: read('charges'),
+    };
+  });
+  return { manifest, elements: manifest.atoms.map((atom) => atom.element), steps };
+}
+
+export async function load(folder: string): Promise<Lesson> {
+  const manifest = (await (await fetch(`${folder}/manifest.json`)).json()) as Manifest;
+  const buffer = await (await fetch(`${folder}/lesson.bin`)).arrayBuffer();
+  return decode(manifest, buffer);
+}

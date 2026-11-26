@@ -1,0 +1,134 @@
+:root {
+  color-scheme: dark;
+  --ink: #f0efec;
+  --muted: #b9b8b2;
+  --panel: rgba(16, 18, 22, 0.72);
+  --line: rgba(240, 239, 236, 0.16);
+  --accent: #e69f00;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, #2c3037 0%, #16181c 55%, #0d0e10 100%);
+  color: var(--ink);
+}
+
+#view,
+#view canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.title {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  max-width: min(560px, calc(100vw - 48px));
+  pointer-events: none;
+}
+
+.title h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.title p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.xr {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  text-align: right;
+}
+
+.xr p {
+  margin: 0;
+  max-width: 260px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+button {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: rgba(240, 239, 236, 0.1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: rgba(240, 239, 236, 0.18);
+}
+
+button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#enter-xr {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+  font-weight: 600;
+}
+
+.controls {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+}
+
+.speeds {
+  display: flex;
+  gap: 4px;
+}
+
+#play {
+  min-width: 64px;
+}
+
+#scrub {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+
+#clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 52px;
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .speeds button {
+    padding: 6px 7px;
+  }
+}

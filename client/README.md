@@ -1,5 +1,74 @@
 # client
 
-The OrgoXR client. The current lean is one three.js/WebXR app that serves both Meta Quest 3 (passthrough) and desktop browsers. The final choice is made at G1, after spike S09. The fallback is a single Unity project.
+The OrgoXR client: one three.js/WebXR app for Meta Quest 3 (passthrough mixed reality) and desktop browsers. It plays lesson packages ([docs/build/01-architecture.md §3](../docs/build/01-architecture.md#3-lesson-package-v1)); the SN2 package in [`tests/fixtures/r1-sn2/`](tests/fixtures/r1-sn2/) is the first.
 
-See ADR-02 in [docs/plan/05-decisions.md](../docs/plan/05-decisions.md).
+This is the first WebXR slice. ADR-02 still picks the client at G1, after spike S09, and the S09 frame-rate measurements are still to be made. The fallback is a single Unity project ([ADR-02](../docs/plan/05-decisions.md)).
+
+## Run it
+
+It needs Node 20 or later (tested with 24). From the repository root:
+
+```bash
+npm --prefix client install
+npm --prefix client run dev        # desktop, at http://localhost:5173
+npm --prefix client test           # vitest
+npm --prefix client run typecheck
+```
+
+### On the Quest 3
+
+1. **Network.** Put the laptop and the headset on the same Wi-Fi. School networks often stop devices from reaching each other; a phone hotspot works.
+2. **Serve.** Run `npm --prefix client run quest`. It serves over HTTPS on every network address and prints them; the Wi-Fi one looks like `https://192.168.1.111:5173`.
+3. **Firewall.** The first time, Windows asks whether Node.js may accept connections on private networks. Allow it.
+4. **Open.** In Quest Browser, open the Wi-Fi address. The certificate is self-signed, so the browser warns once: choose Advanced, then Proceed.
+5. **Enter.** Press **Enter mixed reality** and allow what the headset asks for.
+
+## Controls
+
+**In mixed reality.** The molecule appears 60 cm ahead of you, a little below your eyes, with the energy panel under it.
+
+- **Panel.** Point with a controller and pull the trigger, or pinch with your hand:
+  - Play/Pause, the speed (0.25× to 2×) and Recenter;
+  - anywhere on the energy curve, to jump there; hold and drag to scrub.
+- **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it.
+- **Scale.** Grab with both hands, then pull them apart or together.
+
+**On the desktop.** Drag to orbit and use the wheel to zoom. Click the panel, or use the bar:
+
+- Space plays and pauses;
+- ← and → step a frame;
+- 1–4 pick a speed.
+
+## What it shows
+
+Everything follows [03-visual-design.md](../docs/build/03-visual-design.md) and [04-animation.md](../docs/build/04-animation.md):
+
+- **Molecule.** The computed SN2 path, ball-and-stick in the OrgoXR palette, with outlines. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
+- **Bonds.** Bonds that stay the same are solid. Changing bonds are dashed, and the dashes follow the Wiberg bond order. Forming and breaking bonds lean towards the arrow colour.
+- **Arrows.** Both arrows draw on with their bond's progress: first a faint ghost, then the arrow growing, then a trail. An x-ray pass shows any part hidden behind atoms. [`src/render/curves.ts`](src/render/curves.ts) follows the same rules as the pipeline's `orgoxr.animation.curves`, and a test checks that the two agree.
+- **Transition state.** ‡ brackets appear within 1 kcal/mol of the TS energy.
+- **Energy panel.** The profile, a dot that follows playback, and the buttons. Its texture is drawn only when the play state or speed changes, never during playback.
+
+## Layout
+
+```text
+src/
+  main.ts           scene graph and frame loop
+  lesson/           package loader; timeline (holds, speeds, Catmull–Rom sampling)
+  render/           atoms and bonds, arrows and their curves, ‡ brackets, palette
+  ui/               the 3D energy panel; the desktop overlay
+  xr/               the immersive-ar session and placement in front of the viewer
+  interact/         controllers, hands and the mouse
+tests/              vitest; fixtures/ holds the committed lesson packages
+scripts/lessons.mjs copies tests/fixtures/* to public/lessons/ before dev, quest and build
+```
+
+## Not yet
+
+- the 2D panel (W4);
+- charge halos and lone-pair lobes;
+- baked ambient occlusion;
+- approach and departure segments;
+- placement on the desk by hit test;
+- a recording mode;
+- the S09 frame-rate numbers.

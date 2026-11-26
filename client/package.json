@@ -1,0 +1,26 @@
+{
+  "name": "orgoxr-client",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OrgoXR client: lesson playback in WebXR passthrough on Meta Quest 3, and on the desktop",
+  "type": "module",
+  "scripts": {
+    "lessons": "node scripts/lessons.mjs",
+    "dev": "npm run lessons && vite",
+    "quest": "npm run lessons && vite --mode quest",
+    "build": "npm run lessons && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}
