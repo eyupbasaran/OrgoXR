@@ -189,3 +189,15 @@ def test_the_committed_sn2_package_is_valid_and_current():
     assert package.validate(FIXTURE) == []
     provenance = package.read(FIXTURE).manifest["provenance"]
     assert provenance["definition_sha256"] == definitions.sha256(SN2), "rebuild the fixture: the definition changed"
+
+
+@needs_drawing
+def test_segments_split_the_step_by_kind(tmp_path):
+    frames = _sn2_frames()
+    kinds = np.array([0] * 3 + [1] * 6 + [2] * 3)  # approach, path, departure
+    built = lesson.assemble(SN2, {"s1": dataclasses.replace(frames, segments=kinds)})
+    step = built.manifest["steps"][0]
+    assert [(s["kind"], s["start"], s["end"]) for s in step["segments"]] == [
+        ("approach", 0, 2), ("path", 3, 8), ("departure", 9, 11)]
+    assert np.all(np.diff(built.arrays["s1"]["t"]) > 0)
+    assert package.validate(package.write(built, tmp_path / "r1-sn2")) == []

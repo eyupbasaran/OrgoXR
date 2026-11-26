@@ -27,6 +27,13 @@ interface BufferView {
   shape: number[];
 }
 
+export interface Segment {
+  kind: 'approach' | 'path' | 'departure' | 'hold';
+  start: number;
+  end: number; // inclusive
+  interpolated: boolean;
+}
+
 export interface StepManifest {
   id: string;
   from: string;
@@ -35,6 +42,7 @@ export interface StepManifest {
   qualitative: boolean;
   ts_frame: number | null;
   frames: { count: number; [array: string]: BufferView | number };
+  segments: Segment[];
   bonds: Bond[];
   arrows: Arrow[];
   focus: number[];

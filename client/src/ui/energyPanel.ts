@@ -102,6 +102,18 @@ export class EnergyPanel {
 
     const { s, energy, frames, manifest } = this.step;
     const ts = manifest.ts_frame ?? 0;
+    // the approach and the departure are relaxed scans, not the IRC: shaded and named
+    c.font = '18px system-ui, sans-serif';
+    for (const segment of manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure')) {
+      const [x0] = this.toPlot(s[segment.start], 0);
+      const [x1] = this.toPlot(s[segment.end], 0);
+      c.fillStyle = 'rgba(240, 239, 236, 0.06)';
+      c.fillRect(x0, PLOT.top - 20, x1 - x0, PLOT.bottom - PLOT.top + 26);
+      c.fillStyle = MUTED;
+      c.textAlign = 'center';
+      c.fillText(segment.kind, (x0 + x1) / 2, PLOT.top - 2);
+    }
+    c.textAlign = 'left';
     c.beginPath();
     for (let k = 0; k < frames; k++) {
       const [x, y] = this.toPlot(s[k], energy[k]);

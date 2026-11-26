@@ -25,7 +25,7 @@ npm --prefix client run typecheck
 
 ## Controls
 
-**In mixed reality.** The molecule appears 60 cm ahead of you, a little below your eyes, with the energy panel under it.
+**In mixed reality.** The molecule appears 65 cm ahead of you, a little below your eyes, with the energy panel under it.
 
 - **Panel.** Point with a controller and pull the trigger, or pinch with your hand:
   - Play/Pause, the speed (0.25× to 2×) and Recenter;
@@ -43,7 +43,7 @@ npm --prefix client run typecheck
 
 Everything follows [03-visual-design.md](../docs/build/03-visual-design.md) and [04-animation.md](../docs/build/04-animation.md):
 
-- **Molecule.** The computed SN2 path, ball-and-stick in the OrgoXR palette, with outlines. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
+- **Molecule.** The computed SN2 step, ball-and-stick in the OrgoXR palette, with outlines: the hydroxide comes in from 6.5 Å, the IRC path, and the bromide leaves to 6.5 Å. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
 - **Bonds.** Bonds that stay the same are solid. Changing bonds are dashed, and the dashes follow the Wiberg bond order. Forming and breaking bonds lean towards the arrow colour.
 - **Arrows.** Both arrows draw on with their bond's progress: first a faint ghost, then the arrow growing, then a trail. An x-ray pass shows any part hidden behind atoms. [`src/render/curves.ts`](src/render/curves.ts) follows the same rules as the pipeline's `orgoxr.animation.curves`, and a test checks that the two agree.
 - **Transition state.** ‡ brackets appear within 1 kcal/mol of the TS energy.
@@ -68,7 +68,6 @@ scripts/lessons.mjs copies tests/fixtures/* to public/lessons/ before dev, quest
 - the 2D panel (W4);
 - charge halos and lone-pair lobes;
 - baked ambient occlusion;
-- approach and departure segments;
 - placement on the desk by hit test;
 - a recording mode;
 - the S09 frame-rate numbers.

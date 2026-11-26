@@ -22,6 +22,7 @@ PATH_SECONDS = 3.5  # the reactive segment at 1× speed (04-animation §3), star
 WARP = 2.0  # the slowest frame lasts up to 1 + WARP = 3 times as long as the fastest
 WARP_SIGMA = 8.0  # frames; the warp is Gaussian-smoothed, so the slow-down never starts abruptly
 EASE_SECONDS = 0.4  # the speed ramps over this long where playback starts and where it stops, start value
+SEGMENT_SECONDS = (0.6, 2.5)  # an approach or a departure lasts at least and at most this long
 
 
 def visual_weights(numbers, spectators: list[int]) -> np.ndarray:
@@ -45,18 +46,41 @@ def irc_coordinate(frames: np.ndarray, masses: np.ndarray, ts_index: int) -> np.
     return s - s[ts_index]
 
 
-def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: float = EASE_SECONDS) -> np.ndarray:
-    """Playback time of each frame in seconds at 1× speed, from 0 to `seconds`.
+def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: float = EASE_SECONDS,
+             frames: np.ndarray | None = None, path: tuple[int, int] | None = None) -> np.ndarray:
+    """Playback time of each frame in seconds at 1× speed, from 0.
 
     `changing_orders` holds the Wiberg orders of the bonds that change, one column per bond.
-    Going from one frame to the next takes 1 + WARP·r/r_max time units, where r is how far
-    those orders move between the two frames, Gaussian-smoothed over the frames. The speed
-    then ramps up linearly over `ease` seconds at the start, and down over `ease` at the end.
+    Along the path, going from one frame to the next takes 1 + WARP·r/r_max time units, where r is
+    how far those orders move between the two frames, Gaussian-smoothed; the path takes `seconds`.
+    `path`, its first and last frame, leaves room for an approach before it and a departure after
+    it, whose `frames` (positions) play at the pace the path has where they meet it: the atom that
+    moves most in a segment keeps its speed across the join. The speed then ramps up linearly over
+    `ease` seconds at the very start, and down over `ease` at the very end.
     """
-    change = gaussian_filter1d(np.abs(np.diff(changing_orders, axis=0)).sum(axis=1), WARP_SIGMA, mode="nearest")
+    first, last = path if path is not None else (0, len(changing_orders) - 1)
+    inner = changing_orders[first:last + 1]
+    change = gaussian_filter1d(np.abs(np.diff(inner, axis=0)).sum(axis=1), WARP_SIGMA, mode="nearest")
     weight = 1 + WARP * change / change.max() if change.max() > 0 else np.ones_like(change)
-    progress = np.concatenate([[0.0], np.cumsum(weight)])
-    return seconds * _eased(progress / progress[-1], min(ease / seconds, 0.5))
+    steps = seconds * weight / weight.sum()
+    if first > 0:
+        steps = np.concatenate([_paced(frames[:first + 1], frames[first:first + 2], steps[0]), steps])
+    if last < len(changing_orders) - 1:
+        steps = np.concatenate([steps, _paced(frames[last:], frames[last - 1:last + 1], steps[-1])])
+    time = np.concatenate([[0.0], np.cumsum(steps)])
+    return time[-1] * _eased(time / time[-1], min(ease / time[-1], 0.5))
+
+
+def _paced(segment: np.ndarray, join: np.ndarray, join_seconds: float) -> np.ndarray:
+    """Seconds for each step of `segment`, so that its most-moving atom keeps the speed it has over
+    `join`, the path's step next to the segment (`join_seconds` long). The segment lasts between the
+    two SEGMENT_SECONDS, whatever the speed."""
+    moves = np.linalg.norm(np.diff(segment, axis=0), axis=2)  # (steps, atoms)
+    lead = int(np.argmax(moves.sum(axis=0)))
+    speed = np.linalg.norm(join[1, lead] - join[0, lead]) / join_seconds
+    steps = moves[:, lead] / max(speed, 1e-9)
+    shortest, longest = SEGMENT_SECONDS
+    return steps * min(max(steps.sum(), shortest), longest) / steps.sum()
 
 
 def _eased(progress: np.ndarray, ramp: float) -> np.ndarray:
