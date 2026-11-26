@@ -1,0 +1,61 @@
+# R8 — nucleophilic addition to a carbonyl: cyanide adds to acetaldehyde, then water protonates the alkoxide.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# C2=O3 is the carbonyl; C4≡N5 the cyanide; O6-H7 the water that gives up H7 in step 2. The water sits
+# on the carbonyl oxygen from the start, in line with H7 (step 2's collinear hint places it).
+# The product is racemic: cyanide adds to either face. The lesson follows one face, the one that
+# gives (R)-2-hydroxypropanenitrile.
+schema: orgoxr.reaction/0.1.0
+id: r8-cyanohydrin-acetaldehyde-cyanide
+module: R8
+title: "Carbonyl addition: cyanide + acetaldehyde"
+source: "CHEM 206 textbook, nucleophilic addition section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][CH:2]=[O:3].[C-:4]#[N:5].[OH:6][H:7]"
+    name: "acetaldehyde + cyanide + water"
+  I1:
+    smiles: "[CH3:1][C@@H:2]([O-:3])[C:4]#[N:5].[OH:6][H:7]"
+    name: "alkoxide + water"
+    cip: { "2": R }
+  I2:
+    smiles: "[CH3:1][C@@H:2]([O:3][H:7])[C:4]#[N:5].[OH-:6]"
+    name: "(R)-2-hydroxypropanenitrile + hydroxide"
+    cip: { "2": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    # A scan, not an IRC: at GFN2-xTB/ALPB(water) the addition has no barrier. Cyanide placed at the
+    # Bürgi–Dunitz angle falls straight into the alkoxide, and a free scan lets it take a methyl
+    # proton instead (HCN + enolate), which the method also overbinds. So the step is a relaxed scan
+    # along the line of the new C–C bond, out from the alkoxide to 6.5 Å, played inwards: it is
+    # its own approach, with the qualitative label.
+    kind: scan
+    hints:
+      forming: [[4, 2]]
+      breaking: []
+      attack_angle: [4, 2, 3, 107]
+    arrows:
+      - { from: { lone_pair: 4 }, to: { atom: 2 } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+  - id: s2
+    from: I1
+    to: I2
+    # A scan as well: the proton goes from the water to the alkoxide oxygen. At GFN2-xTB the energy
+    # only rises (the hydroxide is the stronger base), so the step ends where the scan does, with
+    # O3-H7 at a bonded length, and is labelled qualitative.
+    kind: scan
+    hints:
+      forming: [[3, 7]]
+      breaking: [[6, 7]]
+      collinear: [3, 7, 6]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { atom: 7 } }
+      - { from: { bond: [6, 7] }, to: { atom: 6 } }
+
+exercises: [EX-R8-APPROACH]

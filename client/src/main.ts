@@ -4,9 +4,12 @@
 //   stage            in front of the viewer, its +z facing them
 //     holder         the molecule's position and scale (Å → m), moved by grabs
 //       spin         the molecule's rotation, turned by grabs
-//         molecule   the step's default view; atoms, bonds and arrows in Å
-//       brackets     ‡ brackets, facing the default view
+//         molecule   the first step's default view; each step's atoms, bonds and arrows in Å
+//       brackets     ‡ brackets of each step with a TS, facing the default view
 //     panel          the energy profile and buttons
+//
+// A lesson of several steps plays them in turn, holding on each intermediate between them with its
+// name in the caption. Every step starts on the last frame of the one before, so one view serves all.
 import './style.css';
 import {
   Group, HemisphereLight, DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
@@ -15,8 +18,8 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MousePointer, Pointers } from './interact/pointers';
-import { load, type Step } from './lesson/package';
-import { SPEEDS, Timeline, samplePositions, sampleSeries } from './lesson/timeline';
+import { load, type Lesson, type Step } from './lesson/package';
+import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
 import { bracketsFor } from './render/brackets';
 import { MoleculeView } from './render/molecule';
@@ -57,13 +60,10 @@ async function main(): Promise<void> {
 
   const id = lessonId();
   const lesson = await load(`lessons/${id}`);
-  const step = lesson.steps[0];
-  const timeline = new Timeline(step);
+  const steps = lesson.steps;
+  const timeline = new LessonTimeline(steps);
   const { manifest } = lesson;
-  const kinds = new Set(step.manifest.segments.map((segment) => segment.kind));
-  const scans = kinds.has('approach') && kinds.has('departure') ? ', with relaxed scans in and out'
-    : kinds.has('approach') ? ', with a relaxed scan in' : kinds.has('departure') ? ', with a relaxed scan out' : '';
-  const subtitle = `${manifest.provenance.method} · energies qualitative · IRC path${scans}`;
+  const subtitle = `${manifest.provenance.method} · energies qualitative · ${describe(lesson)}`;
 
   const stage = new Group();
   const holder = new Group();
@@ -71,24 +71,34 @@ async function main(): Promise<void> {
   const molecule = new Group();
   holder.position.copy(HOLDER);
   holder.scale.setScalar(SCALE);
-  const view = step.manifest.view?.quaternion ?? [0, 0, 0, 1];
+  const view = steps[0].manifest.view?.quaternion ?? [0, 0, 0, 1];
   molecule.quaternion.set(...view);
-  const atoms = new MoleculeView(step, lesson.elements);
-  const arrows = new ArrowView(step);
-  molecule.add(atoms.group, arrows.group);
+  const views = steps.map((step) => ({
+    atoms: new MoleculeView(step, lesson.elements),
+    arrows: new ArrowView(step),
+    brackets: step.manifest.ts_frame !== null ? bracketsFor(step, lesson.elements, new Quaternion(...view)) : null,
+  }));
+  for (const shown of views) molecule.add(shown.atoms.group, shown.arrows.group);
   spin.add(molecule);
-  const brackets = bracketsFor(step, lesson.elements, new Quaternion(...view));
-  holder.add(spin, brackets.group);
-  const panel = new EnergyPanel(step, manifest.title, subtitle);
+  holder.add(spin, ...views.flatMap((shown) => (shown.brackets ? [shown.brackets.group] : [])));
+  let active = -1;
+  const activate = (index: number) => {
+    views.forEach((shown, k) => {
+      shown.atoms.group.visible = k === index;
+      shown.arrows.group.visible = k === index;
+    });
+    active = index;
+  };
+  const panel = new EnergyPanel(steps, manifest.title, subtitle);
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
   stage.add(holder, panel.mesh);
   scene.add(stage);
 
-  const extent = reachOf(step, lesson.elements);
+  const extent = reachOf(steps, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
-  const halfWidth = widthOf(step, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole step
-  const top = HOLDER.y + topOf(step, lesson.elements, new Quaternion(...view)) * SCALE; // m, over the whole step
+  const halfWidth = widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole lesson
+  const top = HOLDER.y + topOf(steps, lesson.elements, new Quaternion(...view)) * SCALE; // m, over the whole lesson
 
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
@@ -104,7 +114,7 @@ async function main(): Promise<void> {
     else if (action.kind === 'recenter') recenter();
     else {
       timeline.playing = !held && timeline.playing;
-      timeline.seek(timeline.timeOf(frameAtS(step.s, action.s)));
+      timeline.seek(timeline.timeAt(action.index, frameAtS(steps[action.index].s, action.s)));
     }
   };
 
@@ -153,21 +163,24 @@ async function main(): Promise<void> {
     });
   }
 
-  const positions = new Float32Array(step.atoms * 3);
+  const positions = new Float32Array(steps[0].atoms * 3);
   let last = performance.now();
   renderer.setAnimationLoop((now: number, frame?: XRFrame) => {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
     timeline.advance(seconds);
-    const at = timeline.frameAt(timeline.time);
-    samplePositions(step, at, positions);
-    atoms.update(positions, at);
-    arrows.update(positions, at, timeline.time);
-    const energy = sampleSeries(step.energy, 1, 0, at);
-    brackets.update(energy, seconds);
-    panel.setCursor(sampleSeries(step.s, 1, 0, at), energy);
-    panel.setState(timeline.playing, timeline.speed);
+    const place = timeline.place(timeline.time);
+    if (place.index !== active) activate(place.index);
+    const step = steps[place.index];
+    const shown = views[place.index];
+    samplePositions(step, place.frame, positions);
+    shown.atoms.update(positions, place.frame);
+    shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
+    const energy = sampleSeries(step.energy, 1, 0, place.frame);
+    views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
+    panel.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
+    panel.setState(timeline.playing, timeline.speed, caption(lesson, place));
     if (renderer.xr.isPresenting) pointers.update();
     else controls.update();
     overlay.update();
@@ -181,40 +194,65 @@ function lessonId(): string {
   return asked && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(asked) ? asked : LESSON;
 }
 
-/** How wide the molecule gets across the default view over the whole step, Å. */
-function widthOf(step: Step, elements: string[], view: Quaternion): number {
+/** What the lesson computes, for the subtitle: one IRC with its relaxed scans in and out, or its steps. */
+function describe(lesson: Lesson): string {
+  const [first] = lesson.steps;
+  if (lesson.steps.length === 1 && first.manifest.kind === 'irc') {
+    const kinds = new Set(first.manifest.segments.map((segment) => segment.kind));
+    const scans = kinds.has('approach') && kinds.has('departure') ? ', with relaxed scans in and out'
+      : kinds.has('approach') ? ', with a relaxed scan in' : kinds.has('departure') ? ', with a relaxed scan out' : '';
+    return `IRC path${scans}`;
+  }
+  const kinds = lesson.steps.map((step) => (step.manifest.kind === 'irc' ? 'IRC path' : `relaxed ${step.manifest.kind}`));
+  return lesson.steps.length === 1 ? kinds[0] : `${lesson.steps.length} steps: ${kinds.join(', ')}`;
+}
+
+/** The panel's caption in a lesson of several steps: the step playing, or the intermediate it holds on. */
+function caption(lesson: Lesson, place: Place): string {
+  const { steps, manifest } = lesson;
+  if (steps.length === 1) return '';
+  const step = steps[place.index].manifest;
+  const name = manifest.intermediates.find((inter) => inter.id === step.to)?.name ?? step.to;
+  if (place.hold) return `Intermediate: ${name}`;
+  return `Step ${place.index + 1} of ${steps.length} → ${name}`;
+}
+
+/** Each atom's position in the default view, for every frame of every step. */
+function* viewed(steps: Step[], view: Quaternion): Generator<[Vector3, number]> {
   const point = new Vector3();
-  let [left, right] = [0, 0];
-  for (let k = 0; k < step.frames; k++) {
-    for (let i = 0; i < step.atoms; i++) {
-      point.fromArray(step.positions, 3 * (k * step.atoms + i)).applyQuaternion(view);
-      left = Math.min(left, point.x - atomRadius(elements[i]));
-      right = Math.max(right, point.x + atomRadius(elements[i]));
+  for (const step of steps) {
+    for (let k = 0; k < step.frames; k++) {
+      for (let i = 0; i < step.atoms; i++) yield [point.fromArray(step.positions, 3 * (k * step.atoms + i)).applyQuaternion(view), i];
     }
+  }
+}
+
+/** How wide the molecule gets across the default view over the whole lesson, Å. */
+function widthOf(steps: Step[], elements: string[], view: Quaternion): number {
+  let [left, right] = [0, 0];
+  for (const [point, i] of viewed(steps, view)) {
+    left = Math.min(left, point.x - atomRadius(elements[i]));
+    right = Math.max(right, point.x + atomRadius(elements[i]));
   }
   return 2 * Math.max(-left, right); // about the centre, which the camera looks at
 }
 
-/** How high the molecule reaches above its centre in the default view over the whole step, Å. */
-function topOf(step: Step, elements: string[], view: Quaternion): number {
-  const point = new Vector3();
+/** How high the molecule reaches above its centre in the default view over the whole lesson, Å. */
+function topOf(steps: Step[], elements: string[], view: Quaternion): number {
   let top = 0;
-  for (let k = 0; k < step.frames; k++) {
-    for (let i = 0; i < step.atoms; i++) {
-      point.fromArray(step.positions, 3 * (k * step.atoms + i)).applyQuaternion(view);
-      top = Math.max(top, point.y + atomRadius(elements[i]));
-    }
-  }
+  for (const [point, i] of viewed(steps, view)) top = Math.max(top, point.y + atomRadius(elements[i]));
   return top;
 }
 
-/** How far the molecule reaches from its centre over the path, Å, for grabbing it. */
-function reachOf(step: Step, elements: string[]): number {
+/** How far the molecule reaches from its centre over the lesson, Å, for grabbing it. */
+function reachOf(steps: Step[], elements: string[]): number {
   let reach = 0;
-  for (let k = 0; k < step.frames; k++) {
-    for (let i = 0; i < step.atoms; i++) {
-      const j = 3 * (k * step.atoms + i);
-      reach = Math.max(reach, Math.hypot(step.positions[j], step.positions[j + 1], step.positions[j + 2]) + atomRadius(elements[i]));
+  for (const step of steps) {
+    for (let k = 0; k < step.frames; k++) {
+      for (let i = 0; i < step.atoms; i++) {
+        const j = 3 * (k * step.atoms + i);
+        reach = Math.max(reach, Math.hypot(step.positions[j], step.positions[j + 1], step.positions[j + 2]) + atomRadius(elements[i]));
+      }
     }
   }
   return reach;

@@ -54,6 +54,7 @@ class Step:
     arrows: tuple[dict, ...]
     approach: bool
     departure: bool
+    attack_angle: tuple = ()  # (nucleophile, centre, reference, degrees), or empty
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,7 @@ def _build(raw: dict) -> ReactionDefinition:
             forming=_pairs(hints.get("forming")), breaking=_pairs(hints.get("breaking")),
             collinear=tuple(hints.get("collinear") or ()), anti_periplanar=tuple(hints.get("anti_periplanar") or ()),
             arrows=tuple(item.get("arrows") or ()), approach=item.get("approach", False), departure=item.get("departure", False),
+            attack_angle=tuple(hints.get("attack_angle") or ()),
         ))
     return ReactionDefinition(
         id=raw["id"], module=raw["module"], title=raw["title"], solvent=raw.get("solvent"),
@@ -199,7 +201,8 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
         problems.append(f"{where}: the hydrogen count changes on atoms {moved}; give the moving hydrogens their own map numbers")
 
     known = set(structures.atom_maps(before_mol))
-    for name, atoms in (("collinear", step.collinear), ("anti_periplanar", step.anti_periplanar)):
+    for name, atoms in (("collinear", step.collinear), ("anti_periplanar", step.anti_periplanar),
+                        ("attack_angle", step.attack_angle[:3])):
         if unknown := [n for n in atoms if n not in known]:
             problems.append(f"{where}: hints.{name} uses unknown atoms {unknown}")
     sites = [f"{where}, arrow {index}: {p}" for index, arrow in enumerate(step.arrows, 1)

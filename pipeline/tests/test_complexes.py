@@ -97,3 +97,19 @@ def test_the_adduct_is_one_molecule_as_it_embeds():
     atoms = complexes.build(defn, "I1", defn.steps[0])
     assert len(atoms) == 20
     assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), atoms.positions) == ENDO
+
+
+R8 = E2.with_name("r8-cyanohydrin.yaml")
+
+
+def test_cyanide_comes_in_at_the_burgi_dunitz_angle_with_the_water_on_the_oxygen():
+    defn = definitions.load(R8)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    atoms = complexes.build(defn, "I0", defn.steps[0])
+    assert atoms.get_distance(row[4], row[2]) == pytest.approx(2 * 0.76 + complexes.GAP, abs=1e-6)
+    assert atoms.get_angle(row[4], row[2], row[3]) == pytest.approx(107.0, abs=1e-6)
+    # on the face that gives the (R) alkoxide
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), atoms.positions) == {2: "R"}
+    # the water, placed by step 2's collinear hint: O6-H7 pointing at O3, 0.66 + 0.31 + GAP from it
+    assert atoms.get_angle(row[6], row[7], row[3]) == pytest.approx(180.0, abs=1e-6)
+    assert atoms.get_distance(row[7], row[3]) == pytest.approx(0.66 + 0.31 + complexes.GAP, abs=1e-6)

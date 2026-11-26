@@ -1,13 +1,15 @@
-// The energy panel under the molecule: the step's energy profile, a dot that follows playback,
-// and three buttons. The profile is drawn once; the texture is redrawn only when the play state or
-// the speed changes, never during playback (uploads mid-frame cause hitches on the Quest).
+// The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
+// playback, a caption and three buttons. Each step gets an equal share of the axis, over its own reaction
+// coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative.
+// The texture is redrawn only when the play state, the speed or the caption changes, never during playback
+// (uploads mid-frame cause hitches on the Quest).
 import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Vector2,
 } from 'three';
 import type { Step } from '../lesson/package';
 import { ARROW, INK } from '../render/palette';
 
-export type PanelAction = { kind: 'scrub'; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' };
+export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' };
 
 const W = 1024;
 const H = 470;
@@ -18,6 +20,7 @@ const BUTTONS = {
   speed: { left: 212, right: 330, top: 382, bottom: 444 },
   recenter: { left: 346, right: 520, top: 382, bottom: 444 },
 };
+const CAPTION = { left: 544, right: 980, middle: 413 };
 const MUTED = '#B9B8B2';
 
 export class EnergyPanel {
@@ -25,10 +28,11 @@ export class EnergyPanel {
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
   private readonly dot: Mesh;
-  private readonly range: { s: [number, number]; e: [number, number] };
+  private readonly spans: [number, number][]; // each step's reaction coordinate, first to last
+  private readonly energies: [number, number];
   private state = '';
 
-  constructor(private readonly step: Step, private readonly title: string, private readonly subtitle: string) {
+  constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new CanvasTexture(this.canvas);
@@ -41,23 +45,23 @@ export class EnergyPanel {
     this.dot = new Mesh(new SphereGeometry(0.0055, 20, 14), new MeshBasicMaterial({ color: ARROW, toneMapped: false }));
     this.dot.position.z = 0.004;
     this.mesh.add(this.dot);
-    const s = Array.from(step.s);
-    const e = Array.from(step.energy);
+    this.spans = steps.map((step) => [Math.min(...step.s), Math.max(...step.s)]);
+    const e = steps.flatMap((step) => Array.from(step.energy));
     const span = Math.max(...e) - Math.min(...e);
-    this.range = { s: [Math.min(...s), Math.max(...s)], e: [Math.min(...e) - 0.08 * span, Math.max(...e) + 0.18 * span] };
+    this.energies = [Math.min(...e) - 0.08 * span, Math.max(...e) + 0.18 * span];
     this.setState(true, 0.5);
   }
 
-  setState(playing: boolean, speed: number): void {
-    const state = `${playing}/${speed}`;
+  setState(playing: boolean, speed: number, caption = ''): void {
+    const state = `${playing}/${speed}/${caption}`;
     if (state === this.state) return;
     this.state = state;
-    this.draw(playing, speed);
+    this.draw(playing, speed, caption);
     this.texture.needsUpdate = true;
   }
 
-  setCursor(s: number, energy: number): void {
-    const [x, y] = this.toPlot(s, energy);
+  setCursor(index: number, s: number, energy: number): void {
+    const [x, y] = this.toPlot(index, s, energy);
     const height = (PANEL_WIDTH * H) / W;
     this.dot.position.x = (x / W - 0.5) * PANEL_WIDTH;
     this.dot.position.y = (0.5 - y / H) * height;
@@ -72,21 +76,24 @@ export class EnergyPanel {
     if (inside(BUTTONS.speed)) return { kind: 'speed' };
     if (inside(BUTTONS.recenter)) return { kind: 'recenter' };
     if (x >= PLOT.left - 20 && x <= PLOT.right + 20 && y >= PLOT.top - 40 && y <= PLOT.bottom + 30) {
-      const [s0, s1] = this.range.s;
-      const u = Math.min(Math.max((x - PLOT.left) / (PLOT.right - PLOT.left), 0), 1);
-      return { kind: 'scrub', s: s0 + u * (s1 - s0) };
+      const u = Math.min(Math.max((x - PLOT.left) / (PLOT.right - PLOT.left), 0), 1) * this.steps.length;
+      const index = Math.min(Math.floor(u), this.steps.length - 1);
+      const [s0, s1] = this.spans[index];
+      return { kind: 'scrub', index, s: s0 + (u - index) * (s1 - s0) };
     }
     return null;
   }
 
-  private toPlot(s: number, energy: number): [number, number] {
-    const [s0, s1] = this.range.s;
-    const [e0, e1] = this.range.e;
-    return [PLOT.left + ((s - s0) / (s1 - s0)) * (PLOT.right - PLOT.left),
+  /** Where step `index`'s point (s, energy) sits on the canvas: each step has an equal share of the axis. */
+  private toPlot(index: number, s: number, energy: number): [number, number] {
+    const [s0, s1] = this.spans[index];
+    const [e0, e1] = this.energies;
+    const share = (PLOT.right - PLOT.left) / this.steps.length;
+    return [PLOT.left + share * (index + (s - s0) / (s1 - s0)),
       PLOT.bottom - ((energy - e0) / (e1 - e0)) * (PLOT.bottom - PLOT.top)];
   }
 
-  private draw(playing: boolean, speed: number): void {
+  private draw(playing: boolean, speed: number, caption: string): void {
     const c = this.canvas.getContext('2d')!;
     c.clearRect(0, 0, W, H);
     rounded(c, 0, 0, W, H, 30);
@@ -100,55 +107,86 @@ export class EnergyPanel {
     c.font = '22px system-ui, sans-serif';
     c.fillText(this.subtitle, 40, 100, W - 80);
 
-    const { s, energy, frames, manifest } = this.step;
-    const ts = manifest.ts_frame ?? 0;
-    // the approach and the departure are relaxed scans, not the IRC: shaded and named
-    c.font = '18px system-ui, sans-serif';
-    for (const segment of manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure')) {
-      const [x0] = this.toPlot(s[segment.start], 0);
-      const [x1] = this.toPlot(s[segment.end], 0);
-      c.fillStyle = 'rgba(240, 239, 236, 0.06)';
-      c.fillRect(x0, PLOT.top - 20, x1 - x0, PLOT.bottom - PLOT.top + 26);
-      c.fillStyle = MUTED;
-      c.textAlign = 'center';
-      c.fillText(segment.kind, (x0 + x1) / 2, PLOT.top - 2);
-    }
-    c.textAlign = 'left';
-    c.beginPath();
-    for (let k = 0; k < frames; k++) {
-      const [x, y] = this.toPlot(s[k], energy[k]);
-      if (k === 0) c.moveTo(x, y);
-      else c.lineTo(x, y);
-    }
-    c.strokeStyle = INK;
-    c.lineWidth = 5;
-    c.lineJoin = 'round';
-    c.stroke();
+    this.steps.forEach((step, index) => {
+      const { s, energy, frames, manifest } = step;
+      // approach and departure are relaxed scans, not the IRC, and a scan step has no TS: shaded and named
+      c.font = '18px system-ui, sans-serif';
+      const shaded = manifest.kind === 'scan'
+        ? [{ start: 0, end: frames - 1, label: 'scan · qualitative' }]
+        : manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure')
+          .map((piece) => ({ start: piece.start, end: piece.end, label: piece.kind as string }));
+      for (const segment of shaded) {
+        const [x0] = this.toPlot(index, s[segment.start], 0);
+        const [x1] = this.toPlot(index, s[segment.end], 0);
+        c.fillStyle = 'rgba(240, 239, 236, 0.06)';
+        c.fillRect(x0, PLOT.top - 20, x1 - x0, PLOT.bottom - PLOT.top + 26);
+        c.fillStyle = MUTED;
+        c.textAlign = 'center';
+        c.fillText(segment.label, (x0 + x1) / 2, PLOT.top - 2);
+      }
+      c.textAlign = 'left';
+      c.beginPath();
+      for (let k = 0; k < frames; k++) {
+        const [x, y] = this.toPlot(index, s[k], energy[k]);
+        if (k === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.strokeStyle = INK;
+      c.lineWidth = 5;
+      c.lineJoin = 'round';
+      c.stroke();
 
-    const [tx, ty] = this.toPlot(s[ts], energy[ts]);
-    c.setLineDash([6, 8]);
-    c.strokeStyle = 'rgba(240, 239, 236, 0.35)';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(tx, ty + 14);
-    c.lineTo(tx, PLOT.bottom + 6);
-    c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = INK;
-    c.font = '600 30px system-ui, sans-serif';
-    c.textAlign = 'center';
-    c.fillText('‡', tx, ty - 16);
+      if (manifest.ts_frame !== null) {
+        const ts = manifest.ts_frame;
+        const [tx, ty] = this.toPlot(index, s[ts], energy[ts]);
+        c.setLineDash([6, 8]);
+        c.strokeStyle = 'rgba(240, 239, 236, 0.35)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(tx, ty + 14);
+        c.lineTo(tx, PLOT.bottom + 6);
+        c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = INK;
+        c.font = '600 30px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('‡', tx, ty - 16);
+        c.fillStyle = MUTED;
+        c.font = '20px system-ui, sans-serif';
+        c.textAlign = 'left';
+        c.fillText(`+${(energy[ts] - energy[0]).toFixed(1)} kcal/mol`, tx + 16, ty - 6);
+      }
+      if (index > 0) { // the intermediate between this step and the one before: a minimum where playback holds
+        const [ix, iy] = this.toPlot(index, s[0], energy[0]);
+        c.fillStyle = INK;
+        c.beginPath();
+        c.arc(ix, iy, 7, 0, 2 * Math.PI);
+        c.fill();
+        c.fillStyle = MUTED;
+        c.font = '600 22px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('I', ix, iy + 32);
+        c.textAlign = 'left';
+      }
+    });
+    const first = this.steps[0];
+    const last = this.steps[this.steps.length - 1];
     c.fillStyle = MUTED;
     c.font = '20px system-ui, sans-serif';
-    c.textAlign = 'left';
-    c.fillText(`+${(energy[ts] - energy[0]).toFixed(1)} kcal/mol`, tx + 16, ty - 6);
-    const [, ry] = this.toPlot(s[0], energy[0]);
-    const [px, py] = this.toPlot(s[frames - 1], energy[frames - 1]);
+    const [, ry] = this.toPlot(0, first.s[0], first.energy[0]);
+    const [px, py] = this.toPlot(this.steps.length - 1, last.s[last.frames - 1], last.energy[last.frames - 1]);
     c.fillText('reactants', PLOT.left, ry + 30);
     c.textAlign = 'right';
     c.fillText('products', px, py - 14);
     c.textAlign = 'left';
     c.fillText('reaction coordinate →', PLOT.left, PLOT.bottom + 30);
+    if (caption) {
+      c.fillStyle = INK;
+      c.font = '22px system-ui, sans-serif';
+      c.textBaseline = 'middle';
+      c.fillText(caption, CAPTION.left, CAPTION.middle, CAPTION.right - CAPTION.left);
+      c.textBaseline = 'alphabetic';
+    }
 
     button(c, BUTTONS.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
     button(c, BUTTONS.speed, `${speed}×`);

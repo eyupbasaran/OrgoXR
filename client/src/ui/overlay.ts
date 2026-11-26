@@ -1,7 +1,7 @@
-// The desktop controls over the 3D view: play, speed, a time slider, and the button that enters
-// mixed reality where the browser supports it. Keys: space plays and pauses, the arrow keys step,
-// 1–4 pick a speed.
-import { SPEEDS, type Timeline } from '../lesson/timeline';
+// The desktop controls over the 3D view: play, speed, a time slider over the whole lesson, and the
+// button that enters mixed reality where the browser supports it. Keys: space plays and pauses, the
+// arrow keys step a frame (across steps), 1–4 pick a speed.
+import { SPEEDS, type LessonTimeline } from '../lesson/timeline';
 
 export class Overlay {
   private readonly play = document.querySelector<HTMLButtonElement>('#play')!;
@@ -11,7 +11,7 @@ export class Overlay {
   private dragging = false;
   private shown = '';
 
-  constructor(private readonly timeline: Timeline, title: string, subtitle: string) {
+  constructor(private readonly timeline: LessonTimeline, title: string, subtitle: string) {
     document.querySelector('#lesson-title')!.textContent = title;
     document.querySelector('#lesson-subtitle')!.textContent = subtitle;
     this.play.addEventListener('click', () => (timeline.playing = !timeline.playing));
@@ -75,8 +75,7 @@ export class Overlay {
       event.preventDefault();
     } else if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
       timeline.playing = false;
-      const frame = Math.round(timeline.frameAt(timeline.time)) + (event.code === 'ArrowRight' ? 1 : -1);
-      timeline.seek(timeline.timeOf(Math.min(Math.max(frame, 0), timeline.step.frames - 1)));
+      timeline.nudge(event.code === 'ArrowRight' ? 1 : -1);
     } else if (/^Digit[1-4]$/.test(event.code)) {
       timeline.speed = SPEEDS[Number(event.code.slice(-1)) - 1];
     }
