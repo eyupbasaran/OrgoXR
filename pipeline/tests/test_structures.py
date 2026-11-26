@@ -26,3 +26,17 @@ def test_cip_labels_follow_the_3d_geometry():
 def test_fragments_split_the_ion_pair():
     mol = definitions.numbered(definitions.load(SN2), "I0")
     assert sorted(map(sorted, structures.fragments(mol))) == [[1, 2, 3, 4, 5, *range(7, 16)], [6, 16]]
+
+
+def test_lone_pairs_follow_valence_and_charge():
+    cases = {"[NH3:1]": 1, "[OH2:1]": 2, "[CH3+:1]": 0, "[CH3-:1]": 1, "[BH3:1]": 0, "[Cl-:1]": 4, "[OH-:1]": 3}
+    for smiles, pairs in cases.items():
+        assert structures.lone_pairs(structures.parse(smiles)) == {1: pairs}, smiles
+    assert structures.lone_pairs(structures.parse("[O:1]=[C:2]=[O:3]")) == {1: 2, 2: 0, 3: 2}
+
+
+def test_bond_orders_are_kekulized():
+    benzene = structures.bond_orders(structures.parse("[cH:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"))
+    assert sorted(benzene.values()) == [1, 1, 1, 2, 2, 2]
+    assert structures.bond_orders(structures.parse("[CH2:1]=[CH:2][C:3]#[N:4]")) == {
+        frozenset((1, 2)): 2, frozenset((2, 3)): 1, frozenset((3, 4)): 3}

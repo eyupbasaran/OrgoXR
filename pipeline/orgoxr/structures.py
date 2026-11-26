@@ -53,8 +53,37 @@ def bonds(mol: Chem.Mol) -> set[frozenset[int]]:
     return pairs
 
 
+def bond_orders(mol: Chem.Mol) -> dict[frozenset[int], int]:
+    """Lewis orders (1, 2 or 3; aromatic rings kekulized) of the bonds between mapped atoms."""
+    mol = Chem.Mol(mol)
+    Chem.Kekulize(mol, clearAromaticFlags=True)
+    orders = {}
+    for bond in mol.GetBonds():
+        i, j = bond.GetBeginAtom().GetAtomMapNum(), bond.GetEndAtom().GetAtomMapNum()
+        if i and j:
+            orders[frozenset((i, j))] = int(bond.GetBondTypeAsDouble())
+    return orders
+
+
 def formal_charge(mol: Chem.Mol) -> int:
     return sum(a.GetFormalCharge() for a in mol.GetAtoms())
+
+
+def formal_charges(mol: Chem.Mol) -> dict[int, int]:
+    """Map number -> formal charge, for every mapped atom."""
+    return {a.GetAtomMapNum(): a.GetFormalCharge() for a in mol.GetAtoms() if a.GetAtomMapNum()}
+
+
+def lone_pairs(mol: Chem.Mol) -> dict[int, int]:
+    """Map number -> lone pairs: the outer-shell electrons left after bonds, charge and unpaired electrons, in pairs."""
+    table = Chem.GetPeriodicTable()
+    pairs = {}
+    for atom in mol.GetAtoms():
+        if atom.GetAtomMapNum():
+            free = (table.GetNOuterElecs(atom.GetAtomicNum()) - atom.GetFormalCharge()
+                    - atom.GetTotalValence() - atom.GetNumRadicalElectrons())
+            pairs[atom.GetAtomMapNum()] = max(free, 0) // 2
+    return pairs
 
 
 def hydrogen_count(mol: Chem.Mol) -> int:

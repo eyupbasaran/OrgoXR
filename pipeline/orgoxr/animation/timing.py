@@ -1,4 +1,4 @@
-"""Where frames sit along a path (animation step 5); the time map (step 10) comes later.
+"""Where frames sit along a path (animation step 5) and when they play (step 10).
 
 Two coordinates:
 
@@ -6,6 +6,9 @@ Two coordinates:
 - the visual arc length, which spaces the frames. Mass weighting would make
   hydrogen transfers look too fast and bromine too slow, so instead heavy atoms
   and reacting hydrogens count fully and spectator hydrogens a quarter.
+
+Playback time is spread evenly over the frames for now; importance warping and
+easing follow in B2.1.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 SPECTATOR_H_WEIGHT = 0.25  # start value, tuned by eye at the Friday reviews
+PATH_SECONDS = 3.5  # the reactive segment at 1× speed (04-animation §3), start value
 
 
 def visual_weights(numbers, spectators: list[int]) -> np.ndarray:
@@ -34,3 +38,8 @@ def irc_coordinate(frames: np.ndarray, masses: np.ndarray, ts_index: int) -> np.
     squared = (np.diff(frames, axis=0) ** 2).sum(axis=2)
     s = np.concatenate([[0.0], np.cumsum(np.sqrt(squared @ masses))])
     return s - s[ts_index]
+
+
+def playback_time(count: int, seconds: float = PATH_SECONDS) -> np.ndarray:
+    """Seconds at 1× speed for `count` frames, evenly spaced from 0."""
+    return np.linspace(0.0, seconds, count)

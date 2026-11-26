@@ -197,7 +197,7 @@ Seven themes run in parallel; their notes are in [`../lit-review/`](../lit-revie
 - [x] S01 passes ([report](../build/spikes/s01-environment.md), 26 Oct).
 - [x] S02: SN2 TS found ([report](../build/spikes/s02-sn2.md), 26 Oct).
 - [ ] S09: WebXR passthrough page with a molecule on the Quest at ≥ 72 fps, with first interaction results.
-- [ ] Schema v0 drafted (T1.3.1).
+- [x] Schema v0 drafted (T1.3.1, 26 Oct); the v1 draft followed on 29 Oct ([architecture §3](../build/01-architecture.md#3-lesson-package-v1)).
 - [ ] **Ethics application submitted by Wed 28 Oct before 13:00** (D1.3), or the CHR has confirmed rolling Level II review and a submission date (S11).
 - [ ] Instructor contacted (S12 under way).
 - [ ] Repository created and docs moved in (T1.4.1).
