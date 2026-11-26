@@ -14,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SN2 = ROOT / "content" / "reactions" / "r1-sn2.yaml"
 E2 = ROOT / "content" / "reactions" / "r3-e2.yaml"
 DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
+R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r3-e2", "r6-diels-alder"]
+LESSONS = ["r1-sn2", "r3-e2", "r6-diels-alder", "r8-cyanohydrin"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -177,6 +178,31 @@ def test_check_holds_a_plain_bool():
     assert gates.Check("numpy", np.bool_(True), "").passed is True
 
 
+def test_a_molecule_that_takes_no_part_stays_with_the_rest():
+    # R8 step 1: the cyanide comes off the aldehyde along C2-C4; the water on the carbonyl O takes no part and stays
+    defn = definitions.load(R8)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    number = {i: n for n, i in row.items()}
+    mol = definitions.numbered(defn, "I0")
+    graph = {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)}
+    first = package.read(FIXTURES / "r8-cyanohydrin").arrays["s1"]["positions"][0].astype(float)
+    forming = [tuple(sorted(row[n] for n in pair)) for pair in defn.steps[0].forming]
+    (line,) = segments.lines(mol, row, graph, forming, first)
+    assert (number[line.fixed], number[line.moving], sorted(number[k] for k in line.fragment)) == (2, 4, [4, 5])
+
+
+def test_a_scan_step_has_no_ts_and_starts_where_the_last_step_ended():
+    stored = package.read(FIXTURES / "r8-cyanohydrin")
+    first, second = stored.manifest["steps"]
+    assert (first["kind"], first["ts_frame"], first["qualitative"]) == ("scan", None, True)
+    assert np.array_equal(stored.arrays["s2"]["positions"][0], stored.arrays["s1"]["positions"][-1])
+    positions = stored.arrays["s1"]["positions"].astype(float)
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    approach = positions[:, row[4]] - positions[:, row[2]]  # the cyanide C, along one line from 6.5 A to the bond
+    assert np.linalg.norm(approach[0]) == pytest.approx(6.5, abs=1e-3)
+    assert np.allclose(np.cross(approach, approach[-1]), 0.0, atol=1e-3)
+
+
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():
     small = np.array([0.0, 0.5, 0.9, 1.0, 0.9, 0.5, -5.0])  # a barrier of 1 kcal/mol, as Diels–Alder at GFN2-xTB
     assert gates.ts_region(small, 3) == (2, 4)  # within 0.25 kcal/mol; within 1, it would start on the first frame
@@ -214,9 +240,14 @@ def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
     pytest.importorskip("sella")
     from orgoxr import build
 
+    summary = tmp_path / "r1-summary.yaml"
+    summary.write_text(SN2.read_text(encoding="utf-8").replace("kind: irc", "kind: summary"), encoding="utf-8")
+    with pytest.raises(build.BuildError, match="only irc and scan steps"):
+        build.build(summary, tmp_path / "lesson", tmp_path / "work")
+    # SN2 as a scan: the placed molecules stay apart, so the step has a barrier and needs a TS
     scan = tmp_path / "r1-scan.yaml"
     scan.write_text(SN2.read_text(encoding="utf-8").replace("kind: irc", "kind: scan"), encoding="utf-8")
-    with pytest.raises(build.BuildError, match="only irc steps"):
+    with pytest.raises(build.BuildError, match="with a barrier, make it an irc step"):
         build.build(scan, tmp_path / "lesson", tmp_path / "work")
 
 

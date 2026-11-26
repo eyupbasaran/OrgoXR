@@ -52,3 +52,15 @@ def test_sn2_base_drawing_leaves_the_changing_and_wedged_bonds_to_the_client():
     bonds = {part.split()[0] for part in svg.split("class='")[1:] if part.startswith("bond-")}
     assert len(bonds) == 3  # C1–C2, C2–C4 and C4–C5; C–O, C–Br and the wedged C–H are overlays
     assert svg.startswith("<?xml") and "<rect" not in svg  # transparent: no background rectangle
+
+
+def test_every_step_shares_one_layout_when_a_label_moves_a_drawing():
+    # R8: during the proton transfer the water's O has no unchanged bond, so RDKit fits that step's drawing a
+    # little differently; the base SVGs are moved into one frame that holds both
+    defn = definitions.load(SN2.with_name("r8-cyanohydrin.yaml"))
+    drawing = depiction.depict(defn)
+    assert set(drawing.base_svg) == {"s1", "s2"}
+    width, height = (f"{v:g}" for v in drawing.size)
+    for svg in drawing.base_svg.values():
+        assert f"width='{width}px'" in svg and f"viewBox='0 0 {width} {height}'" in svg
+    assert all(0 <= point[0] <= drawing.size[0] and 0 <= point[1] <= drawing.size[1] for point in drawing.coords if point)

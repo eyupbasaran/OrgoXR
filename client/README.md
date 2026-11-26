@@ -1,6 +1,6 @@
 # client
 
-The OrgoXR client: one three.js/WebXR app for Meta Quest 3 (passthrough mixed reality) and desktop browsers. It plays lesson packages ([docs/build/01-architecture.md §3](../docs/build/01-architecture.md#3-lesson-package-v1)): SN2, E2 and Diels–Alder so far, from [`tests/fixtures/`](tests/fixtures/).
+The OrgoXR client: one three.js/WebXR app for Meta Quest 3 (passthrough mixed reality) and desktop browsers. It plays lesson packages ([docs/build/01-architecture.md §3](../docs/build/01-architecture.md#3-lesson-package-v1)): SN2, E2, Diels–Alder and the two-step carbonyl addition so far, from [`tests/fixtures/`](tests/fixtures/).
 
 This is the first WebXR slice. ADR-02 still picks the client at G1, after spike S09, and the S09 frame-rate measurements are still to be made. The fallback is a single Unity project ([ADR-02](../docs/plan/05-decisions.md)).
 
@@ -45,11 +45,12 @@ npm --prefix client run typecheck
 
 Everything follows [03-visual-design.md](../docs/build/03-visual-design.md) and [04-animation.md](../docs/build/04-animation.md):
 
-- **Molecule.** The computed step, ball-and-stick in the OrgoXR palette, with outlines. SN2: the hydroxide comes in from 6.5 Å, the IRC path, and the bromide leaves to 6.5 Å. E2: from the complex, ethoxide takes the hydrogen anti to the bromine as the π bond forms and Br⁻ leaves; then ethanol and bromide leave the alkene together. Diels–Alder: from the stacked complex, the maleic anhydride over the diene with its anhydride over C2=C3 (endo), both C–C bonds form at once and the ring closes. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
+- **Molecule.** The computed step, ball-and-stick in the OrgoXR palette, with outlines. SN2: the hydroxide comes in from 6.5 Å, the IRC path, and the bromide leaves to 6.5 Å. E2: from the complex, ethoxide takes the hydrogen anti to the bromine as the π bond forms and Br⁻ leaves; then ethanol and bromide leave the alkene together. Diels–Alder: from the stacked complex, the maleic anhydride over the diene with its anhydride over C2=C3 (endo), both C–C bonds form at once and the ring closes. Carbonyl addition, in two steps: cyanide comes in along the Bürgi–Dunitz line and adds, then the water on the oxygen gives it its proton. Positions use Catmull–Rom between frames, and the package's time map slows the motion where the bonds change.
 - **Bonds.** Bonds that stay the same are solid. Changing bonds are dashed, and the dashes follow the Wiberg bond order. Forming and breaking bonds lean towards the arrow colour.
 - **Arrows.** Both arrows draw on with their bond's progress: first a faint ghost, then the arrow growing, then a trail. An x-ray pass shows any part hidden behind atoms. [`src/render/curves.ts`](src/render/curves.ts) follows the same rules as the pipeline's `orgoxr.animation.curves`, and a test checks that the two agree.
 - **Transition state.** ‡ brackets appear within 1 kcal/mol of the TS energy, or within a quarter of the barrier when that is less: Diels–Alder climbs only 1 kcal/mol at GFN2-xTB, and the brackets would otherwise show from its first frame.
-- **Energy panel.** The profile, a dot that follows playback, and the buttons. Its texture is drawn only when the play state or speed changes, never during playback.
+- **Steps.** A lesson of several steps plays them in turn and holds 1.5 s on each intermediate between them. The panel's caption names the step playing or the intermediate held, and ← and → step frames across the joins. Each step starts on the last frame of the one before, but bond styles are per step: a bond that changes in one step and not the next switches style at the join.
+- **Energy panel.** The whole lesson's profile, each step with an equal share of the axis, intermediates marked I and scanned steps shaded "scan · qualitative"; a dot that follows playback, and the buttons. Its texture is drawn only when the play state, the speed or the caption changes, never during playback.
 
 ## Layout
 
