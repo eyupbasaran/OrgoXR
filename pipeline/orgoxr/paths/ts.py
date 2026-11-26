@@ -1,12 +1,14 @@
 """Transition states (pipeline stage 4).
 
-Two ways to a guess: `guess` holds the step's forming and breaking bonds at
+Three ways to a guess: `guess` holds the step's forming and breaking bonds at
 TS-like lengths and lets everything else relax; `scan_guess` shortens one
 forming bond step by step, relaxing everything else, and takes the energy
-maximum. `search` refines a guess into a first-order saddle with Sella and
-exact (finite-difference) Hessians. `check` is the frequency test of
-correctness gate 2: exactly one imaginary frequency, below -100 cm⁻¹, whose mode
-shortens the forming bonds while it stretches the breaking ones.
+maximum; `scan_together` does the same with two forming bonds that join the same
+two molecules (Diels–Alder), shortening both at once. `search` refines a guess
+into a first-order saddle with Sella and exact (finite-difference) Hessians.
+`check` is the frequency test of correctness gate 2: exactly one imaginary
+frequency, below -100 cm⁻¹, whose mode shortens the forming bonds while it
+stretches the breaking ones, all the forming bonds together.
 
 Atoms are addressed by row index here; pairs are (row, row).
 """
@@ -14,7 +16,7 @@ Atoms are addressed by row index here; pairs are (row, row).
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from ase import Atoms, units
@@ -81,6 +83,29 @@ def scan_guess(atoms: Atoms, pair: Pair, bonds: set[frozenset[int]], level: xtb.
     return Scan(lengths, np.array(energies), points, peak if 0 < peak < len(lengths) - 1 else None)
 
 
+def scan_together(atoms: Atoms, pairs: list[Pair], moving: list[int], level: xtb.Level, step: float = SCAN_STEP,
+                  fmax: float = 0.05, steps: int = 500) -> Scan:
+    """Shorten several forming bonds at once, each from its current length down to a bonded length, in
+    proportion: the one with the farthest to go shortens by `step` Å per point and the others keep pace,
+    so all of them arrive together. Each pair is (row, row) with its second atom in `moving`, the
+    molecule that closes in: it moves straight in, rigidly, to each point's mean length, and then
+    everything relaxes with each pair held at its own length. `lengths` records the leading bond."""
+    work = atoms.copy()
+    starts = np.array([work.get_distance(i, j) for i, j in pairs])
+    ends = np.array([SCAN_END * (covalent_radii[work.numbers[i]] + covalent_radii[work.numbers[j]]) for i, j in pairs])
+    lead = int(np.argmax(starts - ends))
+    lengths = np.arange(starts[lead], ends[lead], -step)
+    energies, points = [], []
+    for length in lengths:
+        targets = starts - (starts[lead] - length) * (starts - ends) / (starts[lead] - ends[lead])
+        _translate_onto(work, pairs, targets, moving)
+        work = _relax_with_fixed(work, pairs, [float(v) for v in targets], level, fmax, steps).atoms
+        energies.append(work.get_potential_energy())
+        points.append(work.copy())
+    peak = int(np.argmax(energies))
+    return Scan(lengths, np.array(energies), points, peak if 0 < peak < len(lengths) - 1 else None)
+
+
 def search(atoms: Atoms, level: xtb.Level, fmax: float = 0.01, steps: int = 300, logfile: str | None = None) -> engine.Result:
     """Sella saddle search (order 1) in internal coordinates, starting from an exact Hessian."""
     work = engine.attach(atoms, level)
@@ -111,10 +136,13 @@ class ModeCheck:
     imaginary: list[float]  # cm⁻¹, beyond the noise level
     overlap: float  # |cos| between the lowest mode and the stretch of the reacting bonds
     opposite: bool  # along the mode, forming bonds shorten while breaking bonds lengthen (or the reverse)
+    together: bool = True  # every forming bond changes the same way along the mode, and every breaking bond
+    rates: dict = field(default_factory=dict)  # (row, row) -> how fast that bond's length changes along the mode
 
     @property
     def passed(self) -> bool:
-        return len(self.imaginary) == 1 and self.imaginary[0] < MAX_IMAGINARY and self.overlap >= MIN_OVERLAP and self.opposite
+        return (len(self.imaginary) == 1 and self.imaginary[0] < MAX_IMAGINARY and self.overlap >= MIN_OVERLAP
+                and self.opposite and self.together)
 
 
 def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[Pair]) -> ModeCheck:
@@ -130,8 +158,9 @@ def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[
             rates[(i, j)] = float(u @ (mode[j] - mode[i]))  # how fast the distance changes along the mode
     overlap = abs(float((stretch * mode).sum())) / float(np.linalg.norm(stretch))
     opposite = all(rates[f] * rates[b] < 0 for f in forming for b in breaking)
+    together = all(rates[p] * rates[q] > 0 for group in (forming, breaking) for p in group for q in group)
     imaginary = [float(v) for v in freqs.values if v < -NOISE]
-    return ModeCheck(imaginary, overlap, opposite)
+    return ModeCheck(imaginary, overlap, opposite, together, rates)
 
 
 def _vibrational_basis(positions: np.ndarray, masses: np.ndarray) -> np.ndarray:
@@ -158,6 +187,27 @@ def _relax_with_fixed(atoms: Atoms, pairs: list[Pair], lengths: list[float], lev
     converged = opt.run(fmax=fmax, steps=steps)
     work.set_constraint()
     return engine.Result(work, bool(converged), opt.nsteps)
+
+
+def _translate_onto(atoms: Atoms, pairs: list[Pair], lengths, moving: list[int]) -> None:
+    """Translate the rows in `moving` rigidly along the line from the midpoint of the pairs' first atoms to
+    the midpoint of their second, until the pairs' mean length is the mean of `lengths`: the molecule moves
+    straight in. A difference between the pairs is left to the held lengths, which close it as everything
+    relaxes. (Solving for a shift that fits every pair at once throws the molecule sideways when the pairs
+    point almost the same way, as stacked pairs do, and their changes differ.)"""
+    positions = atoms.get_positions()
+    first, second = (positions[[pair[k] for pair in pairs]].mean(axis=0) for k in (0, 1))
+    axis = (second - first) / np.linalg.norm(second - first)
+    target, shift = float(np.mean(lengths)), 0.0
+    for _ in range(20):  # Newton along the axis; the mean length changes at the mean cosine of the pairs to it
+        vectors = np.array([positions[j] + shift * axis - positions[i] for i, j in pairs])
+        current = np.linalg.norm(vectors, axis=1)
+        error = float(current.mean()) - target
+        if abs(error) < 1e-10:
+            break
+        shift -= error / float((vectors / current[:, None] @ axis).mean())
+    positions[moving] += shift * axis
+    atoms.set_positions(positions)
 
 
 def _set_distance(atoms: Atoms, i: int, j: int, length: float, bonds: set[frozenset[int]]) -> None:

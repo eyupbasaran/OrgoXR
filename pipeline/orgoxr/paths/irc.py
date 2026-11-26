@@ -21,6 +21,7 @@ DX = 0.1  # Å·√amu between IRC points
 FMAX = 0.05  # eV/Å: a branch ends when the forces fall below this past the TS
 MAX_TURN = 45.0  # degrees between consecutive IRC steps; a sharper turn means the branch has started to wander
 FLAT = 0.3 / 23.060548  # eV (0.3 kcal/mol): this close to the bottom of a branch counts as the bottom
+FLAT_SHARE = 0.1  # ... or this share of the branch's drop from the TS, when that is less (a barrier of 1 kcal/mol)
 
 
 @dataclass
@@ -56,15 +57,23 @@ def follow(ts: Atoms, level: xtb.Level, dx: float = DX, fmax: float = FMAX, step
     return branches
 
 
-def settled(points: np.ndarray, ts: np.ndarray, masses: np.ndarray, energies: np.ndarray, bottom: float) -> int:
+def flat(top: float, bottom: float) -> float:
+    """How close to the bottom of a branch counts as the bottom, in eV: FLAT, or FLAT_SHARE of the
+    branch's drop from the TS energy `top` when that is less. Diels–Alder at GFN2-xTB climbs only
+    1 kcal/mol from its complex, and 0.3 kcal/mol would cut a third of that climb away."""
+    return min(FLAT, FLAT_SHARE * (top - bottom))
+
+
+def settled(points: np.ndarray, ts: np.ndarray, masses: np.ndarray, energies: np.ndarray, bottom: float,
+            tolerance: float = FLAT) -> int:
     """How many leading points of a branch (ordered from the TS outward) to keep.
 
     Far from the TS the energy flattens. There the IRC only drifts, and once the gradient
     runs out Sella's IRC zigzags before it stalls (S02: turns of 60-170° between steps).
     Neither belongs in the animation. The branch therefore ends at whichever comes first:
 
-    - the first point within FLAT of `bottom`, the lowest energy the branch reaches,
-      its minimized end included; the approach and departure segments take over from there;
+    - the first point within `tolerance` (`flat`) of `bottom`, the lowest energy the branch
+      reaches, its minimized end included; the approach and departure segments take over from there;
     - the first turn sharper than MAX_TURN, measured in mass-weighted coordinates like
       the IRC itself.
     """
@@ -72,7 +81,7 @@ def settled(points: np.ndarray, ts: np.ndarray, masses: np.ndarray, energies: np
     steps = np.diff(q, axis=0)
     cos = (steps[1:] * steps[:-1]).sum(axis=1) / (np.linalg.norm(steps[1:], axis=1) * np.linalg.norm(steps[:-1], axis=1))
     sharp = np.nonzero(cos < np.cos(np.radians(MAX_TURN)))[0]
-    low = np.nonzero(energies <= bottom + FLAT)[0]
+    low = np.nonzero(energies <= bottom + tolerance)[0]
     ends = [int(sharp[0]) + 1] if len(sharp) else []
     ends += [int(low[0]) + 1] if len(low) else []
     return min(ends, default=len(points))

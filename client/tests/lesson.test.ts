@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 import { Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
+import { bracketWindow } from '../src/render/brackets';
 import { arrowCurve, length, type V } from '../src/render/curves';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -17,6 +18,7 @@ function fixture(name: string): Lesson {
 
 const sn2 = () => fixture('r1-sn2');
 const e2 = () => fixture('r3-e2');
+const da = () => fixture('r6-diels-alder');
 
 describe('lesson package', () => {
   it('decodes the SN2 package into frame arrays of the right sizes', () => {
@@ -45,6 +47,20 @@ describe('lesson package', () => {
     expect([step.frames, step.atoms]).toEqual([180, 22]);
     expect(step.manifest.segments.map((piece) => [piece.kind, piece.start, piece.end])).toEqual([
       ['path', 0, 149], ['departure', 150, 179]]);
+  });
+
+  it('decodes the Diels–Alder package: the path from the stacked complex, two C–C bonds forming', () => {
+    const [step] = da().steps;
+    expect([step.frames, step.atoms]).toEqual([150, 20]);
+    expect(step.manifest.segments.map((piece) => [piece.kind, piece.start, piece.end])).toEqual([['path', 0, 149]]);
+    expect(step.manifest.ts_frame).toBe(46);
+    const forming = step.manifest.bonds.filter((bond) => bond.role === 'forming').map((bond) => bond.atoms);
+    expect(forming).toEqual([[0, 5], [3, 6]]); // C1–C6 and C4–C7
+    const bonds = step.manifest.bonds.map((bond) => bond.atoms.join('-'));
+    const order = (pair: string, frame: number) => step.bondOrders[frame * bonds.length + bonds.indexOf(pair)];
+    expect(order('0-5', 0)).toBeLessThan(0.15);
+    expect(order('0-5', 149)).toBeGreaterThan(0.9);
+    expect(order('1-2', 149) - order('1-2', 0)).toBeGreaterThan(0.5); // C2–C3 becomes the new double bond
   });
 
   it('refuses another major schema version', () => {
@@ -126,5 +142,32 @@ describe('arrows', () => {
     expect(step.manifest.arrows[1].to).toEqual({ bond: [1, 2] });
     expected.forEach((chords, arrow) =>
       frames.forEach((frame, k) => expect(chord(arrow, frame)).toBeCloseTo(chords[k], 2)));
+  });
+
+  // the same numbers from orgoxr.animation.curves for the Diels–Alder package: one cyclic set of three
+  it('rebuilds the cyclic Diels–Alder arrows as the pipeline does', () => {
+    const [step] = da().steps;
+    const pairs = step.manifest.bonds.map((bond) => bond.atoms);
+    const size = step.atoms * 3;
+    const chord = (arrow: number, frame: number) => {
+      const entry = step.manifest.arrows[arrow];
+      const [start, , , end] = arrowCurve(step.positions.subarray(frame * size, (frame + 1) * size), entry,
+        pairs[entry.anchor_bond]);
+      return length([end[0] - start[0], end[1] - start[1], end[2] - start[2]] as V);
+    };
+    const frames = [0, step.manifest.ts_frame!, 149];
+    const expected = [[1.404, 1.328, 1.162], [1.515, 1.382, 1.146], [1.155, 1.151, 1.158]];
+    expect(step.manifest.arrows.map((arrow) => [arrow.from, arrow.to])).toEqual([
+      [{ bond: [0, 1] }, { atom: 5 }], [{ bond: [5, 6] }, { atom: 3 }], [{ bond: [2, 3] }, { bond: [1, 2] }]]);
+    expected.forEach((chords, arrow) =>
+      frames.forEach((frame, k) => expect(chord(arrow, frame)).toBeCloseTo(chords[k], 2)));
+  });
+});
+
+describe('transition-state brackets', () => {
+  it('show within 1 kcal/mol of the TS, or within a quarter of a smaller barrier', () => {
+    expect(bracketWindow(sn2().steps[0])).toBe(1);
+    expect(bracketWindow(e2().steps[0])).toBe(1);
+    expect(bracketWindow(da().steps[0])).toBeCloseTo(0.244, 3); // a barrier of 0.97 kcal/mol at GFN2-xTB
   });
 });

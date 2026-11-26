@@ -11,6 +11,16 @@ A step with an anti-periplanar hint (E2) has its plane of motion named: the
 H–C–C–leaving group plane at the TS faces the viewer, side-on, so the hydrogen
 and the leaving group show on opposite sides of the forming π bond. The largest
 axis of the core within that plane lies horizontal.
+
+A cycloaddition (two bonds forming between two molecules, Diels–Alder) is shown
+side-on, as a textbook draws it: the larger molecule (the diene) below, the
+smaller (the dienophile) above it, and the line between the diene's two reacting
+ends horizontal, so both new bonds stand side by side. The dienophile's own
+substituents face the viewer: in the endo adduct they sit right over the diene's
+π bond, which then faces the viewer too, and in an exo one they point away from
+it. The view looks up at the pair by TILT, so the forming bonds show between the
+two molecules instead of behind the dienophile. Tried by eye on Diels–Alder
+against tilts from 30° below to 45° above, and from the other side.
 """
 
 from __future__ import annotations
@@ -19,14 +29,19 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 ROLL_STEP = 5.0  # degrees between the rolls tried
+TILT = -15.0  # degrees a cycloaddition's view looks up from side-on (start value, tried by eye)
 
 
 def default_view(frames: np.ndarray, core: list[int], left: list[int], plane: list[int] | None = None,
-                 at: int = 0) -> np.ndarray:
+                 at: int = 0, stack: tuple[list[int], list[int], list[int]] | None = None) -> np.ndarray:
     """Quaternion [x, y, z, w] that turns package coordinates into the view frame: +x right,
     +y up, +z towards the viewer. `core`: rows that should not overlap on screen. `left`: rows
     to show on the left in the first frame, the incoming group. `plane`: rows whose plane at
-    frame `at` should face the viewer (the anti-periplanar hint at the TS), if any."""
+    frame `at` should face the viewer (the anti-periplanar hint at the TS), if any. `stack`: for
+    a cycloaddition, the forming atoms of the larger molecule (a₁, a₂), those of the smaller,
+    shown above, and every row of the smaller; then `left` does not apply."""
+    if stack:
+        return _stacked(frames, stack, at)
     points = frames[:, core].reshape(-1, 3)
     centre = points.mean(axis=0)
     _, axes = np.linalg.eigh(np.cov((points - centre).T))  # columns, by increasing variance
@@ -45,6 +60,24 @@ def default_view(frames: np.ndarray, core: list[int], left: list[int], plane: li
     if (frames.mean(axis=(0, 1)) - centre) @ y < 0:
         y, z = -y, -z
     return Rotation.from_matrix(np.stack([x, y, z])).as_quat(canonical=True)
+
+
+def _stacked(frames: np.ndarray, stack: tuple[list[int], list[int], list[int]], at: int) -> np.ndarray:
+    """The cycloaddition view at frame `at`: the smaller molecule above the larger, a₁ → a₂ across the
+    screen, the smaller molecule's substituents towards the viewer, looked at from TILT."""
+    below, above, smaller = stack
+    up = frames[at, above].mean(axis=0) - frames[at, below].mean(axis=0)
+    up /= np.linalg.norm(up)
+    x = frames[at, below[-1]] - frames[at, below[0]]
+    x -= (x @ up) * up
+    x /= np.linalg.norm(x)
+    side = np.cross(x, up)  # towards the viewer when the view is side-on
+    substituents = [k for k in smaller if k not in above]
+    if substituents and (frames[at, substituents].mean(axis=0) - frames[at, above].mean(axis=0)) @ side < 0:
+        x, side = -x, -side
+    tilt = np.radians(TILT)
+    z = np.cos(tilt) * side + np.sin(tilt) * up
+    return Rotation.from_matrix(np.stack([x, np.cross(z, x), z])).as_quat(canonical=True)
 
 
 def _normal(points: np.ndarray) -> np.ndarray:

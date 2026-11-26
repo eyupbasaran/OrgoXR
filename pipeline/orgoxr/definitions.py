@@ -3,7 +3,8 @@
 `load` validates a file against schema/reaction.schema.json. `check` then looks
 for chemical inconsistencies the schema cannot see: unmapped atoms, charge or
 hydrogen balance, bond changes that the hints do not declare, CIP labels that
-disagree with RDKit, and arrows that point at the wrong things.
+disagree with RDKit, arrows that point at the wrong things, and arrow sets that
+do not turn a step's first intermediate into its second.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import yaml
 from rdkit import Chem
 
 from . import structures
+from .analysis import arrows
 
 SCHEMA_DIR = Path(os.environ.get("ORGOXR_SCHEMA_DIR", Path(__file__).resolve().parents[2] / "schema"))
 
@@ -200,9 +202,32 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
     for name, atoms in (("collinear", step.collinear), ("anti_periplanar", step.anti_periplanar)):
         if unknown := [n for n in atoms if n not in known]:
             problems.append(f"{where}: hints.{name} uses unknown atoms {unknown}")
-    for index, arrow in enumerate(step.arrows, 1):
-        problems.extend(f"{where}, arrow {index}: {p}" for p in _check_arrow(arrow, known, before, after))
+    sites = [f"{where}, arrow {index}: {p}" for index, arrow in enumerate(step.arrows, 1)
+             for p in _check_arrow(arrow, known, before, after)]
+    problems.extend(sites)
+    if step.arrows and not sites and step.kind != "summary" and not problems:
+        problems.extend(f"{where}, arrows: {p}" for p in _bookkeeping(defn, step))
     return problems
+
+
+def _bookkeeping(defn: ReactionDefinition, step: Step) -> list[str]:
+    """Gate 5: the arrows, applied to the step's first intermediate, give its second. A summary step's
+    arrows only sketch what happens, with reagents the intermediates leave out, so it is not checked."""
+    before, after = (numbered(defn, key) for key in (step.source, step.target))
+    expected = structures.bond_orders(after)
+    orders, pairs, problems = arrows.push(structures.bond_orders(before), structures.lone_pairs(before), step.arrows,
+                                          expected)
+    if problems:
+        return problems
+    found = []
+    for bond in sorted(orders.keys() | expected.keys(), key=sorted):
+        if orders.get(bond, 0) != expected.get(bond, 0):
+            a, b = sorted(bond)
+            found.append(f"they leave {a}-{b} at order {orders.get(bond, 0)}, but {step.target} has {expected.get(bond, 0)}")
+    wanted = structures.lone_pairs(after)
+    found += [f"they leave atom {n} with {pairs[n]} lone pairs, but {step.target} has {wanted[n]}"
+              for n in sorted(wanted) if pairs.get(n, 0) != wanted[n]]
+    return found
 
 
 def _check_arrow(arrow: dict, known: set[int], before: set[Pair], after: set[Pair]) -> list[str]:

@@ -5,10 +5,12 @@ import pytest
 import yaml
 
 from orgoxr import cli, definitions, structures
+from orgoxr.analysis import arrows
 
 ROOT = Path(__file__).resolve().parents[2]
 REACTIONS = ROOT / "content" / "reactions"
 SN2 = REACTIONS / "r1-sn2.yaml"
+DA = REACTIONS / "r6-diels-alder.yaml"
 
 
 def test_schemas_are_valid_json_schemas():
@@ -48,12 +50,39 @@ def test_embedding_keeps_atom_maps():
     assert sorted(structures.atom_maps(mol)) == list(range(1, 17))
 
 
-def _problems_after(tmp_path, mutate):
-    raw = yaml.safe_load(SN2.read_text(encoding="utf-8"))
+def _problems_after(tmp_path, mutate, source=SN2):
+    raw = yaml.safe_load(source.read_text(encoding="utf-8"))
     mutate(raw)
     path = tmp_path / "changed.yaml"
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return definitions.check(definitions.load(path))
+
+
+def test_either_direction_of_the_diels_alder_arrows_balances(tmp_path):
+    reverse = [{"from": {"bond": [3, 4]}, "to": {"atom": 7}}, {"from": {"bond": [6, 7]}, "to": {"atom": 1}},
+               {"from": {"bond": [1, 2]}, "to": {"bond": [2, 3]}}]
+    assert _problems_after(tmp_path, lambda r: r["steps"][0].update(arrows=reverse), DA) == []
+
+
+def test_arrows_that_do_not_balance_are_reported(tmp_path):
+    # without its third arrow the cycle leaves C3=C4 double and C2-C3 single
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0]["arrows"].pop(), DA)
+    assert problems == ["step s1, arrows: they leave 2-3 at order 1, but I1 has 2",
+                        "step s1, arrows: they leave 3-4 at order 2, but I1 has 1"]
+    # sending the C3=C4 pair into C1=C2, which it does not touch
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0]["arrows"][2].update(to={"bond": [1, 2]}), DA)
+    assert problems == ["step s1, arrows: arrow 3 ends at bond [1, 2], which does not touch its source"]
+
+
+def test_electron_pairs_are_pushed_from_lone_pairs_and_bonds():
+    orders = {frozenset({1, 2}): 1}
+    pairs = {1: 0, 2: 3, 3: 3}  # C1-Br2 and an O3 anion (three pairs each)
+    after = {frozenset({1, 3}): 1}
+    found, lone, problems = arrows.push(orders, pairs, [{"from": {"lone_pair": 3}, "to": {"atom": 1}},
+                                                         {"from": {"bond": [1, 2]}, "to": {"atom": 2}}], after)
+    assert (found, lone, problems) == ({frozenset({1, 3}): 1}, {1: 0, 2: 4, 3: 2}, [])
+    _, _, problems = arrows.push(orders, {1: 0, 2: 3, 3: 0}, [{"from": {"lone_pair": 3}, "to": {"atom": 1}}], after)
+    assert problems == ["arrow 1 starts at atom 3, which has no lone pair"]
 
 
 def test_undeclared_bond_change_is_reported(tmp_path):
