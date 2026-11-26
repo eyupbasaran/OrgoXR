@@ -87,6 +87,12 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
 - **Teaching points.** Anti-Markovnikov regiochemistry; syn addition; a concerted four-center TS; retention in the oxidation.
 - **Exercises.** EX-R5-REGIO, EX-R5-SYN (stretch: EX-R5-ARROWS).
 - **For the instructor.** Is a summary step for the oxidation acceptable?
+- **Built (W5): step 1 only.** `content/reactions/r5-hydroboration.yaml`, in implicit THF. The embedding falls back to UFF for boron, as planned, and works. The pipeline stacks BH₃ on the alkene face, B over C2 and H over C1. The product's labels, C1 R and C2 R (methyl and BH₂ trans), are reachable only from that syn pose: anti-addition labels are refused.
+  - One four-centre TS: −661.7 cm⁻¹, mode overlap 0.513. Along the mode C1–H forms fastest (0.99), C2–B forms (0.17) and B–H breaks (−0.11): one concerted, asynchronous step, H transfer leading. At the TS C2–B is 1.69 Å, C1–H 1.67 Å and B–H 1.23 Å.
+  - BH₃ and the alkene fall into a π complex, B 1.96 Å over C2 (Wiberg 0.34), 10.8 kcal/mol below the separated molecules. The TS lies 4.2 kcal/mol above the complex, so 6.6 kcal/mol below the separated molecules, as high-level studies find for free BH₃. The lesson starts at the π complex, with no approach.
+  - Gate gap: the distance cross-check of the bond graphs counted the π complex's B···C2 as a bond (inside 1.3 × the radii sum). It now counts a pair as bonded only below 1.15 × the radii sum, and a bond as broken beyond 1.3 ×; in between, the Wiberg order decides.
+  - 150 frames, the TS at frame 37, 3.95 kcal/mol above the first frame.
+  - **Step 2, the oxidation, is not built.** A lesson package has one atom list for every step. The oxidation brings in reagents (HOO⁻, then water), which would have to sit beside the alkene through step 1, where they would bind the Lewis-acidic BH₃. A summary step therefore needs a design decision: atoms that join a lesson at a step, or a summary drawn in the 2D panel only.
 
 ### R6 — Diels–Alder
 - **Example.** Cyclopentadiene + maleic anhydride → endo adduct (cis-5-norbornene-*endo*-2,3-dicarboxylic anhydride). Neutral, so gas phase or implicit toluene.

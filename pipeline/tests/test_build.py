@@ -8,6 +8,7 @@ import pytest
 from rdkit import Chem
 
 from orgoxr import definitions, gates, package, structures
+from orgoxr.analysis import bonds
 from orgoxr.animation import segments
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,7 +18,7 @@ DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
 R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r3-e2", "r6-diels-alder", "r8-cyanohydrin"]
+LESSONS = ["r1-sn2", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r8-cyanohydrin"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -172,6 +173,17 @@ def test_pace_gate_flags_a_change_of_speed_at_a_join():
     assert not gates.pace(positions, np.arange(7.0), kinds).passed  # three times faster past the join
     slower = np.array([0, 1, 2, 3, 6, 9, 12.0])  # the longer steps take longer: the same speed throughout
     assert gates.pace(positions, slower, kinds).passed
+
+
+def test_distance_cross_check_leaves_a_pi_complex_to_the_wiberg_order():
+    # B over a C=C at 1.96 A (1.23 x their radii sum) with Wiberg 0.34, as in BH3's pi complex: no sigma bond yet
+    numbers = [6, 5]
+    orders = np.array([[0, 0.34], [0.34, 0]])
+    assert bonds.mismatch(set(), orders, numbers, np.array([[0, 0, 0], [1.96, 0, 0]])) == []
+    assert bonds.mismatch(set(), orders, numbers, np.array([[0, 0, 0], [1.75, 0, 0]])) == [
+        "distance graph has extra bonds [[0, 1]]"]  # 1.09 x: bonded, whatever the Wiberg order
+    bonded = {frozenset({0, 1})}
+    assert "distance graph lacks bonds [[0, 1]]" in bonds.mismatch(bonded, orders * 3, numbers, np.array([[0, 0, 0], [2.2, 0, 0]]))
 
 
 def test_check_holds_a_plain_bool():
