@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/eyupbasaran/OrgoXR/schema/lesson.schema.json",
+  "title": "OrgoXR lesson package manifest",
+  "description": "manifest.json of a lesson package. Numeric arrays live in lesson.bin (little-endian) and are addressed by buffer views. Atom references are indices into `atoms`, whose order is fixed for the whole lesson. See docs/build/01-architecture.md §3.",
+  "type": "object",
+  "required": ["schema", "id", "title", "module", "provenance", "binary", "atoms", "intermediates", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "orgoxr.lesson/0.1.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "module": { "enum": ["R1", "R2", "R3", "R4", "R5", "R6", "R7a", "R7b", "R8", "C1", "C2", "S"] },
+    "provenance": {
+      "type": "object",
+      "required": ["compiler", "method", "inputs_sha256", "qualitative_energies"],
+      "additionalProperties": false,
+      "properties": {
+        "compiler": { "type": "string" },
+        "method": { "type": "string", "description": "e.g. GFN2-xTB/ALPB(water)" },
+        "solvent": { "type": ["string", "null"] },
+        "inputs_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "qualitative_energies": { "type": "boolean" },
+        "built_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "binary": {
+      "type": "object",
+      "required": ["uri", "byte_length"],
+      "additionalProperties": false,
+      "properties": {
+        "uri": { "const": "lesson.bin" },
+        "byte_length": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "atoms": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/atom" } },
+    "intermediates": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/intermediate" } },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "depiction_2d": { "$ref": "#/$defs/depiction" },
+    "exercises": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": {
+    "index": { "type": "integer", "minimum": 0 },
+    "pair": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 2, "maxItems": 2 },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "bufferView": {
+      "type": "object",
+      "required": ["offset", "dtype", "shape"],
+      "additionalProperties": false,
+      "properties": {
+        "offset": { "type": "integer", "minimum": 0, "multipleOf": 4 },
+        "dtype": { "enum": ["f32", "f16", "u8", "u16", "u32"] },
+        "shape": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 1 } }
+      }
+    },
+    "atom": {
+      "type": "object",
+      "required": ["element", "map"],
+      "additionalProperties": false,
+      "properties": {
+        "element": { "type": "string", "pattern": "^[A-Z][a-z]?$" },
+        "map": { "type": "integer", "minimum": 1 },
+        "label": { "type": "string" }
+      }
+    },
+    "intermediate": {
+      "type": "object",
+      "required": ["id", "smiles", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^I[0-9]+$" },
+        "smiles": { "type": "string" },
+        "name": { "type": "string" },
+        "formal_charges": { "type": "array", "items": { "type": "integer" } },
+        "lone_pairs": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "cip": { "type": "object", "propertyNames": { "pattern": "^[0-9]+$" }, "additionalProperties": { "enum": ["R", "S"] } }
+      }
+    },
+    "frames": {
+      "type": "object",
+      "required": ["count", "positions", "energy", "s", "t", "bond_orders"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "positions": { "$ref": "#/$defs/bufferView", "description": "f32 [frames, atoms, 3], Å" },
+        "energy": { "$ref": "#/$defs/bufferView", "description": "f32 [frames], kcal/mol relative to the first frame" },
+        "s": { "$ref": "#/$defs/bufferView", "description": "f32 [frames], reaction coordinate" },
+        "t": { "$ref": "#/$defs/bufferView", "description": "f32 [frames], normalized playback time (time map)" },
+        "bond_orders": { "$ref": "#/$defs/bufferView", "description": "f16 [frames, bonds]" },
+        "charges": { "$ref": "#/$defs/bufferView", "description": "f16 [frames, atoms]" },
+        "ao": { "$ref": "#/$defs/bufferView", "description": "f16 [representations, frames, atoms, 4], SH coefficients" }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "required": ["kind", "start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["approach", "path", "departure", "hold"] },
+        "start": { "$ref": "#/$defs/index" },
+        "end": { "$ref": "#/$defs/index" },
+        "interpolated": { "type": "boolean", "default": false }
+      }
+    },
+    "bond": {
+      "type": "object",
+      "required": ["atoms", "role", "order_start", "order_end"],
+      "additionalProperties": false,
+      "properties": {
+        "atoms": { "$ref": "#/$defs/pair" },
+        "role": { "enum": ["forming", "breaking", "changing", "spectator"] },
+        "order_start": { "type": "number", "minimum": 0 },
+        "order_end": { "type": "number", "minimum": 0 }
+      }
+    },
+    "site": {
+      "oneOf": [
+        { "type": "object", "required": ["lone_pair"], "additionalProperties": false, "properties": { "lone_pair": { "$ref": "#/$defs/index" } } },
+        { "type": "object", "required": ["atom"], "additionalProperties": false, "properties": { "atom": { "$ref": "#/$defs/index" } } },
+        { "type": "object", "required": ["bond"], "additionalProperties": false, "properties": { "bond": { "$ref": "#/$defs/pair" } } }
+      ]
+    },
+    "arrow": {
+      "type": "object",
+      "required": ["from", "to", "anchor_bond", "group", "number"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/site" },
+        "to": { "$ref": "#/$defs/site" },
+        "anchor_bond": { "$ref": "#/$defs/index", "description": "Index into the step's bonds; its progress times the arrow" },
+        "bulge": {
+          "type": "object",
+          "required": ["frame_atoms", "direction"],
+          "additionalProperties": false,
+          "properties": {
+            "frame_atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 3, "maxItems": 3 },
+            "direction": { "$ref": "#/$defs/vec3" }
+          }
+        },
+        "group": { "type": "integer", "minimum": 0, "description": "Arrows in one group are an equivalent alternative set" },
+        "number": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "from", "to", "kind", "qualitative", "frames", "segments", "bonds", "arrows"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^s[0-9]+$" },
+        "from": { "type": "string", "pattern": "^I[0-9]+$" },
+        "to": { "type": "string", "pattern": "^I[0-9]+$" },
+        "kind": { "enum": ["irc", "scan", "summary"] },
+        "qualitative": { "type": "boolean" },
+        "ts_frame": { "type": ["integer", "null"], "minimum": 0 },
+        "frames": { "$ref": "#/$defs/frames" },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+        "bonds": { "type": "array", "items": { "$ref": "#/$defs/bond" } },
+        "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" } },
+        "focus": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 } },
+        "view": {
+          "type": "object",
+          "required": ["quaternion", "pivot"],
+          "additionalProperties": false,
+          "properties": {
+            "quaternion": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+            "pivot": { "$ref": "#/$defs/vec3" }
+          }
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["frame", "text"],
+            "additionalProperties": false,
+            "properties": { "frame": { "$ref": "#/$defs/index" }, "text": { "type": "string" } }
+          }
+        },
+        "density": { "type": "object" }
+      }
+    },
+    "depiction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coords": {
+          "type": "object",
+          "description": "2D coordinates per intermediate id, one [x, y] per atom",
+          "additionalProperties": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } }
+        },
+        "base_svg": {
+          "type": "object",
+          "description": "Per step id: SVG with the atoms and unchanged bonds (ADR-14)",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}
