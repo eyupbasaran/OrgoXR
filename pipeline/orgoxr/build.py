@@ -48,6 +48,7 @@ from .paths import segments as scans
 EV_KCAL = 23.060548
 MAX_OFF_LINE = 0.02  # Å a pulled atom may stray from its line: no homing
 SCAN_STEP = 0.05  # Å between the points of a scan step: finer than a TS guess, since its frames come from them
+JUMP = 0.4  # Å: an atom that moves further than this between two scan points has snapped to another conformation
 WORK = Path("~/orgoxr-runs")  # default work folder: WORK/<definition file name>/build
 
 
@@ -392,15 +393,20 @@ def add_segments(setup: Setup, path: lesson.StepFrames, report: dict) -> tuple[l
 def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dict) -> lesson.StepFrames:
     """A step of kind `scan`: a relaxed scan along one reacting bond, labelled qualitative (FR-P04).
 
-    - A forming bond that joins two molecules, in a step that starts the lesson: the molecules are placed
-      by the hints (an attack angle) and minimized. When they fall straight into the next intermediate,
-      the addition has no barrier at this level, and the scan runs the other way: out from that minimum
-      along the new bond's line to 6.5 Å, held as in an approach (`paths.segments.pull_apart_all`), and
-      played inwards. The step is then its own approach: no homing, the product end exact.
-    - Otherwise the step's one forming bond is scanned from where the step starts, the previous step's
-      last frame, down to a bonded length, everything else relaxed at each point (`paths.ts.scan_guess`).
-      Its last point is where the scan stops: when released it may fall back, which the report records.
-      A scan along a breaking bond (SN1's ionization) is not built yet.
+    A step that starts the lesson begins from its molecules as the hints place them (an attack angle,
+    later steps' collinear hints), minimized:
+
+    - an addition, a forming bond between two molecules: when the placed molecules fall straight into the
+      next intermediate, the addition has no barrier at this level, and the scan runs the other way: out
+      from that minimum along the new bond's line to 6.5 Å, held as in an approach
+      (`paths.segments.pull_apart_all`), and played inwards. The step is its own approach;
+    - a dissociation, one breaking bond and nothing forming (SN1's ionization): the minimized molecules
+      must still be the first intermediate, and the leaving molecule is pulled out along the bond's line
+      to 6.5 Å, held as in a departure.
+
+    A step after another starts on that step's last frame, and its one forming bond is scanned down to a
+    bonded length, everything else relaxed at each point (`paths.ts.scan_guess`). Its last point is where
+    the scan stops: when released it may fall back or go on, which the report records.
 
     150 frames by visual arc length; s is the mass-weighted arc length from the first frame."""
     step, numbers, masses, level = setup.step, setup.numbers, setup.masses, setup.level
@@ -408,47 +414,58 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
     source_molecules = structures.fragments(setup.topology[step.source])
     joining = [pair for pair in setup.forming
                if len({next(k for k, m in enumerate(source_molecules) if setup.maps[i] in m) for i in pair}) == 2]
+    inwards = False  # whether the frames run against the order the scan computed them
     if previous is None:
         try:
             placed = complexes.build(setup.defn, step.source, step)
         except ValueError as exc:
             raise BuildError(f"step {step.id}: {exc}") from exc
-        if not joining:
-            raise BuildError(f"step {step.id}: a scan that starts the lesson must form a bond between two molecules")
+        dissociation = not setup.forming and len(setup.breaking) == 1
+        if not joining and not dissociation:
+            raise BuildError(f"step {step.id}: a scan that starts the lesson forms a bond between two molecules, "
+                             "or breaks one bond")
         relaxed = engine.minimize(placed, level)
         found = setup.matches(sp, relaxed.atoms.positions)
         report["placed"] = {"converged": relaxed.converged, "steps": relaxed.steps, "matches": found}
-        if found != [step.target]:
+        wanted = step.source if dissociation else step.target
+        if found != [wanted]:
             raise BuildError(f"step {step.id}: the placed molecules relax to {found or 'neither intermediate'}, not to "
-                             f"{step.target}: with a barrier, make it an irc step")
+                             f"{wanted}" + ("" if dissociation else ": with a barrier, make it an irc step"))
         joint = relaxed.atoms.positions
-        lines = encounter.lines(setup.topology[step.source], setup.row, setup.graphs[step.source], setup.forming, joint)
+        key, pairs = (step.target, setup.breaking) if dissociation else (step.source, setup.forming)
+        lines = encounter.lines(setup.topology[key], setup.row, setup.graphs[key], pairs, joint)
         points, energies = scans.pull_apart_all(relaxed.atoms, lines, level)
         moved = {k for line in lines for k in line.fragment}
         # The scan holds the line and the atom across it, so its own coordinates already keep everything
-        # in place: no superposition, which would tilt the line as the aldehyde flattens.
-        inwards = points[::-1]
-        lengths = timing.visual_arc_length(inwards, setup.weights)
-        made = smooth.resample(inwards, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
+        # in place: no superposition, which would tilt the line as the rest relaxes (an aldehyde flattening).
+        inwards = not dissociation
+        ordered = _bridged(setup, points[::-1] if inwards else points, report)
+        lengths = timing.visual_arc_length(ordered, setup.weights)
+        made = smooth.resample(ordered, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
         staying = [k for k in setup.centre if k not in moved] or [k for k in range(len(numbers)) if k not in moved]
         made = made - joint[staying].mean(axis=0)  # the part of the centre that stays sits at the origin
-        report["scan"] = {"kind": "addition along its own line, out from the product and played inwards",
+        kept = energies[::-1] if inwards else energies
+        report["scan"] = {"kind": "addition along its own line, out from the product and played inwards" if inwards
+                          else "dissociation along the breaking bond's line, out to 6.5 A",
                           "lines": [{"fixed": _numbers(setup, line.fixed), "moving": _numbers(setup, line.moving),
                                      "hold": [setup.maps[k] for k in line.hold]} for line in lines],
-                          "points": len(points), "kcal": [round(float((e - energies[-1]) * EV_KCAL), 2) for e in energies[::-1]]}
-        setup.off_line = max(encounter.off_line(made, line, made[-1]) for line in lines)
+                          "points": len(points), "kcal": [round(float((e - kept[0]) * EV_KCAL), 2) for e in kept]}
+        joined = made[-1] if inwards else made[0]
+        setup.off_line = max(encounter.off_line(made, line, joined) for line in lines)
         report["scan"]["off_line_A"] = round(setup.off_line, 5)
-        _save(work / f"{step.id}-scan.npz", setup, points[::-1], energies[::-1], np.zeros(0), np.zeros(0), np.zeros(0), 0)
+        _save(work / f"{step.id}-scan.npz", setup, points[::-1] if inwards else points, kept, np.zeros(0), np.zeros(0),
+              np.zeros(0), 0)  # the scan's own points, one per energy
     else:
         pairs = setup.forming
         if len(pairs) != 1:
-            raise BuildError(f"step {step.id}: a scan follows one forming bond; this step has {len(pairs)} "
-                             "(a scan along a breaking bond is not built yet)")
+            raise BuildError(f"step {step.id}: a scan after another step follows one forming bond; this step has "
+                             f"{len(pairs)}")
         start = Atoms(numbers=numbers, positions=np.asarray(previous, dtype=float))
         scan = ts.scan_guess(start, pairs[0], setup.graphs[step.source], level, step=SCAN_STEP)
         points = np.array([start.positions] + [p.positions for p in scan.points[1:]])  # it starts exactly where the last step ended
-        lengths = timing.visual_arc_length(points, setup.weights)
-        made = smooth.resample(points, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
+        dense = _bridged(setup, points, report)
+        lengths = timing.visual_arc_length(dense, setup.weights)
+        made = smooth.resample(dense, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
         made, _ = align.relabel(made, setup.groups, 0)
         made = align.align(made, masses, 0)
         released = engine.minimize(Atoms(numbers=numbers, positions=points[-1]), level)
@@ -462,7 +479,7 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
     # Each frame's SCF starts from its neighbour's wavefunction, in the order the scan computed them: an
     # addition from its product outwards. From scratch, the separated cyanide and aldehyde do not converge.
     along = xtb.SinglePoints(numbers, level)
-    order = range(len(positions) - 1, -1, -1) if previous is None else range(len(positions))
+    order = range(len(positions) - 1, -1, -1) if inwards else range(len(positions))
     computed = {k: along(positions[k]) for k in order}
     results = [computed[k] for k in range(len(positions))]
     report["frames"] = {"frames": len(positions)}
@@ -471,6 +488,25 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
                              charges=np.array([r.charges for r in results]).astype(np.float32),
                              s=encounter.arc(positions.astype(float), masses), ts_frame=None,
                              interpolated=np.zeros(len(positions), dtype=bool))
+
+
+def _bridged(setup: Setup, points: np.ndarray, report: dict) -> np.ndarray:
+    """A scan's points, with geodesic images between any two where an atom jumps further than JUMP: a
+    methyl snapping round by 60° as the scan relaxes. A straight line between the two would squeeze its
+    C–H bonds, to 0.94 Å and 30 kcal/mol up in SN1's capture. Equivalent hydrogens are relabelled first,
+    so a methyl that turned a whole third does not spin. Points without a jump come back unchanged."""
+    def jumps(path: np.ndarray) -> np.ndarray:
+        return np.flatnonzero(np.linalg.norm(np.diff(path, axis=0), axis=2).max(axis=1) > JUMP)
+
+    if not len(jumps(points)):
+        return points
+    points, _ = align.relabel(points, setup.groups, 0)
+    found = set(jumps(points).tolist())
+    dense = [points[0]]
+    for k in range(len(points) - 1):
+        dense.extend(scans.bridge(setup.numbers, points[k], points[k + 1])[1:] if k in found else [points[k + 1]])
+    report.setdefault("scan_jumps", []).extend(int(k) + 1 for k in sorted(found))
+    return np.array(dense)
 
 
 def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: dict[str, np.ndarray],

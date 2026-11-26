@@ -104,12 +104,10 @@ def _spectators(defn: ReactionDefinition, step: Step, mol, numbers, positions: n
             continue
         first, centre, last = later.collinear
         holder = next(m for m in molecules if centre in m)
-        if holder & reacting:
-            continue  # the hint's centre takes part in this step: its own placement comes from this step
         for partner, opposite in ((first, last), (last, first)):
             fragment = next(m for m in molecules if partner in m)
-            if centre in fragment:
-                continue
+            if centre in fragment or (fragment & reacting and holder & reacting):
+                continue  # both molecules take part in this step: this step's own hint places them
             rows = [row[n] for n in sorted(fragment)]
             distance = covalent_radii[numbers[row[partner]]] + covalent_radii[numbers[row[centre]]] + GAP
             positions = positions.copy()
@@ -119,10 +117,11 @@ def _spectators(defn: ReactionDefinition, step: Step, mol, numbers, positions: n
 
 
 def _placed(defn: ReactionDefinition, step: Step, mol) -> bool:
-    """Whether a later step's collinear hint places the molecules of `mol` that `step` does not."""
+    """Whether later steps' collinear hints place the molecules of `mol` that take no part in `step`."""
     reacting = {n for pair in step.forming | step.breaking for n in pair}
-    return any(len(later.collinear) == 3 and not (next(m for m in structures.fragments(mol) if later.collinear[1] in m) & reacting)
-               for later in defn.steps[defn.steps.index(step) + 1:])
+    spectators = [m for m in structures.fragments(mol) if not m & reacting]
+    hinted = {n for later in defn.steps[defn.steps.index(step) + 1:] if len(later.collinear) == 3 for n in later.collinear}
+    return bool(spectators) and all(m & hinted for m in spectators)
 
 
 def stacked(positions: np.ndarray, numbers, graph: set[frozenset[int]], pairs: list[tuple[int, int]],

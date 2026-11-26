@@ -50,6 +50,13 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
 - **Expected issues.** Charge separation in implicit solvent makes the ionization energy unreliable, so the whole profile is labeled qualitative.
 - **Teaching points.** Carbocation intermediate; the rate-determining step is ionization; a planar cation is attacked from both faces, giving a racemic product.
 - **Exercises.** EX-R2-PROFILE, EX-R2-FACES (stretch: EX-R2-ARROWS).
+- **Built (W5).** `content/reactions/r2-sn1.yaml`, in implicit water with two explicit waters: three scan steps, as planned. Both waters are in place before step 1, put there by the later steps' collinear hints: water 1 behind C1, on the C–Br line opposite the bromide, and water 2 on water 1's O–H line, ready to take its proton.
+  - Ionization: the bromide is pulled out along the C–Br line to 6.5 Å. The energy climbs to 19.1 kcal/mol by about 4 Å and then stays level (18.9 at 6.5 Å), with no barrier back. The C–Br Wiberg order falls from 0.85 to 0, and the cation flattens: its C–C–C angles add up to 358.7° (335.9° in the bromide). The lesson holds on the flat cation (1.5 s at 1×).
+  - Capture: the C1–O bond is scanned from 3.31 Å to 1.51 Å. The energy rises 1.4 kcal/mol as the water turns its lone pair to the carbon, then falls 26.3 kcal/mol to the oxonium ion.
+  - Proton transfer: 3.5 kcal/mol down. The oxonium is no minimum next to water 2. At the end of the capture its proton is already shared (O–H 1.06 Å, H···O 1.47 Å), and when released it passes the proton on. That is the expected direction, since a protonated alcohol is a stronger acid than hydronium. The capture step ends where its scan stops, on the oxonium the definition names.
+  - The relaxed scan of the capture jumps three times, where a methyl snaps round as the rest relaxes. The frames between those points come from geodesic interpolation. A straight line would squeeze C–H bonds to 0.94 Å (30 kcal/mol up). The interpolation's random numbers are seeded, so the build repeats byte for byte.
+  - The water comes in on the face away from the bromide, so the lesson shows one face of the planar cation; for tert-butyl both faces give the same product. EX-R2-FACES stays a static exercise on a chiral substrate, as planned.
+  - Over the lesson, from tert-butyl bromide and two waters: +18.9 kcal/mol (the ions apart), −7.4 (the oxonium), −10.9 (tert-butanol, hydronium and bromide). Qualitative, as expected: the charges separate in implicit solvent.
 
 ### R3 — E2
 - **Example.** 2-Bromobutane + EtO⁻ → (E)-but-2-ene (main path) + EtOH + Br⁻, in ethanol. HO⁻ is a smaller alternative (16 atoms).

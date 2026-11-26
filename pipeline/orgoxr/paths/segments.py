@@ -28,18 +28,27 @@ from .. import xtb
 from ..animation.segments import Rows, point, rows_of
 
 SPACING = 0.05  # Å: roughly how far the farthest-moving atom travels between images
+SEED = 0xC0FFEE  # for geodesic-interpolate's random numbers, as for the embedding
 QUIET = logging.DEBUG  # geodesic-interpolate logs its progress at the level it is given
 APART = 6.5  # Å between the two atoms of the line where an approach starts and a departure ends
 SCAN_STEP = 0.25  # Å between the points of the scan
 
 
 def bridge(numbers, start: np.ndarray, end: np.ndarray, spacing: float = SPACING) -> np.ndarray:
-    """Images from `start` to `end`, both included, placed in the frame of `start`."""
+    """Images from `start` to `end`, both included, placed in the frame of `start`. geodesic-interpolate
+    draws from NumPy's global random numbers (the order it adds images in, a nudge of its start), so they
+    are seeded here, and the global state put back: two builds give the same bridge."""
     symbols = [chemical_symbols[n] for n in numbers]
     distance = np.linalg.norm(_superpose(end, start) - start, axis=1).max()
     images = max(3, int(np.ceil(distance / spacing)) + 1)
-    raw = redistribute(symbols, np.array([start, end]), images, tol=1e-2)
-    path = Geodesic(symbols, raw, 1.7, threshold=3.0, friction=1e-2, log_level=QUIET).smooth(tol=2e-3, max_iter=15, log_level=QUIET)
+    state = np.random.get_state()
+    np.random.seed(SEED)
+    try:
+        raw = redistribute(symbols, np.array([start, end]), images, tol=1e-2)
+        path = Geodesic(symbols, raw, 1.7, threshold=3.0, friction=1e-2, log_level=QUIET).smooth(tol=2e-3, max_iter=15,
+                                                                                                log_level=QUIET)
+    finally:
+        np.random.set_state(state)
     placed = np.array([_superpose(image, start, like=path[0]) for image in path])
     placed[0] = start
     return placed
