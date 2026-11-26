@@ -8,8 +8,10 @@ same hydrogen gets the same number in every intermediate.
 
 from __future__ import annotations
 
+import numpy as np
 from rdkit import Chem
 from rdkit.Chem import AllChem, rdCIPLabeler
+from rdkit.Geometry import Point3D
 
 
 def parse(smiles: str) -> Chem.Mol:
@@ -108,3 +110,36 @@ def embed(mol: Chem.Mol, seed: int = 0xC0FFEE) -> Chem.Mol:
     else:
         AllChem.UFFOptimizeMolecule(mol, maxIters=2000)
     return mol
+
+
+def fragments(mol: Chem.Mol) -> list[set[int]]:
+    """Map numbers of each separate molecule or ion."""
+    return [{mol.GetAtomWithIdx(i).GetAtomMapNum() for i in frag} for frag in Chem.GetMolFrags(mol)]
+
+
+# The helpers below need every atom to carry a map number (see definitions.numbered).
+
+def coordinates(mol: Chem.Mol) -> tuple[list[int], np.ndarray]:
+    """Atomic numbers and 3D positions (Å), in map-number order."""
+    atoms = sorted(mol.GetAtoms(), key=Chem.Atom.GetAtomMapNum)
+    conf = mol.GetConformer()
+    return [a.GetAtomicNum() for a in atoms], np.array([list(conf.GetAtomPosition(a.GetIdx())) for a in atoms])
+
+
+def with_coordinates(mol: Chem.Mol, positions) -> Chem.Mol:
+    """A copy of `mol` whose only conformer has `positions` (Å, map-number order)."""
+    mol = Chem.Mol(mol)
+    mol.RemoveAllConformers()
+    conf = Chem.Conformer(mol.GetNumAtoms())
+    for atom, xyz in zip(sorted(mol.GetAtoms(), key=Chem.Atom.GetAtomMapNum), positions):
+        conf.SetAtomPosition(atom.GetIdx(), Point3D(*map(float, xyz)))
+    conf.Set3D(True)
+    mol.AddConformer(conf, assignId=True)
+    return mol
+
+
+def cip_labels_from_3d(mol: Chem.Mol, positions) -> dict[int, str]:
+    """CIP labels of `mol`'s stereocentres as they sit at `positions` (map-number order)."""
+    mol = with_coordinates(mol, positions)
+    Chem.AssignStereochemistryFrom3D(mol)
+    return cip_labels(mol)

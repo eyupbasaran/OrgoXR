@@ -16,9 +16,9 @@ Status values:
 
 | ID | Decision | Status | Decide by |
 |---|---|---|---|
-| ADR-01 | Pipeline runs in WSL2 Ubuntu with a pinned conda-forge environment | Proposed | G0 (1 Nov) |
+| ADR-01 | Pipeline runs in WSL2 Ubuntu with a pinned conda-forge environment | Decided (S01, 26 Oct) | G0 (1 Nov) |
 | ADR-02 | Client architecture: lean = one three.js/WebXR codebase (B), Unity single codebase (C) as fallback | Proposed | G1 (8 Nov) |
-| ADR-03 | TS search and IRC engine: ASE + tblite + Sella primary, pysisyphus fallback; autodE ruled out | Proposed | G1 |
+| ADR-03 | TS search and IRC engine: ASE + tblite + Sella primary, pysisyphus fallback; autodE ruled out | Decided (S02, 26 Oct) | G1 |
 | ADR-04 | Arrow derivation and timing | Proposed | G1, timing confirmed W4 |
 | ADR-05 | Density representation and fitting | Proposed | G2 (22 Nov) |
 | ADR-06 | Lesson package and reaction definition formats | Proposed | v0 Fri 30 Oct, v1 G1 |
@@ -43,6 +43,13 @@ Status values:
   - The environment is described in `pipeline/environment.yml` with exact pins and exported as a lock file.
   - Scratch runs live in the WSL file system (`~/orgoxr-runs`), because xtb writes many small files and `/mnt/c` is slow.
 - **Evidence.** S01. Reaction-path tooling theme of the lit review (OS support facts).
+- **Outcome (S01, 26 Oct): (b).**
+  - The pinned environment is in [`pipeline/environment.yml`](../../pipeline/environment.yml), and every build is in [`pipeline/environment.lock.yml`](../../pipeline/environment.lock.yml). Both rebuild the environment and pass every check.
+  - ALPB works from tblite's Python API.
+  - xtb stays at 6.4.1 next to tblite 0.7.0; both give the same energies.
+  - jaxlib is the CPU build.
+
+  Details in [spike S01](../build/spikes/s01-environment.md).
 
 ## ADR-02 Client architecture
 
@@ -118,6 +125,13 @@ Status values:
   - Mapped explicit hydrogens surviving RDKit parsing, `AddHs` and embedding.
   - Measured runtimes on the laptop. The estimate is 5–30 min per clean step and a few CPU-hours for all modules.
 - **Evidence.** S02, S03; reaction-path tooling theme of the lit review (`reaction_path_tooling.md`).
+- **Outcome (S02, 26 Oct): (b) primary.** Details in [spike S02](../build/spikes/s02-sn2.md).
+  - **Speed.** On SN2, engine (b) gives the TS (one imaginary frequency, −454.5 cm⁻¹), both IRC branches and bond orders on all 436 points in 13 s.
+  - **Guess.** The TS guess comes from a relaxed scan of the forming bond. Holding the bonds at fixed TS-like lengths sent Sella to a wrong saddle, because this TS is early.
+  - **Fallback.** pysisyphus (RS-P-RFO and EulerPC) from the same guess finds the same TS. It stays as the fallback.
+  - **Growing string.** It failed between the loose complexes in implicit water, so it is not the guess generator for such steps.
+  - **Threads.** One thread by default, so that builds are bitwise reproducible.
+  - **ALPB.** The tblite and mapped-hydrogen checks passed in S01.
 
 ## ADR-04 Arrow derivation and timing
 

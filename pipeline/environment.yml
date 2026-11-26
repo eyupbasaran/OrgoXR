@@ -1,25 +1,36 @@
 # Compute environment for the mechanism compiler, used inside WSL2 Ubuntu (ADR-01).
-# Exact versions are pinned into a lock file after spike S01 (issue #15).
-# PyTorch with CUDA for splat fitting is installed separately from the PyTorch wheel index;
-# RTX 50-series GPUs need a CUDA 12.8+ build.
+# Versions are pinned from spike S01 (issue #15); environment.lock.yml pins every build:
+#     conda env create -f pipeline/environment.lock.yml     (run inside pipeline/ for "-e .")
+#
+# - xtb stays at 6.4.1: conda-forge's xtb 6.7.1 needs tblite 0.6. Both give the same
+#   GFN2-xTB/ALPB(water) energy for water to 1e-6 Eh (spike S01). xtb only serves pysisyphus.
+# - jaxlib (used by Sella) is the CPU build. Sella does not need the GPU, and the CUDA build
+#   reserves most of the GPU's memory the first time JAX runs.
+# - PyTorch with CUDA for splat fitting comes later, from the PyTorch wheel index (spike S06);
+#   RTX 50-series GPUs need a CUDA 12.8+ build.
 name: orgoxr
 channels:
   - conda-forge
 dependencies:
-  - python=3.12
-  - numpy
-  - scipy
-  - pyyaml
-  - jsonschema
-  - rdkit
-  - xtb
-  - tblite-python
-  - ase
-  - pyscf
-  - pytest
-  - pip
+  - python=3.12.15
+  - numpy=2.5.4
+  - scipy=1.18.1
+  - pyyaml=6.0.3
+  - jsonschema=4.26.0
+  - rdkit=2026.09.1
+  - xtb=6.4.1
+  - tblite-python=0.7.0
+  - ase=3.29.0
+  - sella=2.6.0
+  - jax=0.12.0.1
+  - jaxlib=0.12.0.1=cpu*
+  - pyscf=2.14.0
+  - threadpoolctl=3.7.0
+  - h5py=3.16.0
+  - matplotlib=3.11.2
+  - pytest=9.1.1
+  - pip=26.2.2
   - pip:
-      - sella
-      - pysisyphus
-      - git+https://github.com/virtualzx-nad/geodesic-interpolate
+      - pysisyphus==1.0.0
+      - geodesic-interpolate @ git+https://github.com/virtualzx-nad/geodesic-interpolate@476aa041f562d37d5fb4121b86817a52d75e4c5d
       - -e .
