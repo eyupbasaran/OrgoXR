@@ -37,6 +37,7 @@ Companion documents:
 | [07-exercise-catalog.md](07-exercise-catalog.md) | Definition of an exercise type, 30 core types, validators and tolerances |
 | [08-dev-environment.md](08-dev-environment.md) | Toolchain setup for the pipeline (WSL2) and the client (WebXR lean, Unity fallback) |
 | [09-evaluation-plan.md](09-evaluation-plan.md) | Technical evaluation and usability-study protocol outline |
+| [10-requirements.md](10-requirements.md) | D1.1: requirements, reaction list and acceptance criteria, for sign-off at G1 |
 
 ## 2. The project in one paragraph
 
