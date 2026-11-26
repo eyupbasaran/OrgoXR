@@ -50,11 +50,11 @@ pipeline/
     xtb.py              GFN2-xTB/ALPB through tblite: ASE calculator, single points with bond orders and charges
     paths/
       engine.py         calculator per copy of the atoms, Sella minimization, finite-difference Hessians
-      complexes.py      reactant and product complexes placed on the TS hints
+      complexes.py      reactant and product complexes placed on the TS hints; E2's anti-periplanar conformer
       ts.py             TS guess (relaxed scan or fixed lengths); Sella saddle search; frequency check
       irc.py            IRC both directions; endpoint optimization
       scan.py           relaxed constrained scans for barrierless steps
-      segments.py       geodesic bridges; approach and departure segments
+      segments.py       geodesic bridges; approach and departure scans, one molecule or several at once
     analysis/
       bonds.py          bond graphs from Wiberg orders, cross-checked by distance; clashes; normalized progress per bond
       charges.py        partial charges per frame
@@ -65,7 +65,7 @@ pipeline/
       smooth.py         resampling to 150 frames; smoothing
       view.py           preferred viewing orientation per step
       curves.py         curved-arrow anchors and Bézier shape; the bulge side, chosen at the TS
-      segments.py       approach and departure: which fragment is pulled along which line; scan points to frames
+      segments.py       approach and departure: which molecules are pulled along which lines; scan points to frames
     depiction.py        2D layout shared by every intermediate; wedges; base SVG per step
     density/            PySCF density and splat fitting (SN2, Diels–Alder)
     lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames

@@ -3,13 +3,14 @@
 The relaxed scans run with GFN2-xTB in `paths.segments.pull_apart`. This module decides what they
 pull, and turns their points into frames:
 
-- `line` picks, at one end of a step, the fragment that arrives or leaves: the smaller of two,
-  pulled straight away from its partner across the one reacting bond that joins them. The
-  partner's neighbour most nearly opposite that bond is held as well, so the fragment cannot home
-  in or orbit and the rest cannot turn under it (stage 7, finding 1). For SN2 this holds the
-  bromine while the hydroxide comes in, and the oxygen while the bromide leaves.
+- `lines` picks, at one end of a step, the fragments that arrive or leave: every molecule but
+  the largest, each pulled straight away from it across the one reacting bond that joins them.
+  The partner's neighbour most nearly opposite that bond is held as well, so the fragment cannot
+  home in or orbit and the rest cannot turn under it (stage 7, finding 1). For SN2 this holds the
+  bromine while the hydroxide comes in, and the oxygen while the bromide leaves. After an E2,
+  the alcohol and the bromide leave the alkene together.
 - `frames` resamples a scan by visual arc length, superposes the fragment that stays on the
-  path's end frame, and pins the reactive centre.
+  path's end frame, and keeps the reactive centre where the path has it.
 """
 
 from __future__ import annotations
@@ -37,8 +38,9 @@ class Line:
     hold: tuple[int, ...]  # rows held in place besides `fixed` and `moving`
 
 
-def line(mol, row: dict[int, int], graph: set[frozenset[int]], pairs: list[Pair], frame: np.ndarray) -> Line | None:
-    """The line for one end of a step, or None when that end is a single molecule.
+def lines(mol, row: dict[int, int], graph: set[frozenset[int]], pairs: list[Pair], frame: np.ndarray) -> list[Line]:
+    """The lines for one end of a step: none when that end is a single molecule, else one for each
+    molecule but the largest, which stays.
 
     `mol` is the end's intermediate with every atom map-numbered, `row` maps map numbers to rows,
     `graph` is that intermediate's bond graph in rows, `pairs` are the step's reacting bonds in rows
@@ -46,25 +48,30 @@ def line(mol, row: dict[int, int], graph: set[frozenset[int]], pairs: list[Pair]
     at that end."""
     fragments = [sorted(row[n] for n in found) for found in structures.fragments(mol)]
     if len(fragments) == 1:
-        return None
-    if len(fragments) > 2:
-        raise ValueError(f"{len(fragments)} fragments: only two can be pulled apart so far")
-    small = min(fragments, key=len)
-    across = [(a, b) for a, b in pairs if (a in small) != (b in small)]
-    if len(across) != 1:
-        raise ValueError(f"{len(across)} reacting bonds join the two fragments: only one is supported so far")
-    a, b = across[0]
-    moving, fixed = (a, b) if a in small else (b, a)
-    neighbours = sorted(n for bond in graph if fixed in bond for n in bond if n != fixed and n not in small)
-    if not neighbours:
-        return Line(fixed, moving, small, ())
-    return Line(fixed, moving, small, (max(neighbours, key=lambda n: _angle(frame, moving, fixed, n)),))
+        return []
+    stays = fragments[sorted(range(len(fragments)), key=lambda k: len(fragments[k]))[-1]]
+    found = []
+    for small in fragments:
+        if small is stays:
+            continue
+        across = [(a, b) for a, b in pairs if (a in small) != (b in small) and (a in stays or b in stays)]
+        if len(across) != 1:
+            raise ValueError(f"{len(across)} reacting bonds join a leaving or arriving molecule to the rest: "
+                             "only one is supported so far")
+        a, b = across[0]
+        moving, fixed = (a, b) if a in small else (b, a)
+        neighbours = sorted(n for bond in graph if fixed in bond for n in bond if n != fixed and n in stays)
+        hold = (max(neighbours, key=lambda n: _angle(frame, moving, fixed, n)),) if neighbours else ()
+        found.append(Line(fixed, moving, small, hold))
+    return found
 
 
 def frames(points: np.ndarray, weights: np.ndarray, masses: np.ndarray, rest: list[int], joint: np.ndarray,
            centre: list[int], count: int = FRAMES) -> np.ndarray:
     """`count` + 1 frames evenly spaced in visual arc length along the scan `points`, the atoms in
-    `rest` superposed (mass-weighted) on the `joint` frame of the path, the `centre` at the origin."""
+    `rest` superposed (mass-weighted) on the `joint` frame of the path, and the reactive `centre`
+    kept still: at the origin, as along the path, when it stays with the rest; when part of it
+    arrives or leaves (Diels–Alder), the part that stays keeps its place in `joint`."""
     lengths = timing.visual_arc_length(points, weights)
     values = np.linspace(0.0, lengths[-1], count + 1)
     lower = np.clip(np.searchsorted(lengths, values, side="right") - 1, 0, len(lengths) - 2)
@@ -72,12 +79,18 @@ def frames(points: np.ndarray, weights: np.ndarray, masses: np.ndarray, rest: li
     resampled = (1 - fraction) * points[lower] + fraction * points[lower + 1]
     w = masses[rest] / masses[rest].sum()
     target = joint[rest] - w @ joint[rest]
+    staying = [k for k in centre if k in rest]
     aligned = []
     for frame in resampled:
         moving = frame - w @ frame[rest]
         turn, _ = Rotation.align_vectors(target, moving[rest], weights=masses[rest])
         placed = turn.apply(moving) + w @ joint[rest]
-        aligned.append(placed - placed[centre].mean(axis=0))
+        if len(staying) == len(centre):
+            aligned.append(placed - placed[centre].mean(axis=0))
+        elif staying:
+            aligned.append(placed - (placed[staying].mean(axis=0) - joint[staying].mean(axis=0)))
+        else:
+            aligned.append(placed)
     return np.array(aligned)
 
 

@@ -114,3 +114,17 @@ def test_pull_apart_moves_the_fragment_straight_out():
     assert np.linalg.norm(points[-1, 3] - points[-1, 0]) == pytest.approx(3.6, abs=1e-6)
     assert np.allclose(points[:, 3, [0, 2]], 0.0, atol=1e-9)  # the hydroxide O stays on its line
     assert np.allclose(points[:, [0, 1]], points[0, [0, 1]])  # the held atoms do not move
+
+
+def test_pull_apart_all_brings_two_molecules_out_together():
+    # two waters on either side of a third, 2.8 and 3.4 Å away, both pulled out to 4.4 Å
+    atoms = Atoms("OH2OH2OH2", positions=[[0, 0, 0], [0.76, 0.59, 0], [-0.76, 0.59, 0],
+                                          [0, 2.8, 0], [0.76, 3.39, 0], [-0.76, 3.39, 0],
+                                          [0, -3.4, 0], [0.76, -3.99, 0], [-0.76, -3.99, 0]])
+    pulls = [segments.Pull(0, 3, [3, 4, 5], (1,)), segments.Pull(0, 6, [6, 7, 8])]
+    points, _ = segments.pull_apart_all(atoms, pulls, xtb.Level(0, 1, None), end=4.4, step=0.4)
+    near = np.linalg.norm(points[:, 3] - points[:, 0], axis=1)
+    far = np.linalg.norm(points[:, 6] - points[:, 0], axis=1)
+    assert len(points) == 5  # the start, then 3.2, 3.6, 4.0 and 4.4 Å for the nearer one, which has farther to go
+    assert near[-1] == pytest.approx(4.4, abs=1e-6) and far[-1] == pytest.approx(4.4, abs=1e-6)
+    assert np.allclose(np.diff(far), np.diff(near) * (4.4 - 3.4) / (4.4 - 2.8))  # in step, in proportion
