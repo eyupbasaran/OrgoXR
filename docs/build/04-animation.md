@@ -27,12 +27,12 @@ Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline
 | 3 | Keep one atom order for the whole mechanism. Relabel equivalent spectator hydrogens (CH₃, CH₂) | Hungarian assignment (`scipy.optimize.linear_sum_assignment`). Without it, interpolation spins the rotors |
 | 4 | Remove drift and rotation: mass-weighted Kabsch alignment applied sequentially outward from the TS. Pin the reactive centre by translation only, never by weighted rotation. The centre is the heavy atom shared by two reacting bonds (the SN2 carbon), or else the centroid of the reacting bonds' heavy atoms; it sits at the origin | `Rotation.align_vectors(..., weights=masses)` after removing centroids. This preserves the IRC's own Eckart frame |
 | 5 | Resample by visual arc length to 150 frames, with the TS frame kept exact: each side of the TS gets evenly spaced frames. Positions between IRC points are interpolated linearly, since the points are much denser than the frames | Weights: heavy atoms and reacting H = 1, spectator H = 0.25 (*start*). Mass weighting would make H transfers look too fast and Br too slow |
-| 6 | Smooth integrator noise only, with a tapered filter | x′ = x + τ(SG(x) − x); Savitzky–Golay window 9, order 3; τ = 0 at both ends and at the TS, with 5-frame ramps. Gates: per-atom shift ≤ 0.03 Å; no pair closer than its raw distance − 0.05 Å; energy change ≤ 0.3 kcal/mol; TS still the maximum. If a gate fails, halve the window. A turn of > 45° between consecutive displacements flags oscillation: rerun with a smaller step |
+| 6 | Smooth integrator noise only, with a tapered filter | x′ = x + τ(SG(x) − x); Savitzky–Golay window 9, order 3; τ = 0 at both ends and at the TS, with 5-frame ramps. Gates: per-atom shift ≤ 0.03 Å; no pair closer than its raw distance − 0.05 Å; energy change ≤ 0.3 kcal/mol; TS still the maximum. If a gate fails, halve the window. A turn of > 45° between consecutive displacements flags oscillation: rerun with a smaller step. `animation.smooth`; on SN2, window 9 passes with wide margins ([B2.1](spikes/b21-smoothing.md)) |
 | 7 | Approach and departure: a relaxed scan of the distance between the fragments out to 6–7 Å, starting from the first and the last frame of the path so that the segments join it seamlessly, densified to 30 frames each, then aligned | GFN2-xTB/ALPB, 0.25 Å steps, geodesic densification. Labelled "scan" on the energy plot, or dashed "interpolated" when geodesic only |
 | 8 | Join steps. Merge intermediates closer than 0.05 Å RMSD; otherwise insert a 10–20-image geodesic bridge labelled "conformational adjustment (interpolated)". Align step k+1 to step k | — |
 | 9 | Per frame: tblite bond orders and charges with the same solvent; normalized bond progress p; fragment charges; arrow progress | ADR-04 |
-| 10 | Build the time map: importance warping, holds, easing at the boundaries (§3). Store t per frame | — |
-| 11 | Store the preferred view (§6) and each arrow's bulge frame (§5) | — |
+| 10 | Build the time map: importance warping, holds, easing at the boundaries (§3). Store t per frame | `animation.timing.time_map`, run when the package is written; t in seconds at 1× |
+| 11 | Store the preferred view (§6) and each arrow's bulge frame (§5) | `animation.view`, run when the package is written; bulges come with B2.3 |
 | 12 | Write positions (float32) plus per-frame s_IRC, t, energy, bond orders, charges, AO; bonds, arrows, labels and provenance | About 210 frames per step: 150 for the path + 30 approach + 30 departure |
 | 13 | QA: scrub at 0.25× and 2× looking for kinks and flicker; storyboard; instructor sign-off | [07-quality.md](07-quality.md) |
 
@@ -55,7 +55,7 @@ Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline
 | Intermediate between steps | 1.5 s hold, with its name shown |
 
 - **Importance warping.** The time step of each frame is Δt ∝ 1 + 2r/r_max, where r is the summed bond-order change of the changing bonds at that frame. The weights are Gaussian-smoothed (σ = 8 frames), so the slowest part is at most 3× slower, and the slow-down never starts abruptly.
-- **Easing.** Only where playback starts and stops: t′ = 2t² for t ≤ ½, 1 − 2(1 − t)² after. Easing inside the motion would misrepresent it.
+- **Easing.** Only where playback starts and stops. The speed ramps up linearly over the first 0.4 s (*start*) and down over the last 0.4 s, so the motion starts and ends like t², with the warped speed in between. With ramps of half the playing time, this becomes the full ease-in-out t′ = 2t² for t ≤ ½, 1 − 2(1 − t)² after. Easing inside the motion would misrepresent it.
 - **No pause on the TS by default.** Students confuse transition states with intermediates, and a pause makes the TS look like a resting point. The TS passes in slow motion with its ‡ marker instead. The controls offer "jump to ‡", and an optional pause there.
 - **Speeds and navigation.** 0.25×, 0.5×, 1×, 2×. Jump between R, ‡, I and P keyframes. Free scrubbing.
 - **Looping is forward only:** 1 s hold at the end, then a 0.3 s cross-fade to the start. There is no automatic ping-pong, because playing backwards with forward arrows contradicts what the arrows mean. Scrubbing backwards un-draws the arrows.
@@ -149,8 +149,11 @@ Radii and bond visibility interpolate over 0.4 s with ease-in-out. This is a UI 
 - **View**, computed per step in the pipeline:
   - run PCA on the core-atom positions over the reactive segment;
   - look along the smallest axis, so the motion lies in the image plane, with the largest axis horizontal and the incoming group on the left;
-  - roll to maximize the smallest projected distance between core atoms;
-  - lesson JSON can override it per step.
+  - the incoming group is where the step's first arrow starts;
+  - roll about the horizontal axis to maximize the smallest projected distance between core atoms;
+  - then turn so that the rest of the molecule sits above the reacting bonds;
+  - the definition can override it per step (planned; the definition format has no field for it yet);
+  - on SN2, a strictly side-on view stacks the carbon's three substituents near one vertical line at the TS, so two partly overlap on screen. A small tilt about the vertical axis is a candidate for the Friday review ([B2.1](spikes/b21-smoothing.md)).
 - **Placement in MR:**
   - 0.5–0.6 m ahead, centred just above the desk, about 20 cm below eye height (*start*, tuned in S09);
   - the plane of motion faces the user;

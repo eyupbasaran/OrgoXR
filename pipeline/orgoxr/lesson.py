@@ -2,9 +2,9 @@
 step: the manifest entries and the frame arrays that `package` writes to disk.
 
 The manifest follows schema/lesson.schema.json. Atoms are rows in map-number
-order, the same in every step. What is not computed yet stays out of the lesson:
-the preferred view and the warped time map (B2.1), arrow bulges and the 2D
-depiction (B2.3), ambient occlusion and density.
+order, the same in every step. The time map and the default view are worked out
+here, from the frames. What is not computed yet stays out of the lesson: arrow
+bulges and the 2D depiction (B2.3), ambient occlusion and density.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import numpy as np
 
 from . import __version__, definitions, structures
 from .analysis import arrows
-from .animation import timing
+from .animation import timing, view
 
 SCHEMA = "orgoxr.lesson/1.0.0-draft.1"
 METHOD = "GFN2-xTB"  # as in orgoxr.xtb, which needs tblite; packaging does not
@@ -116,6 +116,12 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
             raise ValueError(f"step {step.id}, arrow {number}: {exc}") from None
         arrow_entries.append({**sites, "anchor_bond": anchor, "group": 0, "number": number})
 
+    focus = _focus(atoms, pairs, roles)
+    orders = np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1)
+    changing = [k for k, r in enumerate(roles) if r != "spectator"]
+    core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
+    left = _atoms(arrow_entries[0]["from"]) if arrow_entries else []  # the first arrow starts at the incoming group
+    quaternion = view.default_view(frames.positions, core, left)
     entry = {
         "id": step.id,
         "from": step.source,
@@ -128,14 +134,16 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "bonds": [{"atoms": [i, j], "role": r, "order_start": a, "order_end": b}
                   for (i, j), r, (a, b) in zip(pairs, roles, lewis)],
         "arrows": arrow_entries,
-        "focus": _focus(atoms, pairs, roles),
+        "focus": focus,
+        # the pivot is the reactive centre, which B1.1 pins at the origin
+        "view": {"quaternion": [round(float(q), 6) for q in quaternion], "pivot": [0.0, 0.0, 0.0]},
     }
     data = {
         "positions": frames.positions.astype("<f4"),
         "energy": ((frames.energies - reference) * EV_KCAL).astype("<f4"),
         "s": frames.s.astype("<f4"),
-        "t": timing.playback_time(count).astype("<f4"),
-        "bond_orders": np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1).astype("<f2"),
+        "t": timing.time_map(orders[:, changing]).astype("<f4"),
+        "bond_orders": orders.astype("<f2"),
         "charges": frames.charges.astype("<f2"),
     }
     return entry, data
@@ -157,6 +165,11 @@ def _site(site: dict, row: dict[int, int]) -> dict:
     """An electron site of the definition (map numbers) as rows."""
     (kind, value), = site.items()
     return {kind: sorted(row[n] for n in value) if kind == "bond" else row[value]}
+
+
+def _atoms(site: dict) -> list[int]:
+    (kind, value), = site.items()
+    return list(value) if kind == "bond" else [value]
 
 
 def _segments(interpolated: np.ndarray) -> list[dict]:
