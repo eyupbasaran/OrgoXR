@@ -55,7 +55,7 @@ Steps 1–12 run in the pipeline ([02-reaction-pipeline.md](02-reaction-pipeline
 | Intermediate between steps | 1.5 s hold, with its name shown (built: the panel's caption) |
 
 - **Importance warping.** The time step of each frame is Δt ∝ 1 + 2r/r_max, where r is the summed bond-order change of the changing bonds at that frame. The weights are Gaussian-smoothed (σ = 8 frames), so the slowest part is at most 3× slower, and the slow-down never starts abruptly.
-- **Segments keep the path's pace.** An approach or a departure plays so that its most-moving atom keeps the speed it has where the segment meets the path; each segment lasts 0.6–2.5 s.
+- **Segments keep the path's pace.** An approach or a departure plays so that its most-moving atom keeps the speed it has where the segment meets the path; each segment lasts 0.6–2.5 s. When another atom moves more than 1.4 times faster over that step (R7a: the methoxide's methyl turns as the path starts), the segment speeds up until it does not, so the fastest motion never changes pace by more than the 1.5 the pace check allows.
 - **Easing.** Only where playback starts and stops. The speed ramps up linearly over the first 0.4 s (*start*) and down over the last 0.4 s, so the motion starts and ends like t², with the warped speed in between. With ramps of half the playing time, this becomes the full ease-in-out t′ = 2t² for t ≤ ½, 1 − 2(1 − t)² after. Easing inside the motion would misrepresent it.
 - **No pause on the TS by default.** Students confuse transition states with intermediates, and a pause makes the TS look like a resting point. The TS passes in slow motion with its ‡ marker instead. The controls offer "jump to ‡", and an optional pause there.
 - **Speeds and navigation.** 0.25×, 0.5×, 1×, 2×. Jump between R, ‡, I and P keyframes. Free scrubbing.
@@ -177,7 +177,7 @@ What the viewer should notice, and how the default view shows it:
 | R5 Hydroboration | B and H add to the same face in one four-centre step | The four-membered TS in the image plane; textbook arrow set. Built (step 1): the cycloaddition view puts BH₃ above the alkene, B over C2 and the migrating H over C1, both bonds dashed at the TS |
 | R2 SN1 | Ionization, a flat carbocation (held, labelled), attack from either face, proton loss | The cation is held 1.5 s so its planarity can be seen; the "qualitative" badge stays on. Built: the bromide leaves to the left along one line; at the hold the flat cation is seen nearly edge-on, the bromide and the waiting water on either side of it; each step keeps its own view. The water comes in on the face away from the bromide, so the lesson shows one face (tert-butyl's two give the same product) |
 | R4 Br₂ addition | The bridging bromonium forms; Br⁻ attacks anti | The bromonium face-on, then rotating to show the anti attack |
-| R7 Epoxide opening | Base: attack at the less hindered carbon. Acid: protonation, then attack at the more substituted carbon | The two lessons share a view, so they can be compared |
+| R7 Epoxide opening | Base: attack at the less hindered carbon. Acid: protonation, then attack at the more substituted carbon | The two lessons share a view, so they can be compared. Built (base): the methoxide comes in from the left on the O–C–O line, and the ring opens at the CH₂; the playback holds on the alkoxide, then the methanol's proton moves over. Each step keeps the general view, which leaves the alkoxide oxygen partly behind a methyl; the shared view waits for the acid lesson |
 
 ## 8. Encoding rules (checklist)
 

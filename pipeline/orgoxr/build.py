@@ -5,7 +5,9 @@ script worked out for SN2, now in one run:
 
 1. **Path** (pipeline stages 3–5): reactant and product complexes, minimized; a TS guess from a
    relaxed scan of the forming bond; the Sella saddle search with exact Hessians and the frequency
-   check; the IRC both ways, joined reactant → TS → product; tblite on every point.
+   check; the IRC both ways, joined reactant → TS → product; tblite on every point. When the step's
+   product is no minimum at this level, the IRC runs on into the next step's product; it then ends
+   where it last has the step's product bonds, and the next step starts there.
 2. **Frames** (animation steps 2–5): each IRC branch cut where it settles, and bridged to its
    minimized end when that lies clearly lower; spectator hydrogens relabelled; mass-weighted
    Kabsch outward from the TS; the reactive centre pinned; 150 frames by visual arc length.
@@ -70,6 +72,12 @@ class Setup:
         self.topology = {key: definitions.numbered(defn, key) for key in (step.source, step.target)}
         self.graphs = {key: {frozenset(self.row[n] for n in pair) for pair in structures.bonds(mol)}
                        for key, mol in self.topology.items()}
+        # The next step's product, when that step starts where this one ends: an IRC can run on into it
+        # (`compute_path`), when this step's product is no minimum at the method's level.
+        later = defn.steps[defn.steps.index(step) + 1:]
+        self.beyond = ({later[0].target: {frozenset(self.row[n] for n in pair)
+                                          for pair in structures.bonds(definitions.numbered(defn, later[0].target))}}
+                       if later and later[0].source == step.target else {})
         self.forming = [tuple(sorted(self.row[n] for n in pair)) for pair in step.forming]
         self.breaking = [tuple(sorted(self.row[n] for n in pair)) for pair in step.breaking]
         spectators = definitions.spectator_hydrogens(defn)
@@ -230,6 +238,11 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
         raise BuildError(f"step {step.id}: the relaxed scan of the forming bonds has no energy maximum")
     saddle = ts.search(scan.points[scan.peak], level, logfile=str(work / f"{step.id}-ts.log"))
     freqs = ts.frequencies(saddle.atoms, engine.hessian(saddle.atoms, level))
+    refined = None
+    if freqs.imaginary > 1:  # a soft group at its own maximum as well: nudge it off and search again
+        first_second = round(float(freqs.values[1]), 1)
+        saddle, freqs, tried = ts.refine(saddle, freqs, level, logfile=str(work / f"{step.id}-ts-refine.log"))
+        refined = {"second_mode_cm1": first_second, "after_nudges_cm1": tried}
     mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking)
     distances = {f"{setup.maps[i]}-{setup.maps[j]}": round(float(saddle.atoms.get_distance(i, j)), 3)
                  for i, j in setup.forming + setup.breaking}
@@ -239,23 +252,63 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
                     "bond_rates": {f"{setup.maps[i]}-{setup.maps[j]}": round(rate, 4) for (i, j), rate in mode.rates.items()},
                     "distances_A": distances,
                     "barrier_from_complex_kcal": round((saddle.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
+    if refined:
+        report["ts"]["refined"] = refined
 
     branches = irc.follow(saddle.atoms, level, logfile=str(work / f"{step.id}-irc.log"))
     ends = {name: setup.matches(sp, branch.end.atoms.positions) for name, branch in branches.items()}
     first = next((name for name, found in ends.items() if found == [step.source]), "reverse")
     last = next((name for name, found in ends.items() if found == [step.target]), "forward")
+    onward = None  # the next step's product, when the IRC runs on into it
+    if setup.beyond and not any(step.target in found for found in ends.values()):
+        other = "forward" if first == "reverse" else "reverse"
+        end = branches[other].end.atoms.positions
+        result = sp(end)
+        onward = next((key for key, graph in setup.beyond.items()
+                       if not bonds.mismatch(graph, result.bond_orders, setup.numbers, end)), None)
+        last = other if onward else last
     if first == last:
         first, last = "reverse", "forward"
     report["irc"] = {name: {"points": len(branch.positions), "converged": branch.converged, "stalled": branch.stalled,
                             "end_matches": ends[name]} for name, branch in branches.items()}
     positions, ts_index = irc.join(branches, saddle.atoms, first)
     points = [sp(p) for p in positions]
+    end_minimum = branches[last].end.atoms.positions
+    if onward:
+        cut = _runs_on(setup, positions, points, ts_index)
+        positions, points, end_minimum = positions[:cut + 1], points[:cut + 1], positions[cut]
+        report["irc"]["runs_on"] = {
+            "into": onward, "cut_after_points": cut - ts_index, "of": len(branches[last].positions),
+            "kcal_below_ts": round(float((points[ts_index].energy - points[cut].energy) * EV_KCAL), 2),
+            "next_bonds_A": {f"{setup.maps[i]}-{setup.maps[j]}": round(float(np.linalg.norm(positions[cut][i] - positions[cut][j])), 3)
+                             for i, j in _next_pairs(setup)}}
     return IrcPath(positions=positions, energies=np.array([p.energy for p in points]),
                    bond_orders=np.array([p.bond_orders for p in points]).astype(np.float32),
                    charges=np.array([p.charges for p in points]).astype(np.float32),
                    s=timing.irc_coordinate(positions, saddle.atoms.get_masses(), ts_index), ts_index=ts_index,
-                   start_minimum=branches[first].end.atoms.positions, end_minimum=branches[last].end.atoms.positions,
-                   mode=mode)
+                   start_minimum=branches[first].end.atoms.positions, end_minimum=end_minimum, mode=mode)
+
+
+def _runs_on(setup: Setup, positions: np.ndarray, points: list, ts_index: int) -> int:
+    """Where to end an IRC that runs on past the step's product into the next step's: the last point of the
+    first stretch after the TS that has the product's bond graph, just before the next step's bonds change.
+    The product is no minimum here, so the step ends where the path last has its bonds. R7a: the ring has
+    opened, and the alkoxide is taking the methanol's proton, with no barrier at GFN2-xTB."""
+    graph = setup.graphs[setup.step.target]
+    has = [not bonds.mismatch(graph, point.bond_orders, setup.numbers, place)
+           for place, point in zip(positions[ts_index + 1:], points[ts_index + 1:])]
+    if not any(has):
+        raise BuildError(f"step {setup.step.id}: the IRC runs on into the next step's product without passing "
+                         f"through {setup.step.target}")
+    start = has.index(True)
+    stop = has.index(False, start) if False in has[start:] else len(has)
+    return ts_index + stop  # the last point of that stretch, as an index into the whole path
+
+
+def _next_pairs(setup: Setup) -> list[tuple[int, int]]:
+    """The bonds the next step forms and breaks, as rows."""
+    later = setup.defn.steps[setup.defn.steps.index(setup.step) + 1]
+    return [tuple(sorted(setup.row[n] for n in pair)) for pair in later.forming | later.breaking]
 
 
 def path_frames(setup: Setup, path: IrcPath, report: dict) -> lesson.StepFrames:

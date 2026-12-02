@@ -129,6 +129,14 @@ One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because 
 - **Teaching points.** Steric control under basic conditions vs electronic control (partial positive charge on the more substituted carbon) under acidic conditions.
 - **Exercises.** EX-R7-REGIO (stretch: EX-R7-ARROWS, EX-R7-PRODUCT).
 - **For the instructor.** Do you want a chiral substrate as well, to show inversion at the attacked carbon (e.g., (R)-2-ethyl-2-methyloxirane)?
+- **Built (W6): R7a, base.** `content/reactions/r7a-epoxide-base.yaml`, in implicit methanol: an irc step, then a scan, as planned. Step 2's collinear hint puts the methanol on the epoxide oxygen before step 1 starts, as R8's water.
+  - Step 1, the SN2 opening at the CH₂: the collinear hint (O6···C3–O1) makes the less hindered carbon the path, as planned. One TS: −620.2 cm⁻¹, mode overlap 0.84; at the TS O6···C3 is 2.02 Å and C3–O1 1.69 Å.
+  - The TS is 15.4 kcal/mol above the reactant complex. The complex lies 4.5 kcal/mol below the separated reactants, so the TS is 11.1 above them, and the methoxide comes in from 6.5 Å, as in SN2.
+  - The first saddle had a second imaginary mode (−56.4 cm⁻¹): the methoxide's methyl, caught eclipsed. The pipeline now moves such a saddle along that mode and searches again (`paths.ts.refine`); the mode became real (+20.5 cm⁻¹).
+  - **The alkoxide is no minimum next to the methanol.** The IRC runs on from the ring opening straight into the proton transfer, with no barrier and no plateau. That is the expected direction: tertiary alcohols are weaker acids than methanol, so in solution the alkoxide is the stronger base.
+  - Step 1 therefore ends where the IRC last has the alkoxide's bonds, 36.5 kcal/mol below the TS. The proton is already on its way there: O8–H 1.12 Å, H···O1 1.38 Å. Step 2 goes on from there as a relaxed scan of O1–H down to 1.03 Å, 2.8 kcal/mol further down. Released, its end stays the alcohol and methoxide.
+  - Over the lesson, from the separated reactants: the TS at +11.1 kcal/mol, the alkoxide at −25.2 and the alcohol with methoxide at −28.0. The energies are qualitative.
+  - **R7b, acid, is not built.** Its irc step follows a scan step (the protonation), and the build cannot do that yet.
 
 ### R8 — Nucleophilic addition to a carbonyl
 - **Example.** CN⁻ + acetaldehyde → alkoxide → protonation by water → 2-hydroxypropanenitrile (racemic), in water. Alternative if preferred: NaBH₄ reduction of butan-2-one.
