@@ -13,8 +13,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   - `scan` steps, one after another: a relaxed scan stands for the path, and the lesson labels it qualitative.
     A first step joins two molecules (scanned out from the product) or breaks one bond (SN1's ionization); a step
     that follows another starts on its last frame;
-  - SN2, SN1, E2, hydroboration, Diels–Alder, the epoxide opening (base) and the carbonyl addition build in 10–35 s
-    each, byte for byte the committed packages.
+  - an `irc` step after another starts on its last frame, joined to its IRC by a geodesic bridge that the lesson
+    labels interpolated (R7b);
+  - SN2, SN1, E2, hydroboration, Diels–Alder, both epoxide openings and the carbonyl addition build in 10–55 s each,
+    byte for byte the committed packages.
 - **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
   bond it breaks, one concerted TS (−412.3 cm⁻¹), and ethanol and bromide leaving the alkene together. Gate 3
   reads the alkene's E/Z from 3D as well as the R/S labels.
@@ -36,6 +38,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   CH₂, one SN2 TS opens the ring, then the methanol's proton moves to the alkoxide (a scan). At GFN2-xTB the alkoxide
   is no minimum next to the methanol: the IRC runs on into the proton transfer, so step 1 ends where it last has the
   alkoxide's bonds.
+- **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
+  oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
+  takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;
@@ -44,7 +49,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Path stages 3–5 and 8 with GFN2-xTB/ALPB** (`orgoxr.xtb`, `orgoxr.paths`, `orgoxr.analysis`):
   - reactant and product complexes: on the line of a collinear hint, or stacked face to face for a cycloaddition;
   - a TS guess from a relaxed scan of the forming bond, or of both forming bonds together;
-  - Sella saddle search and the frequency check; a second imaginary mode is nudged off and the search repeated;
+  - Sella saddle search and the frequency check; a second imaginary mode is nudged off, and a saddle off the reacting
+    bonds is searched again from across the scan's snap;
   - the IRC both ways;
   - bond graphs, Wiberg bond orders and charges on every point.
 

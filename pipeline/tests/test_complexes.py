@@ -135,3 +135,27 @@ def test_an_anti_addition_product_has_no_stacked_pose(tmp_path):
     assert definitions.check(defn) == []
     with pytest.raises(ValueError, match="no stacked pose"):
         complexes.build(defn, "I0", defn.steps[0])
+
+
+R7B = E2.with_name("r7b-epoxide-acid.yaml")
+
+
+def test_molecules_placed_for_later_steps_move_with_the_one_they_were_placed_on_and_do_not_overlap():
+    defn = definitions.load(R7B)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    atoms = complexes.build(defn, "I0", defn.steps[0])
+    # step 1's own hint puts the epoxide's O1 on the acid's O6-H8 line, 0.66 + 0.31 + GAP from H8 ...
+    assert atoms.get_angle(row[6], row[8], row[1]) == pytest.approx(180.0, abs=1e-6)
+    assert atoms.get_distance(row[8], row[1]) == pytest.approx(0.66 + 0.31 + complexes.GAP, abs=1e-6)
+    # ... and the methanol placed behind C2 for step 2 moved with the epoxide: still on the O1-C2 line
+    assert atoms.get_angle(row[1], row[2], row[9]) == pytest.approx(180.0, abs=1e-6)
+    assert atoms.get_distance(row[2], row[9]) == pytest.approx(0.66 + 0.76 + complexes.GAP, abs=1e-6)
+    # the methanol for step 3, on that methanol's O-H line, was turned clear of the epoxide
+    assert atoms.get_angle(row[12], row[11], row[9]) == pytest.approx(180.0, abs=1e-6)
+    mol = definitions.numbered(defn, "I0")
+    owner = np.zeros(len(atoms), dtype=int)
+    for k, molecule in enumerate(structures.fragments(mol)):
+        owner[[row[n] for n in molecule]] = k
+    radii = np.array([complexes.covalent_radii[z] for z in atoms.numbers])
+    gaps = np.linalg.norm(atoms.positions[:, None] - atoms.positions[None], axis=2) - radii[:, None] - radii[None]
+    assert gaps[owner[:, None] != owner[None]].min() > 0

@@ -1,0 +1,76 @@
+# R7b — epoxide opening under acidic conditions: the epoxide oxygen takes a proton, methanol attacks the
+# more substituted carbon, and a second methanol takes the proton from the new oxonium.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# O1 is the epoxide oxygen, C2 the quaternary carbon with methyls C4 and C5, C3 the CH2. The acid is
+# protonated methanol (O6, C7), which gives H8 to O1 in step 1. Methanol (O9, C10) attacks C2 from
+# behind, opposite O1, in step 2, and gives H11 to a second methanol (O12, C13) in step 3. Steps 2 and
+# 3's collinear hints place both methanols before step 1 starts.
+schema: orgoxr.reaction/0.1.0
+id: r7b-epoxide-acid-dimethyloxirane-methanol
+module: R7b
+title: "Epoxide opening, acid: 2,2-dimethyloxirane + methanol"
+source: "CHEM 206 textbook, epoxide section (to confirm with the instructor, T1.1.3)"
+solvent: methanol
+charge: 1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O:1]1[C:2]([CH3:4])([CH3:5])[CH2:3]1.[CH3:7][OH+:6][H:8].[CH3:10][O:9][H:11].[CH3:13][OH:12]"
+    name: "2,2-dimethyloxirane + protonated methanol + methanol"
+  I1:
+    smiles: "[H:8][O+:1]1[C:2]([CH3:4])([CH3:5])[CH2:3]1.[CH3:7][OH:6].[CH3:10][O:9][H:11].[CH3:13][OH:12]"
+    name: "protonated epoxide + methanol"
+  I2:
+    smiles: "[H:8][O:1][CH2:3][C:2]([CH3:4])([CH3:5])[O+:9]([CH3:10])[H:11].[CH3:7][OH:6].[CH3:13][OH:12]"
+    name: "oxonium ion + methanol"
+  I3:
+    smiles: "[H:8][O:1][CH2:3][C:2]([CH3:4])([CH3:5])[O:9][CH3:10].[CH3:7][OH:6].[CH3:13][OH+:12][H:11]"
+    name: "2-methoxy-2-methylpropan-1-ol + protonated methanol"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    # A scan: at GFN2-xTB/ALPB(methanol) the placed molecules keep the proton on the methanol, H-bonded to
+    # O1 (1.49 Å). Scanned onto O1 from there, it passes a 0.8 kcal/mol bump and ends 0.5 kcal/mol lower;
+    # released, it stays on O1.
+    kind: scan
+    hints:
+      forming: [[1, 8]]
+      breaking: [[6, 8]]
+      collinear: [1, 8, 6]
+    arrows:
+      - { from: { lone_pair: 1 }, to: { atom: 8 } }
+      - { from: { bond: [6, 8] }, to: { atom: 6 } }
+  - id: s2
+    from: I1
+    to: I2
+    # A loose TS with SN1 character: C2-O1 1.97 Å while O9...C2 is still 2.44 Å, 11.0 kcal/mol above the
+    # protonated epoxide. The step starts on s1's last frame, joined to the IRC by a geodesic bridge that
+    # the lesson labels interpolated.
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[9, 2]]
+      breaking: [[2, 1]]
+      collinear: [9, 2, 1]
+    arrows:
+      - { from: { lone_pair: 9 }, to: { atom: 2 } }
+      - { from: { bond: [2, 1] }, to: { atom: 1 } }
+  - id: s3
+    from: I2
+    to: I3
+    # A scan of O12-H11 from s2's end: about 1.2 kcal/mol uphill at this level. Released, the end stays the
+    # ether and protonated methanol.
+    kind: scan
+    hints:
+      forming: [[12, 11]]
+      breaking: [[9, 11]]
+      collinear: [12, 11, 9]
+    arrows:
+      - { from: { lone_pair: 12 }, to: { atom: 11 } }
+      - { from: { bond: [9, 11] }, to: { atom: 9 } }
+
+exercises: [EX-R7-REGIO]

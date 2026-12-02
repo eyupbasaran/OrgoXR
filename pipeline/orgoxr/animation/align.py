@@ -62,6 +62,14 @@ def align(frames: np.ndarray, masses: np.ndarray, ts_index: int) -> np.ndarray:
     return frames
 
 
+def onto(frames: np.ndarray, target: np.ndarray, masses: np.ndarray) -> np.ndarray:
+    """`frames` moved rigidly, all by the one mass-weighted Kabsch motion that puts the first on `target`."""
+    weights = masses / masses.sum()
+    centre, own = weights @ target, weights @ frames[0]
+    rotation, _ = Rotation.align_vectors(target - centre, frames[0] - own, weights=masses)
+    return np.array([rotation.apply(frame - own) + centre for frame in frames])
+
+
 def pin(frames: np.ndarray, rows: list[int]) -> np.ndarray:
     """Translate every frame so the centroid of `rows` sits at the origin."""
     return frames - frames[:, rows].mean(axis=1, keepdims=True)

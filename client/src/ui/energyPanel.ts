@@ -1,6 +1,7 @@
 // The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
 // playback, a caption and three buttons. Each step gets an equal share of the axis, over its own reaction
-// coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative.
+// coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative,
+// and interpolated frames are shaded and labelled interpolated.
 // The texture is redrawn only when the play state, the speed or the caption changes, never during playback
 // (uploads mid-frame cause hitches on the Quest).
 import {
@@ -109,12 +110,14 @@ export class EnergyPanel {
 
     this.steps.forEach((step, index) => {
       const { s, energy, frames, manifest } = step;
-      // approach and departure are relaxed scans, not the IRC, and a scan step has no TS: shaded and named
+      // approach and departure are relaxed scans, not the IRC, and a scan step has no TS: shaded and named;
+      // so are interpolated frames, such as the bridge from the last step's end onto an IRC (R7b)
       c.font = '18px system-ui, sans-serif';
       const shaded = manifest.kind === 'scan'
         ? [{ start: 0, end: frames - 1, label: 'scan · qualitative' }]
-        : manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure')
-          .map((piece) => ({ start: piece.start, end: piece.end, label: piece.kind as string }));
+        : manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure' || piece.interpolated)
+          .map((piece) => ({ start: piece.start, end: piece.end,
+            label: piece.kind === 'path' ? 'interpolated' : piece.interpolated ? `${piece.kind} · interpolated` : piece.kind }));
       for (const segment of shaded) {
         const [x0] = this.toPlot(index, s[segment.start], 0);
         const [x1] = this.toPlot(index, s[segment.end], 0);

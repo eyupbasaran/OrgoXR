@@ -31,6 +31,11 @@ next intermediate's CIP labels is kept.
 A molecule that takes no part in the step but does in a later one (the water that
 protonates R8's alkoxide) is placed first, by that later step's collinear hint, so
 it is already where it will react: the water's H on the line to the carbonyl O.
+A molecule placed against another moves with it when a later collinear placement
+moves that one (R7b: the methanol behind C2, and the one beside it, move with the
+epoxide as it goes onto the acid's proton). When placed molecules overlap, each
+placement is turned about its placed atom, with what it carries, to where the
+molecules lie farthest apart.
 
 A step whose intermediate is one molecule (the Diels–Alder adduct) leaves it as
 it embeds.
@@ -57,9 +62,11 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
     row = {number: i for i, number in enumerate(sorted(structures.atom_maps(mol)))}
     graph = {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)}
     other = step.target if key == step.source else step.source
-    positions = _spectators(defn, step, mol, numbers, positions, row)
+    carried: dict[frozenset, list[frozenset]] = {}  # a molecule's map numbers -> the molecules placed against it
+    moves: list[tuple[frozenset, int, int, int]] = []  # each placement on a line: molecule, placed atom, line's centre, far end
+    positions = _spectators(defn, step, mol, numbers, positions, row, carried, moves)
     if len(step.collinear) == 3:
-        positions = _collinear(defn, key, step, mol, numbers, positions, row, graph)
+        positions = _collinear(defn, key, step, mol, numbers, positions, row, graph, carried, moves)
     elif len(step.attack_angle) == 4:
         nucleophile, centre, reference, angle = step.attack_angle
         positions = attack(positions, numbers, graph, row[nucleophile], row[centre], row[reference], float(angle),
@@ -70,6 +77,7 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
     elif len(structures.fragments(mol)) > 1 and not _placed(defn, step, mol):
         raise ValueError(f"step {step.id}: nothing says how to place the molecules of {key}: "
                          "give a collinear or attack-angle hint, or two forming bonds between them")
+    positions = _untangled(positions, moves, mol, numbers, row, carried)
     return Atoms(numbers=numbers, positions=positions)
 
 
@@ -94,9 +102,10 @@ def attack(positions: np.ndarray, numbers, graph: set[frozenset[int]], nucleophi
 
 
 def _spectators(defn: ReactionDefinition, step: Step, mol, numbers, positions: np.ndarray,
-                row: dict[int, int]) -> np.ndarray:
+                row: dict[int, int], carried: dict[frozenset, list[frozenset]], moves: list) -> np.ndarray:
     """Molecules that take no part in `step` but do in a later step with a collinear hint, placed by that
-    hint: the water of R8's proton transfer goes onto the carbonyl oxygen before the cyanide arrives."""
+    hint: the water of R8's proton transfer goes onto the carbonyl oxygen before the cyanide arrives. Each
+    molecule moved is recorded in `carried` against the molecule it was placed on, and in `moves`."""
     reacting = {n for pair in step.forming | step.breaking for n in pair}
     molecules = structures.fragments(mol)
     for later in defn.steps[defn.steps.index(step) + 1:]:
@@ -110,9 +119,10 @@ def _spectators(defn: ReactionDefinition, step: Step, mol, numbers, positions: n
                 continue  # both molecules take part in this step: this step's own hint places them
             rows = [row[n] for n in sorted(fragment)]
             distance = covalent_radii[numbers[row[partner]]] + covalent_radii[numbers[row[centre]]] + GAP
-            positions = positions.copy()
-            positions[rows] = place(positions[rows], rows.index(row[partner]), positions[row[centre]],
-                                    positions[row[opposite]], distance)
+            positions = _moved(positions, rows, rows.index(row[partner]), positions[row[centre]],
+                               positions[row[opposite]], distance, _riders(carried, fragment, row))
+            carried.setdefault(frozenset(holder), []).append(frozenset(fragment))
+            moves.append((frozenset(fragment), partner, centre, opposite))
     return positions
 
 
@@ -152,8 +162,10 @@ def stacked(positions: np.ndarray, numbers, graph: set[frozenset[int]], pairs: l
 
 
 def _collinear(defn: ReactionDefinition, key: str, step: Step, mol, numbers, positions: np.ndarray,
-               row: dict[int, int], graph: set[frozenset[int]]) -> np.ndarray:
-    """The partner placed on the line of the step's collinear hint, after the anti-periplanar turn."""
+               row: dict[int, int], graph: set[frozenset[int]],
+               carried: dict[frozenset, list[frozenset]] | None = None, moves: list | None = None) -> np.ndarray:
+    """The partner placed on the line of the step's collinear hint, after the anti-periplanar turn. The
+    molecules in `carried` against the partner move with it; the placement is recorded in `moves`."""
     first, centre, last = step.collinear
     chain = [row[n] for n in step.anti_periplanar]
     if chain and all(frozenset(pair) in graph for pair in zip(chain, chain[1:])):
@@ -167,8 +179,72 @@ def _collinear(defn: ReactionDefinition, key: str, step: Step, mol, numbers, pos
             continue
         rows = [row[n] for n in sorted(fragment)]
         distance = covalent_radii[numbers[row[partner]]] + covalent_radii[numbers[row[centre]]] + GAP
-        positions[rows] = place(positions[rows], rows.index(row[partner]), positions[row[centre]], positions[row[opposite]], distance)
+        positions = _moved(positions, rows, rows.index(row[partner]), positions[row[centre]], positions[row[opposite]],
+                           distance, _riders(carried or {}, fragment, row))
+        if moves is not None:
+            moves.append((frozenset(fragment), partner, centre, opposite))
     return positions
+
+
+def _untangled(positions: np.ndarray, moves: list[tuple[frozenset, int, int, int]], mol, numbers,
+               row: dict[int, int], carried: dict[frozenset, list[frozenset]]) -> np.ndarray:
+    """`positions`, or, when two placed molecules overlap (atoms of different molecules closer than their
+    covalent radii sum), each placement in turn turned about its placed atom, with the molecules it
+    carries, to where the molecules lie farthest apart: about its line, or across it. In R7b the methanol
+    for step 3 sits on the line of the O–H of the methanol behind C2, and lands in the epoxide when that
+    O–H points back along the line. Placements stay as they are when nothing overlaps."""
+    owner = np.zeros(len(numbers), dtype=int)
+    for k, molecule in enumerate(structures.fragments(mol)):
+        owner[[row[n] for n in molecule]] = k
+    radii = covalent_radii[np.asarray(numbers)]
+    other = owner[:, None] != owner[None, :]
+
+    def clearance(trial: np.ndarray) -> float:
+        gaps = np.linalg.norm(trial[:, None] - trial[None, :], axis=2) - radii[:, None] - radii[None, :]
+        return float(gaps[other].min(initial=np.inf))
+
+    if clearance(positions) >= 0:
+        return positions
+    for fragment, partner, centre, opposite in moves:
+        rows = [row[n] for n in sorted(fragment)] + _riders(carried, fragment, row)
+        pivot = positions[row[partner]]
+        line = _unit(positions[row[centre]] - positions[row[opposite]])
+        across = _unit(np.cross(line, np.eye(3)[np.argmin(np.abs(line))]))
+        trials = [positions]
+        for axis in (line, across, np.cross(line, across)):
+            for angle in range(30, 360, 30):
+                trial = positions.copy()
+                trial[rows] = Rotation.from_rotvec(np.radians(angle) * axis).apply(positions[rows] - pivot) + pivot
+                trials.append(trial)
+        positions = max(trials, key=clearance)  # the first of equals: unturned, or turned least
+    return positions
+
+
+def _moved(positions: np.ndarray, rows: list[int], k: int, centre: np.ndarray, opposite: np.ndarray, distance: float,
+           riders: list[int]) -> np.ndarray:
+    """`positions` with the molecule at `rows` `place`d, and the rows in `riders` moved rigidly with it."""
+    positions = positions.copy()
+    before = positions[rows].copy()
+    positions[rows] = place(before, k, centre, opposite, distance)
+    if riders:
+        axis = _unit(centre - opposite)
+        moved = positions[riders] - before[k]
+        if len(before) > 1:
+            moved = moved @ _turn(before - before[k], k, axis).T
+        positions[riders] = moved + centre + distance * axis
+    return positions
+
+
+def _riders(carried: dict[frozenset, list[frozenset]], molecule, row: dict[int, int]) -> list[int]:
+    """Rows of the molecules placed against `molecule`, and of those placed against them in turn."""
+    found, todo = [], list(carried.get(frozenset(molecule), []))
+    while todo:
+        other = todo.pop(0)
+        if other in found or other == frozenset(molecule):
+            continue
+        found.append(other)
+        todo.extend(carried.get(other, []))
+    return [row[n] for other in found for n in sorted(other)]
 
 
 def anti_periplanar(positions: np.ndarray, chain: list[int], graph: set[frozenset[int]], siblings: list[int],
@@ -205,10 +281,16 @@ def place(fragment: np.ndarray, k: int, centre: np.ndarray, opposite: np.ndarray
     axis = _unit(centre - opposite)
     moved = fragment - fragment[k]
     if len(fragment) > 1:
-        own = _unit(np.delete(moved, k, axis=0).mean(axis=0))
-        side = _unit(np.cross(axis, np.eye(3)[np.argmin(np.abs(axis))]))
-        moved = moved @ _rotation(own, np.cos(TILT) * axis + np.sin(TILT) * side).T
+        moved = moved @ _turn(moved, k, axis).T
     return moved + centre + distance * axis
+
+
+def _turn(moved: np.ndarray, k: int, axis: np.ndarray) -> np.ndarray:
+    """The rotation `place` gives a fragment of several atoms (`moved`, atom `k` at the origin): its own
+    bonds turned to TILT from the line."""
+    own = _unit(np.delete(moved, k, axis=0).mean(axis=0))
+    side = _unit(np.cross(axis, np.eye(3)[np.argmin(np.abs(axis))]))
+    return _rotation(own, np.cos(TILT) * axis + np.sin(TILT) * side)
 
 
 def _side(graph: set[frozenset[int]], b: int, c: int) -> set[int]:
