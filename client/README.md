@@ -15,6 +15,10 @@ npm --prefix client test           # vitest
 npm --prefix client run typecheck
 ```
 
+### Hosting the built client
+
+`npm --prefix client run build` writes a static site to `client/dist/`, every committed lesson included; any host that serves HTTPS can serve it (Quest Browser enters mixed reality only over HTTPS). A host that serves no binary files, such as a Claude artifact, takes `npm --prefix client run build:text`: each `lesson.bin` is written as base64 text beside it (`lesson.bin.base64.txt`), and the client reads that when it finds no `lesson.bin`. Inside a Claude artifact the page runs in a sandboxed frame, so the lessons play on the desktop, but mixed reality does not start.
+
 ### On the Quest 3
 
 1. **Network.** Put the laptop and the headset on the same Wi-Fi. School networks often stop devices from reaching each other; a phone hotspot works.
@@ -33,7 +37,7 @@ npm --prefix client run typecheck
 - **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it.
 - **Scale.** Grab with both hands, then pull them apart or together.
 
-**Lessons.** The menu under the title switches between the lessons, grouped as conformations, stereochemistry and reactions (the camera stands back so no atom goes under the header), before or after entering mixed reality; `?lesson=r3-e2` in the address opens one directly. `npm run lessons` copies the committed packages into `public/lessons/` and lists every package there in `public/lessons/index.json`, so a lesson that `orgoxr build` has just written appears too.
+**Lessons.** The menu under the title switches between the lessons, grouped as conformations, stereochemistry and reactions (the camera stands back so no atom goes under the header), before or after entering mixed reality; `#r3-e2` (or `?lesson=r3-e2`) in the address opens one directly. `npm run lessons` copies the committed packages into `public/lessons/` and lists every package there in `public/lessons/index.json`, so a lesson that `orgoxr build` has just written appears too.
 
 **On the desktop.** Drag to orbit and use the wheel to zoom. Click the panel, or use the bar:
 

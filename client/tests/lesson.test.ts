@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decode, type Lesson, type Manifest } from '../src/lesson/package';
+import { decode, fromBase64, type Lesson, type Manifest } from '../src/lesson/package';
 import { INTERMEDIATE_HOLD, LessonTimeline, Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
 import { bracketWindow } from '../src/render/brackets';
 import { descriptor } from '../src/render/labels';
@@ -184,6 +184,14 @@ describe('lesson package', () => {
     const butene = fixture('s9-butene');
     expect(butene.steps.map((step) => descriptor(butene, step.manifest.from))).toEqual(['(E)', '(Z)']);
     expect(butene.steps[0].manifest.bonds.find((bond) => bond.atoms.join() === '1,2')?.order_start).toBe(2);
+  });
+
+  it('reads the same arrays from base64 text, for a host that serves no binary files', () => {
+    const bytes = readFileSync(join(FIXTURE, 'lesson.bin'));
+    const text = fromBase64(bytes.toString('base64'));
+    expect(new Uint8Array(text)).toEqual(new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
+    const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
+    expect(Array.from(decode(manifest, text).steps[0].energy)).toEqual(Array.from(sn2().steps[0].energy));
   });
 
   it('refuses another major schema version', () => {

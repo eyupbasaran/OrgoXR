@@ -119,7 +119,28 @@ export function decode(manifest: Manifest, buffer: ArrayBuffer): Lesson {
 }
 
 export async function load(folder: string): Promise<Lesson> {
-  const manifest = (await (await fetch(`${folder}/manifest.json`)).json()) as Manifest;
-  const buffer = await (await fetch(`${folder}/lesson.bin`)).arrayBuffer();
-  return decode(manifest, buffer);
+  const manifest = (await (await fetch(`${folder}/manifest.json`)).json()) as Manifest & { binary: { uri: string; byte_length: number } };
+  return decode(manifest, await binary(folder, manifest.binary.uri, manifest.binary.byte_length));
+}
+
+/** The lesson's arrays: lesson.bin, or, from a host that serves no binary files (a Claude artifact),
+ * the same bytes as base64 text in lesson.bin.base64.txt (`npm run build:text`). A host that answers a
+ * missing file with a page shows up by the length, which the manifest gives. */
+async function binary(folder: string, uri: string, length: number): Promise<ArrayBuffer> {
+  const direct = await fetch(`${folder}/${uri}`).catch(() => undefined);
+  if (direct?.ok) {
+    const buffer = await direct.arrayBuffer();
+    if (buffer.byteLength === length) return buffer;
+  }
+  const text = await (await fetch(`${folder}/${uri}${TEXT}`)).text();
+  return fromBase64(text.trim());
+}
+
+export const TEXT = '.base64.txt'; // the suffix of a binary file written as base64 text
+
+export function fromBase64(text: string): ArrayBuffer {
+  const chars = atob(text);
+  const bytes = new Uint8Array(chars.length);
+  for (let i = 0; i < chars.length; i++) bytes[i] = chars.charCodeAt(i);
+  return bytes.buffer;
 }

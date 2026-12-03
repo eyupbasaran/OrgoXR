@@ -227,10 +227,11 @@ async function main(): Promise<void> {
   });
 }
 
-/** The lesson named by ?lesson=<id> in the address, else the default one. */
+/** The lesson named in the address, by #<id> or ?lesson=<id>, else the default one. The hash comes first:
+ * a host that serves the page in a frame may pass on only a plain #name (a Claude artifact does). */
 function lessonId(): string {
-  const asked = new URLSearchParams(window.location.search).get('lesson');
-  return asked && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(asked) ? asked : LESSON;
+  const valid = (id: string | null) => (id && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) ? id : null);
+  return valid(window.location.hash.slice(1)) ?? valid(new URLSearchParams(window.location.search).get('lesson')) ?? LESSON;
 }
 
 /** What the lesson computes, for the subtitle: one IRC with its relaxed scans in and out, or its steps. */
@@ -335,6 +336,8 @@ function frameAtS(s: Float32Array, value: number): number {
   }
   return s.length - 1;
 }
+
+window.addEventListener('hashchange', () => window.location.reload()); // #<id> opens another lesson
 
 main().catch((error) => {
   document.querySelector('#lesson-subtitle')!.textContent = `Could not start: ${error instanceof Error ? error.message : error}`;

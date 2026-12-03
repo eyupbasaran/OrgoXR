@@ -9,6 +9,7 @@
     "dev": "npm run lessons && vite",
     "quest": "npm run lessons && vite --mode quest",
     "build": "npm run lessons && vite build",
+    "build:text": "npm run build && node scripts/text-binaries.mjs dist",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

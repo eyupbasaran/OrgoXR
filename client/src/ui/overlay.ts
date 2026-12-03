@@ -63,7 +63,7 @@ export class Overlay {
       }
       if (group.children.length) menu.append(group);
     }
-    menu.addEventListener('change', () => (window.location.search = `?lesson=${encodeURIComponent(menu.value)}`));
+    menu.addEventListener('change', () => (window.location.hash = menu.value)); // main reloads on the new hash
     nav.append(menu);
     nav.hidden = false;
   }
