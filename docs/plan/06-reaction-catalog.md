@@ -88,6 +88,10 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
   - The force fields cannot embed the bromonium either: MMFF and UFF put both C–Br at 1.02 Å.
   - In this low-polarity solvent the method does not separate the charges, which is the expected issue above.
   - A second Br₂, with Br₃⁻ as the leaving group, was tried as well. The end-on complex forms: Br6 2.96 Å over the double bond, the second Br₂ halogen-bonded in line (Br7···Br8 3.57 Å). But as Br6 comes within 2.8 Å of the carbons, GFN2-xTB's SCF stops converging. It fails with small steps, with 1000 cycles and with 1500 K electronic temperature alike. (RDKit cannot write Br₃⁻ as a bonded ion either.)
+  - **DFT probe (3 Dec).** B3LYP/def2-SVP with C-PCM (CH₂Cl₂), without dispersion, one thread. Two optimizations started from the GFN2 bromonium:
+    - With the bromide above Br6, where step 1 would end, the bromonium stays bridged and symmetric (both C–Br 2.13 Å), the bromide 3.5 Å from C1: a genuine bromonium–bromide ion pair, which GFN2-xTB cannot hold.
+    - With the bromide behind C1, where step 2 would start, the bridge opens towards a β-bromo carbocation (C1–Br 2.89 Å, C2–Br 2.04 Å), the bromide 3.86 Å away, 26 kcal/mol lower than the bridged pair above.
+    - Cost: about 1 min per DFT gradient and 1 hour per optimization on one thread, against seconds at GFN2-xTB.
   - Two ways forward remain: a summary step for the bromonium formation, or DFT for this step. The summary step needs a design, and the bromide's attack cannot be computed from a free bromonium either, since that opens at this level. Question 13 asks the instructor.
 
 ### R5 — Hydroboration (–oxidation)
