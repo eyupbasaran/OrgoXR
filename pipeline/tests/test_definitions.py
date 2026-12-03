@@ -128,3 +128,16 @@ def test_attack_angle_with_an_unknown_atom_is_reported(tmp_path):
     source = REACTIONS / "r8-cyanohydrin.yaml"
     problems = _problems_after(tmp_path, lambda r: r["steps"][0]["hints"].update(attack_angle=[4, 2, 99, 107]), source)
     assert "step s1: hints.attack_angle uses unknown atoms [99]" in problems
+
+
+def test_conformers_and_the_dihedral_a_step_turns_are_checked(tmp_path):
+    butane, chair = REACTIONS / "c1-butane.yaml", REACTIONS / "c2-chair-flip.yaml"
+    assert definitions.load(butane).intermediates["I1"].dihedral((4, 3, 2, 1)) == 65.0  # either direction
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0].update(kind="scan"), butane)
+    assert "step s1: a step that turns a dihedral is an irc step" in problems
+    problems = _problems_after(tmp_path, lambda r: r["intermediates"]["I1"].update(dihedrals=[[1, 3, 2, 4, 65]]), butane)
+    assert "I1: dihedral [1, 3, 2, 4] does not run along bonds" in problems
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0]["hints"].update(dihedral=[2, 3, 4, 5]), chair)
+    assert "step s1: I1 declares no value for the dihedral [2, 3, 4, 5]" in problems
+    problems = _problems_after(tmp_path, lambda r: r["intermediates"]["I0"].pop("dihedrals"), chair)
+    assert "step s1: I0 declares no dihedrals, so its conformation is not known" in problems

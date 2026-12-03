@@ -1,7 +1,8 @@
 // The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
 // playback, a caption and three buttons. Each step gets an equal share of the axis, over its own reaction
 // coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative,
-// and interpolated frames are shaded and labelled interpolated.
+// and interpolated frames are shaded and labelled interpolated. A lesson about conformations names its
+// ends and the conformers between its steps instead (anti, gauche, twist-boat).
 // The texture is redrawn only when the play state, the speed or the caption changes, never during playback
 // (uploads mid-frame cause hitches on the Quest).
 import {
@@ -11,6 +12,16 @@ import type { Step } from '../lesson/package';
 import { ARROW, INK } from '../render/palette';
 
 export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' };
+
+/** What the plot calls its two ends and the minima between steps. */
+export interface PlotLabels {
+  start: string;
+  end: string;
+  between: string[]; // one per step after the first
+}
+
+const REACTION: (steps: number) => PlotLabels = (steps) =>
+  ({ start: 'reactants', end: 'products', between: Array.from({ length: Math.max(steps - 1, 0) }, () => 'I') });
 
 const W = 1024;
 const H = 470;
@@ -33,7 +44,8 @@ export class EnergyPanel {
   private readonly energies: [number, number];
   private state = '';
 
-  constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string) {
+  constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string,
+    private readonly labels: PlotLabels = REACTION(steps.length)) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new CanvasTexture(this.canvas);
@@ -168,7 +180,7 @@ export class EnergyPanel {
         c.fillStyle = MUTED;
         c.font = '600 22px system-ui, sans-serif';
         c.textAlign = 'center';
-        c.fillText('I', ix, iy + 32);
+        c.fillText(this.labels.between[index - 1], ix, iy + 32);
         c.textAlign = 'left';
       }
     });
@@ -178,9 +190,10 @@ export class EnergyPanel {
     c.font = '20px system-ui, sans-serif';
     const [, ry] = this.toPlot(0, first.s[0], first.energy[0]);
     const [px, py] = this.toPlot(this.steps.length - 1, last.s[last.frames - 1], last.energy[last.frames - 1]);
-    c.fillText('reactants', PLOT.left, ry + 30);
+    c.fillText(this.labels.start, PLOT.left, ry + 30);
     c.textAlign = 'right';
-    c.fillText('products', px, py - 14);
+    // below the last point when it lies low, where the curve does not run (a conformer's name is longer than "products")
+    c.fillText(this.labels.end, px, py > (PLOT.top + PLOT.bottom) / 2 ? py + 30 : py - 14);
     c.textAlign = 'left';
     c.fillText('reaction coordinate →', PLOT.left, PLOT.bottom + 30);
     if (caption) {

@@ -15,6 +15,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
     that follows another starts on its last frame;
   - an `irc` step after another starts on its last frame, joined to its IRC by a geodesic bridge that the lesson
     labels interpolated (R7b);
+  - an `irc` step that turns a dihedral and changes no bond (a conformation lesson): the conformers are named by
+    dihedrals, the TS guess is the top of a relaxed scan of the step's dihedral (`paths.conformers`), and the IRC
+    must end at the two conformers;
   - SN2, SN1, E2, hydroboration, Diels–Alder, both epoxide openings and the carbonyl addition build in 10–55 s each,
     byte for byte the committed packages.
 - **E2** (`content/reactions/r3-e2.yaml`): the substrate turned anti-periplanar, the base on the line of the C–H
@@ -41,6 +44,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **Butane rotation** (`content/reactions/c1-butane.yaml`) and **the chair flip**
+  (`content/reactions/c2-chair-flip.yaml`): three and two irc steps through the eclipsed conformations and the two
+  half-chairs, in the gas phase, in 14 and 24 s (catalog §3).
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;

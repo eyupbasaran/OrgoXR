@@ -158,6 +158,7 @@
         "bonds": { "type": "array", "items": { "$ref": "#/$defs/bond" }, "description": "Every bond of the step's two intermediates" },
         "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" } },
         "focus": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "Per atom: 1 for atoms in a forming, breaking or changing bond, 0.5 for their neighbours, 0 for spectators. Focus mode tones down the zeros" },
+        "dihedral": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4, "description": "A conformation step (no bond changes): the four atoms of the dihedral it turns" },
         "view": {
           "type": "object",
           "required": ["quaternion", "pivot"],

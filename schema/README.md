@@ -2,8 +2,8 @@
 
 JSON Schemas for the contracts between the pipeline and the client:
 
-- reaction definition: `reaction.schema.json`, `orgoxr.reaction/0.1.0`. Additive since: the optional `attack_angle` hint (26 Nov, for the carbonyl addition);
-- lesson package manifest: `lesson.schema.json`, `orgoxr.lesson/1.0.0-draft.2`;
+- reaction definition: `reaction.schema.json`, `orgoxr.reaction/0.1.0`. Additive since: the optional `attack_angle` hint (26 Nov, for the carbonyl addition); an intermediate's optional `dihedrals` and the `dihedral` hint (3 Dec, for the conformation lessons);
+- lesson package manifest: `lesson.schema.json`, `orgoxr.lesson/1.0.0-draft.2`. Additive since: a step's optional `dihedral` (3 Dec, the dihedral a conformation step turns);
 - validator golden vectors (later);
 - telemetry log (later).
 

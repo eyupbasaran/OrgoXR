@@ -70,6 +70,19 @@ def onto(frames: np.ndarray, target: np.ndarray, masses: np.ndarray) -> np.ndarr
     return np.array([rotation.apply(frame - own) + centre for frame in frames])
 
 
+def held(frames: np.ndarray, masses: np.ndarray, rows: list[int]) -> np.ndarray:
+    """Each frame moved rigidly so that its `rows` lie on those of the first frame as well as they can
+    (mass-weighted Kabsch): a dihedral scan with the near side held still, the far side turning."""
+    weights = masses[rows] / masses[rows].sum()
+    target = frames[0, rows] - weights @ frames[0, rows]
+    out = frames.copy()
+    for k in range(1, len(frames)):
+        own = weights @ frames[k, rows]
+        rotation, _ = Rotation.align_vectors(target, frames[k, rows] - own, weights=masses[rows])
+        out[k] = rotation.apply(frames[k] - own) + weights @ frames[0, rows]
+    return out
+
+
 def pin(frames: np.ndarray, rows: list[int]) -> np.ndarray:
     """Translate every frame so the centroid of `rows` sits at the origin."""
     return frames - frames[:, rows].mean(axis=1, keepdims=True)

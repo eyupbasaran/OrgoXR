@@ -24,7 +24,7 @@ import { ArrowView } from './render/arrows';
 import { bracketsFor } from './render/brackets';
 import { MoleculeView } from './render/molecule';
 import { atomRadius } from './render/palette';
-import { EnergyPanel, type PanelAction } from './ui/energyPanel';
+import { EnergyPanel, type PanelAction, type PlotLabels } from './ui/energyPanel';
 import { Overlay } from './ui/overlay';
 import { arSupported, placeInFront, startAR } from './xr/session';
 
@@ -35,6 +35,7 @@ const PANEL = new Vector3(0, -0.2, 0.03);
 const PANEL_TILT = -0.32; // rad, turned up towards the eyes
 const HALF_HEIGHT = 0.33; // m: the molecule and the panel, plus room for the page header and the control bar
 const HEADROOM = 0.09; // m kept free above the molecule's highest point, for the page header
+const HEADER_GAP = 0.04; // of the window's half-height, kept between the page header and the molecule's highest point
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -89,7 +90,7 @@ async function main(): Promise<void> {
     });
     active = index;
   };
-  const panel = new EnergyPanel(steps, manifest.title, subtitle);
+  const panel = new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson));
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
   stage.add(holder, panel.mesh);
@@ -99,6 +100,7 @@ async function main(): Promise<void> {
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
   const halfWidth = widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole lesson
   const top = HOLDER.y + topOf(steps, lesson.elements, new Quaternion(...view)) * SCALE; // m, over the whole lesson
+  const tops = topsOf(steps, lesson.elements, new Quaternion(...view)); // each atom's highest point in every frame, m
 
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
@@ -126,12 +128,24 @@ async function main(): Promise<void> {
   controls.minDistance = 0.25;
   controls.maxDistance = 2.5;
   // Fit the whole step, from the far reactants to the far products, and the panel, into the window,
-  // with the header clear of molecules that leave upwards (E2's ethanol).
+  // with the header clear of molecules that leave upwards (E2's ethanol), however many lines the
+  // lesson links take (they wrap on a narrow window).
   // The page can start hidden (a background tab reports a zero-sized window), so follow the container.
+  const header = document.querySelector<HTMLElement>('.title')!;
+  /** How far back the camera must stand for every atom to stay below the page header, in perspective:
+   * an atom nearer the camera shows higher (the front methyl of butane's Newman view). */
+  const clearOfHeader = (tan: number): number => {
+    const below = 1 - (2 * header.getBoundingClientRect().bottom) / container.clientHeight - HEADER_GAP; // of the half-height
+    if (below < 0.2) return 0; // a header over most of the window: nothing sensible to fit
+    const centre = controls.target.y; // the camera looks at the target, so the middle of the view passes through it
+    let distance = 0;
+    for (let k = 0; k < tops.length; k += 2) distance = Math.max(distance, tops[k + 1] + (tops[k] - centre) / (tan * below));
+    return distance;
+  };
   const fit = () => {
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const halfHeight = Math.max(HALF_HEIGHT, top - controls.target.y + HEADROOM);
-    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan, 0.6);
+    const distance = Math.max(halfWidth / (tan * camera.aspect), halfHeight / tan, 0.6, clearOfHeader(tan));
     camera.position.set(controls.target.x, controls.target.y + 0.055, distance);
     controls.update();
     controls.saveState();
@@ -145,7 +159,9 @@ async function main(): Promise<void> {
     camera.updateProjectionMatrix();
     fit();
   };
-  new ResizeObserver(resize).observe(container);
+  const watch = new ResizeObserver(resize);
+  watch.observe(container);
+  watch.observe(header); // the lesson links arrive after the first fit
   resize();
   const pointers = new Pointers(renderer, scene, { panel, reach, holder, spin }, onPanel);
 
@@ -207,13 +223,31 @@ function describe(lesson: Lesson): string {
   return lesson.steps.length === 1 ? kinds[0] : `${lesson.steps.length} steps: ${kinds.join(', ')}`;
 }
 
+/** Whether the lesson is about conformations: its steps turn a dihedral, and no bond changes. */
+function conformational(lesson: Lesson): boolean {
+  return lesson.steps.every((step) => step.manifest.dihedral !== undefined);
+}
+
+/** The name of an intermediate, or of a conformer, by its id. */
+function nameOf(lesson: Lesson, id: string): string {
+  return lesson.manifest.intermediates.find((inter) => inter.id === id)?.name ?? id;
+}
+
+/** The energy plot's labels: reactants, I and products, or in a lesson about conformations the conformers' names. */
+function plotLabels(lesson: Lesson): PlotLabels | undefined {
+  if (!conformational(lesson)) return undefined;
+  const { steps } = lesson;
+  return { start: nameOf(lesson, steps[0].manifest.from), end: nameOf(lesson, steps[steps.length - 1].manifest.to),
+    between: steps.slice(1).map((step) => nameOf(lesson, step.manifest.from)) };
+}
+
 /** The panel's caption in a lesson of several steps: the step playing, or the intermediate it holds on. */
 function caption(lesson: Lesson, place: Place): string {
-  const { steps, manifest } = lesson;
+  const { steps } = lesson;
   if (steps.length === 1) return '';
   const step = steps[place.index].manifest;
-  const name = manifest.intermediates.find((inter) => inter.id === step.to)?.name ?? step.to;
-  if (place.hold) return `Intermediate: ${name}`;
+  const name = nameOf(lesson, step.to);
+  if (place.hold) return `${conformational(lesson) ? 'Conformer' : 'Intermediate'}: ${name}`;
   return `Step ${place.index + 1} of ${steps.length} → ${name}`;
 }
 
@@ -242,6 +276,18 @@ function topOf(steps: Step[], elements: string[], view: Quaternion): number {
   let top = 0;
   for (const [point, i] of viewed(steps, view)) top = Math.max(top, point.y + atomRadius(elements[i]));
   return top;
+}
+
+/** Each atom's highest point in every frame, in the default view on the desktop stage: [y, z] pairs in m. */
+function topsOf(steps: Step[], elements: string[], view: Quaternion): Float32Array {
+  const count = steps.reduce((sum, step) => sum + step.frames * step.atoms, 0);
+  const tops = new Float32Array(2 * count);
+  let k = 0;
+  for (const [point, i] of viewed(steps, view)) {
+    tops[k++] = HOLDER.y + (point.y + atomRadius(elements[i])) * SCALE;
+    tops[k++] = HOLDER.z + point.z * SCALE;
+  }
+  return tops;
 }
 
 /** How far the molecule reaches from its centre over the lesson, Å, for grabbing it. */

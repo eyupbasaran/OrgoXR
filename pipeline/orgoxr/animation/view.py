@@ -21,6 +21,14 @@ substituents face the viewer: in the endo adduct they sit right over the diene's
 it. The view looks up at the pair by TILT, so the forming bonds show between the
 two molecules instead of behind the dienophile. Tried by eye on Diels–Alder
 against tilts from 30° below to 45° above, and from the other side.
+
+A conformation step has views of its own. Turning a dihedral a–b–c–d about an
+open chain (butane), the view looks along c→b, the Newman projection: b in
+front, a straight up, turned NEWMAN_TILT to the side so that c shows beside b.
+Turning one in a ring (the chair flip), the ring is seen edge-on from CHAIR_TILT
+above its mean plane, as a textbook draws a chair: the substituted atom on the
+right, the atom across the ring on the left, and the substituent pointing up at
+the start (an axial methyl straight up).
 """
 
 from __future__ import annotations
@@ -30,6 +38,8 @@ from scipy.spatial.transform import Rotation
 
 ROLL_STEP = 5.0  # degrees between the rolls tried
 TILT = -15.0  # degrees a cycloaddition's view looks up from side-on (start value, tried by eye)
+NEWMAN_TILT = 20.0  # degrees a Newman view turns aside from the bond, so the far carbon shows (start value)
+CHAIR_TILT = 20.0  # degrees a ring's view looks down onto its mean plane (start value)
 
 
 def default_view(frames: np.ndarray, core: list[int], left: list[int], plane: list[int] | None = None,
@@ -60,6 +70,39 @@ def default_view(frames: np.ndarray, core: list[int], left: list[int], plane: li
     if (frames.mean(axis=(0, 1)) - centre) @ y < 0:
         y, z = -y, -z
     return Rotation.from_matrix(np.stack([x, y, z])).as_quat(canonical=True)
+
+
+def newman(frames: np.ndarray, turning: list[int]) -> np.ndarray:
+    """The view along the turning dihedral's bond c→b at the first frame, a straight up (see above)."""
+    a, b, c, _ = turning
+    first = frames[0]
+    z = _unit(first[b] - first[c])  # the near atom b faces the viewer
+    y = first[a] - first[b]
+    y = _unit(y - (y @ z) * z)
+    x = np.cross(y, z)
+    tilt = np.radians(NEWMAN_TILT)
+    z = np.cos(tilt) * z + np.sin(tilt) * x
+    return Rotation.from_matrix(np.stack([np.cross(y, z), y, z])).as_quat(canonical=True)
+
+
+def chair(frames: np.ndarray, ring: list[int], anchor: int, substituent: int | None) -> np.ndarray:
+    """A ring seen edge-on from CHAIR_TILT above its mean plane at the first frame, `anchor` (the
+    substituted atom) on the right and its `substituent` up (see above)."""
+    first = frames[0]
+    up = _normal(first[ring])
+    if substituent is not None and (first[substituent] - first[anchor]) @ up < 0:
+        up = -up
+    across = max(ring, key=lambda k: np.linalg.norm(first[k] - first[anchor]))
+    x = first[anchor] - first[across]
+    x = _unit(x - (x @ up) * up)
+    z = np.cross(x, up)
+    tilt = np.radians(CHAIR_TILT)
+    z = np.cos(tilt) * z + np.sin(tilt) * up
+    return Rotation.from_matrix(np.stack([x, np.cross(z, x), z])).as_quat(canonical=True)
+
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.linalg.norm(v)
 
 
 def _stacked(frames: np.ndarray, stack: tuple[list[int], list[int], list[int]], at: int) -> np.ndarray:

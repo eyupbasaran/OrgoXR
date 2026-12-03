@@ -20,7 +20,10 @@ script worked out for SN2, now in one run:
    folder; otherwise it stays in the work folder.
 
 A step of kind `scan` has no TS: a relaxed scan along one reacting bond stands for its path, and
-the lesson labels it qualitative (`scan_step`). In a lesson of several steps each step starts on
+the lesson labels it qualitative (`scan_step`).
+
+In a lesson about conformations an irc step turns one dihedral, and no bond changes: a relaxed scan
+of that dihedral finds the TS guess, and the rest runs as for a reaction (`conformation_path`). In a lesson of several steps each step starts on
 the last frame of the one before, so they join without a jump. An irc step after another starts
 there too: that frame, minimized, is its reactant complex, and a geodesic bridge, labelled
 interpolated, joins the frame to the IRC (`path_frames`).
@@ -46,13 +49,15 @@ from . import definitions, gates, lesson, package, structures, xtb
 from .analysis import bonds
 from .animation import align, smooth, timing
 from .animation import segments as encounter
-from .paths import complexes, engine, irc, ts
+from .paths import complexes, conformers, engine, irc, ts
 from .paths import segments as scans
 
 EV_KCAL = 23.060548
 MAX_OFF_LINE = 0.02  # Å a pulled atom may stray from its line: no homing
 SCAN_STEP = 0.05  # Å between the points of a scan step: finer than a TS guess, since its frames come from them
 JUMP = 0.4  # Å: an atom that moves further than this between two scan points has snapped to another conformation
+SETTLED = 0.02 / EV_KCAL  # eV: in a conformation lesson an IRC branch is kept to within this of its minimized end,
+# not 0.3 kcal/mol (`paths.irc.flat`): butane's gauche lies only 0.6 kcal/mol above anti
 WORK = Path("~/orgoxr-runs")  # default work folder: WORK/<definition file name>/build
 
 
@@ -89,6 +94,11 @@ class Setup:
         self.centre = [self.row[n] for n in align.reactive_centre(step, dict(order), molecules)]
         self.weights = timing.visual_weights(self.numbers, self.spectators)
         self.off_line: float | None = None  # how far a scan along a forming bond's line strayed from it, Å
+        self.arrived: gates.Check | None = None  # a conformation step: whether its IRC joins its two conformers
+        if step.dihedral:  # a conformation step: no bond changes, and the middle of b–c, or of its ring, stays still
+            self.turning = tuple(self.row[n] for n in step.dihedral)
+            self.ring = _ring_of(self, self.turning)
+            self.centre = self.ring or [self.turning[1], self.turning[2]]
 
     def matches(self, sp: xtb.SinglePoints, positions: np.ndarray) -> list[str]:
         """The intermediates whose bond graph this geometry has, by Wiberg order and by distance."""
@@ -162,7 +172,7 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
             mode, window, segments = None, None, {}
         else:
             with _timed(section["seconds"], "path"):
-                computed = compute_path(setup, work, section, previous)
+                computed = (conformation_path if step.dihedral else compute_path)(setup, work, section, previous)
             _save(work / f"{step.id}-path.npz", setup, computed.positions, computed.energies, computed.bond_orders,
                   computed.charges, computed.s, computed.ts_index, start_minimum=computed.start_minimum,
                   end_minimum=computed.end_minimum)
@@ -170,6 +180,8 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
                 raw = path_frames(setup, computed, section, previous)
             with _timed(section["seconds"], "smoothing"):
                 smoothed, window = smooth_frames(setup, raw, section)
+                if step.dihedral:
+                    smoothed = _newman(setup, smoothed)
             with _timed(section["seconds"], "segments"):
                 frames[step.id], segments = add_segments(setup, smoothed, section)
             mode = computed.mode
@@ -303,10 +315,10 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
                    start_minimum=branches[first].end.atoms.positions, end_minimum=end_minimum, mode=mode)
 
 
-def _saddle(setup: Setup, guess: Atoms, log: Path) -> tuple[engine.Result, ts.Frequencies, dict | None]:
+def _saddle(setup: Setup, guess: Atoms, log: Path, fmax: float = 0.01) -> tuple[engine.Result, ts.Frequencies, dict | None]:
     """The Sella saddle from `guess`, its frequencies, and, when a second mode was imaginary too (a soft
     group at its own maximum), the record of nudging it off (`paths.ts.refine`)."""
-    saddle = ts.search(guess, setup.level, logfile=f"{log}.log")
+    saddle = ts.search(guess, setup.level, fmax=fmax, logfile=f"{log}.log")
     freqs = ts.frequencies(saddle.atoms, engine.hessian(saddle.atoms, setup.level))
     if freqs.imaginary <= 1:
         return saddle, freqs, None
@@ -371,6 +383,8 @@ def path_frames(setup: Setup, path: IrcPath, report: dict, previous: np.ndarray 
         lowest = sp(minima[side]).energy
         bottom = min(lowest, energies.min())
         tolerance = irc.flat(path.energies[ts_index], bottom)
+        if step.dihedral:
+            tolerance = min(tolerance, SETTLED)
         kept[side] = points[:irc.settled(points, ts_xyz, masses, energies, bottom, tolerance)]
         bridges[side] = np.empty((0, len(numbers), 3))
         if energies[len(kept[side]) - 1] - lowest > tolerance and not (side == "reactant" and previous is not None):
@@ -607,6 +621,108 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
                              interpolated=np.zeros(len(positions), dtype=bool))
 
 
+def conformation_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | None = None) -> IrcPath:
+    """Pipeline stages 3–5 for a step that turns a dihedral, in a lesson about conformations: no bond
+    forms or breaks.
+
+    The conformers are those the definition names by dihedrals, each the embedded one closest to its
+    values, minimized (`paths.conformers.build`). The lesson's first step starts on its first conformer;
+    a later one on the last frame of the step before, minimized. A relaxed scan turns the step's
+    dihedral from there to its value in the next conformer, the short way round
+    (`paths.conformers.turn`), and its highest point is the TS guess: an eclipsed conformation, or the
+    half-chair. Then the saddle search and the IRC both ways, as for a reaction. A relaxed scan alone
+    would not do as the path: in the chair flip it climbs to the half-chair and then drops 5 kcal/mol
+    between two points, into the twist-boat. The IRC branch whose end turns the dihedral closest to the
+    next conformer's value leads there, and both ends, minimized, must keep the dihedrals their
+    conformers name: the step's check."""
+    step, numbers, level = setup.step, setup.numbers, setup.level
+    quad = setup.turning
+    found: dict[str, conformers.Conformer] = {}
+    for key in ([step.source] if previous is None else []) + [step.target]:
+        try:
+            found[key] = conformers.build(setup.topology[key], _named(setup, key), level)
+        except ValueError as exc:
+            raise BuildError(f"step {step.id}, {key}: {exc}") from exc
+    start = (found[step.source].atoms if previous is None
+             else engine.minimize(Atoms(numbers=numbers, positions=np.asarray(previous, dtype=float)), level).atoms)
+    e_ref = start.get_potential_energy()
+    report["conformers"] = {key: {"embedding": c.picked, "embedded_deg": c.embedded, "minimized_deg": c.minimized,
+                                  "converged": c.converged, "steps": c.steps,
+                                  "energy_kcal": round(float((c.atoms.get_potential_energy() - e_ref) * EV_KCAL), 2)}
+                            for key, c in found.items()}
+    goal = conformers.dihedral(found[step.target].atoms.positions, *quad)
+    scan = conformers.turn(start, quad, goal, setup.graphs[step.source], level)
+    peak = int(np.argmax(scan.energies))
+    if not 0 < peak < len(scan.energies) - 1:
+        raise BuildError(f"step {step.id}: turning the dihedral from {step.source} to {step.target} meets no barrier")
+    saddle, freqs, refined = _saddle(setup, Atoms(numbers=numbers, positions=scan.points[peak]), work / f"{step.id}-ts",
+                                     conformers.SADDLE_FMAX)
+    mode = conformers.mode_check(saddle.atoms.positions, freqs, quad)
+    report["ts"] = {"scan_points": len(scan.angles), "scan_peak_deg": round(float(scan.angles[peak]), 2),
+                    "scan_kcal": [round(float((e - e_ref) * EV_KCAL), 2) for e in scan.energies],
+                    "converged": saddle.converged, "steps": saddle.steps,
+                    "imaginary_cm1": [round(v, 1) for v in mode.imaginary], "dihedral_overlap": round(mode.overlap, 3),
+                    "dihedral_deg": round(conformers.dihedral(saddle.atoms.positions, *quad), 1),
+                    "barrier_from_start_kcal": round((saddle.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
+    if refined:
+        report["ts"]["refined"] = refined
+
+    branches = irc.follow(saddle.atoms, level, logfile=str(work / f"{step.id}-irc.log"))
+    turned = {name: conformers.dihedral(branch.end.atoms.positions, *quad) for name, branch in branches.items()}
+    last = min(turned, key=lambda name: (abs(conformers.difference(goal, turned[name])), name))
+    first = "reverse" if last == "forward" else "forward"
+    report["irc"] = {name: {"points": len(branch.positions), "converged": branch.converged, "stalled": branch.stalled,
+                            "end_deg": round(turned[name], 1),
+                            "end_kcal": round(float((branch.end.atoms.get_potential_energy() - e_ref) * EV_KCAL), 2)}
+                     for name, branch in branches.items()}
+    reached = {key: [(value[:4], value[4], conformers.dihedral(branches[name].end.atoms.positions,
+                                                                *(setup.row[n] for n in value[:4])))
+                     for value in setup.defn.intermediates[key].dihedrals]
+               for name, key in ((first, step.source), (last, step.target))}
+    setup.arrived = gates.Check(
+        f"the IRC runs from {step.source} to {step.target}: its ends, minimized, keep the named dihedrals",
+        all(abs(conformers.difference(value, got)) <= conformers.TOLERANCE for values in reached.values()
+            for _, value, got in values),
+        "; ".join(f"{key}: " + ", ".join(f"{'-'.join(map(str, q))} {got:.1f} deg (named {value:.0f})" for q, value, got in values)
+                  for key, values in reached.items()))
+    positions, ts_index = irc.join(branches, saddle.atoms, first)
+    sp = xtb.SinglePoints(numbers, level)
+    points = [sp(p) for p in positions]
+    return IrcPath(positions=positions, energies=np.array([p.energy for p in points]),
+                   bond_orders=np.array([p.bond_orders for p in points]).astype(np.float32),
+                   charges=np.array([p.charges for p in points]).astype(np.float32),
+                   s=timing.irc_coordinate(positions, saddle.atoms.get_masses(), ts_index), ts_index=ts_index,
+                   start_minimum=branches[first].end.atoms.positions, end_minimum=branches[last].end.atoms.positions,
+                   mode=mode)
+
+
+def _named(setup: Setup, key: str) -> list[tuple[tuple[int, ...], float]]:
+    """The dihedrals an intermediate's conformation is named by, as (rows, degrees)."""
+    return [(tuple(setup.row[n] for n in value[:4]), value[4]) for value in setup.defn.intermediates[key].dihedrals]
+
+
+def _newman(setup: Setup, frames: lesson.StepFrames) -> lesson.StepFrames:
+    """A step that turns a dihedral about an open chain (butane's C2–C3), its frames moved rigidly so
+    that b's side stays still and only the far side turns, as in a Newman projection; the middle of
+    b–c stays at the origin. Rigid motions change no energy, so only the positions change; the first
+    frame keeps its place, where the step before ended. A ring keeps the alignment it has."""
+    if setup.ring:
+        return frames
+    near = conformers.side(setup.graphs[setup.step.source], setup.turning[1], setup.turning[2])
+    held = align.pin(align.held(frames.positions.astype(float), setup.masses, sorted(near)), setup.centre)
+    held[0] = frames.positions[0]
+    return replace(frames, positions=held.astype(np.float32))
+
+
+def _ring_of(setup: Setup, quad: tuple[int, ...]) -> list[int]:
+    """The rows of the smallest ring that holds the bond b–c, or none when b–c lies in no ring."""
+    mol = setup.topology[setup.step.source]
+    rings = [sorted(setup.row[mol.GetAtomWithIdx(k).GetAtomMapNum()] for k in ring)
+             for ring in mol.GetRingInfo().AtomRings()]
+    holding = [ring for ring in rings if {quad[1], quad[2]} <= set(ring)]
+    return min(holding, key=len) if holding else []
+
+
 def _bridged(setup: Setup, points: np.ndarray, report: dict) -> np.ndarray:
     """A scan's points, with geodesic images between any two where an atom jumps further than JUMP: a
     methyl snapping round by 60° as the scan relaxes. A straight line between the two would squeeze its
@@ -638,12 +754,19 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
     expected = {key: {**setup.defn.intermediates[key].expected_cip,
                       **structures.bond_labels(setup.defn.intermediates[key].mol)} for key in found}
     arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow")]
+    if mode is None:
+        saddle = gates.Check("gate 2, transition state: none in a scan step", True,
+                             "a relaxed scan stands for the path, and the lesson labels the step qualitative")
+    elif step.dihedral:  # no bond changes: the mode turns the molecule, and the IRC's ends are checked below
+        saddle = gates.Check("gate 2, transition state: one imaginary mode", mode.passed,
+                             f"imaginary {', '.join(f'{v:.1f}' for v in mode.imaginary) or 'none'} cm-1; "
+                             f"overlap with the turning dihedral {mode.overlap:.3f}")
+    else:
+        saddle = gates.transition_state(mode.imaginary, mode.overlap, mode.passed,
+                                        {f"{setup.maps[i]}-{setup.maps[j]}": rate for (i, j), rate in mode.rates.items()})
     checks = [
         gates.topology(setup.graphs[step.source], setup.graphs[step.target], frames.bond_orders, numbers, positions),
-        gates.transition_state(mode.imaginary, mode.overlap, mode.passed,
-                               {f"{setup.maps[i]}-{setup.maps[j]}": rate for (i, j), rate in mode.rates.items()})
-        if mode else gates.Check("gate 2, transition state: none in a scan step", True,
-                                 "a relaxed scan stands for the path, and the lesson labels the step qualitative"),
+        saddle,
         gates.stereo(expected, found),
         gates.contact(numbers, positions, setup.graphs[step.source] | setup.graphs[step.target]),
         gates.steps(positions),
@@ -651,6 +774,8 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
         gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays["energy"],
                       entry["ts_frame"]),
     ]
+    if setup.arrived is not None:  # a conformation step: its IRC joins its two conformers
+        checks.append(setup.arrived)
     if (off := setup.off_line) is not None:  # a scan along the line of a forming bond: no homing, as in an approach
         checks.append(gates.Check("no homing: the scanned molecule stays on its line", off <= MAX_OFF_LINE,
                                   f"largest step off the line {off:.4f} A"))

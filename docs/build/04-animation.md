@@ -156,13 +156,14 @@ Radii and bond visibility interpolate over 0.4 s with ease-in-out. This is a UI 
   - then turn so that the rest of the molecule sits above the reacting bonds;
   - a step with an anti-periplanar hint (E2) faces that H–C–C–Br plane at the TS instead, side-on, with the core's largest axis in the plane horizontal: the hydrogen and the bromine then show on opposite sides of the forming π bond. The Newman moment along C2–C3 (§7) is a camera move still to come;
   - a cycloaddition (two bonds forming between two molecules) is shown side-on at the TS: the larger molecule (the diene) below, the smaller (the dienophile) above, the line between the diene's two reacting atoms horizontal, so both new bonds stand side by side. The dienophile's substituents face the viewer, so in the endo adduct its anhydride sits over the diene's C2=C3, both in front, with the CH₂ bridge behind. The view looks up at the pair by 15°, which keeps the forming bonds clear of the dienophile; in passthrough the stage sits below the eyes, so the user sees it nearly side-on. Chosen by eye in the client from tilts of 30° below to 45° above, from both sides; the "incoming group on the left" rule does not apply;
+  - a step that turns a dihedral (a conformation lesson) has views of its own. About an open chain (butane's C2–C3) the view looks along the bond, the Newman projection: the near carbon in front, its methyl straight up, turned 20° aside so the far carbon shows. The frames keep the near side still, so only the far side turns. In a ring (the chair flip) the ring is seen edge-on from 20° above, the substituted carbon on the right with its substituent up;
   - the definition can override it per step (planned; the definition format has no field for it yet);
   - on SN2, a strictly side-on view stacks the carbon's three substituents near one vertical line at the TS, so two partly overlap on screen. A small tilt about the vertical axis is a candidate for the Friday review ([B2.1](spikes/b21-smoothing.md)).
 - **Placement in MR:**
   - 0.5–0.6 m ahead, centred just above the desk, about 20 cm below eye height (*start*, tuned in S09);
   - the plane of motion faces the user;
   - rotation is always free — the default view is a starting point, never a lock.
-- **Conformer:** always the IRC-connected one, labelled "reactive conformer" (e.g., anti-periplanar for E2). A different global minimum only appears in a separate, labelled dihedral-scan pre-step.
+- **Conformer:** always the IRC-connected one, labelled "reactive conformer" (e.g., anti-periplanar for E2). A different global minimum only appears in a separate, labelled dihedral-scan pre-step. The conformation lessons (C1, C2) are made of such steps: irc steps that turn one dihedral, each TS found from a relaxed scan of it.
 
 ## 7. Choreography by reaction
 

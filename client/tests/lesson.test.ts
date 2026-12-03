@@ -144,6 +144,33 @@ describe('lesson package', () => {
     });
   });
 
+  it('decodes the butane rotation: three irc steps that turn C1–C2–C3–C4, joined end to start', () => {
+    const lesson = fixture('c1-butane');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.frames, step.atoms, step.manifest.dihedral]))
+      .toEqual([['irc', 150, 14, [0, 1, 2, 3]], ['irc', 150, 14, [0, 1, 2, 3]], ['irc', 150, 14, [0, 1, 2, 3]]]);
+    expect(lesson.steps.every((step) => step.manifest.bonds.every((bond) => bond.role === 'spectator'))).toBe(true);
+    expect(lesson.steps.map((step) => step.manifest.arrows.length)).toEqual([0, 0, 0]);
+    expect(lesson.manifest.intermediates.map((inter) => inter.name)).toEqual(['anti', 'gauche', 'gauche', 'anti']);
+    const size = 14 * 3;
+    lesson.steps.slice(1).forEach((step, k) => {
+      expect(Array.from(step.positions.subarray(0, size))).toEqual(Array.from(lesson.steps[k].positions.subarray(149 * size)));
+    });
+    const [, syn] = lesson.steps;
+    expect(syn.energy[syn.manifest.ts_frame!]).toBeGreaterThan(4); // both methyls eclipsed
+  });
+
+  it('decodes the chair flip: two irc steps through a twist-boat', () => {
+    const lesson = fixture('c2-chair-flip');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.frames, step.atoms, step.manifest.dihedral]))
+      .toEqual([['irc', 150, 21, [5, 0, 1, 2]], ['irc', 150, 21, [2, 3, 4, 5]]]);
+    expect(lesson.manifest.intermediates.map((inter) => inter.name))
+      .toEqual(['chair, methyl axial', 'twist-boat', 'chair, methyl equatorial']);
+    const [first, second] = lesson.steps;
+    expect(second.manifest.segments.map((piece) => [piece.start, piece.end, piece.interpolated]))
+      .toEqual([[0, 4, true], [5, 149, false]]); // a short bridge from the first step's end onto the second IRC
+    expect(second.energy[149]).toBeLessThan(first.energy[0]); // the equatorial chair lies lower
+  });
+
   it('refuses another major schema version', () => {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
     expect(() => decode({ ...manifest, schema: 'orgoxr.lesson/0.1.0' }, new ArrayBuffer(0))).toThrow(/unsupported/);

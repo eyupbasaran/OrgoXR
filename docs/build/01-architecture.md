@@ -53,6 +53,7 @@ pipeline/
       complexes.py      reactant and product complexes placed on the TS hints; E2's anti-periplanar conformer
       ts.py             TS guess (relaxed scan or fixed lengths); Sella saddle search; frequency check
       irc.py            IRC both directions; endpoint optimization
+      conformers.py     conformers named by dihedrals; relaxed dihedral scans, the TS guess of a conformation step
       scan.py           relaxed constrained scans for barrierless steps
       segments.py       geodesic bridges; approach and departure scans, one molecule or several at once
     analysis/
@@ -63,7 +64,7 @@ pipeline/
       align.py          relabel equivalent hydrogens; remove global rotation and translation; pin the centre
       timing.py         IRC coordinate and visual arc length; time warping, holds
       smooth.py         resampling to 150 frames; smoothing
-      view.py           preferred viewing orientation per step
+      view.py           preferred viewing orientation per step; Newman and chair views for conformation steps
       curves.py         curved-arrow anchors and Bézier shape; the bulge side, chosen at the TS
       segments.py       approach and departure: which molecules are pulled along which lines; scan points to frames
     depiction.py        2D layout shared by every intermediate; wedges; base SVG per step

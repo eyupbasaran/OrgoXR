@@ -4,7 +4,9 @@
 for chemical inconsistencies the schema cannot see: unmapped atoms, charge or
 hydrogen balance, bond changes that the hints do not declare, CIP labels that
 disagree with RDKit, arrows that point at the wrong things, and arrow sets that
-do not turn a step's first intermediate into its second.
+do not turn a step's first intermediate into its second. A lesson about
+conformations names each conformer by dihedrals, and each step turns one of them;
+`check` makes sure those dihedrals run along bonds, and that no bond changes.
 """
 
 from __future__ import annotations
@@ -39,6 +41,14 @@ class Intermediate:
     smiles: str
     mol: Chem.Mol
     expected_cip: dict[int, str]
+    dihedrals: tuple[tuple[int, int, int, int, float], ...] = ()  # the conformation: (a, b, c, d, degrees)
+
+    def dihedral(self, atoms: tuple[int, ...]) -> float | None:
+        """The value this conformer declares for the dihedral a–b–c–d (or d–c–b–a), if any."""
+        for *quad, value in self.dihedrals:
+            if tuple(quad) in (tuple(atoms), tuple(atoms)[::-1]):
+                return float(value)
+        return None
 
 
 @dataclass(frozen=True)
@@ -55,6 +65,7 @@ class Step:
     approach: bool
     departure: bool
     attack_angle: tuple = ()  # (nucleophile, centre, reference, degrees), or empty
+    dihedral: tuple[int, ...] = ()  # (a, b, c, d) a conformation step turns, or empty
 
 
 @dataclass(frozen=True)
@@ -104,7 +115,8 @@ def _build(raw: dict) -> ReactionDefinition:
         except ValueError as exc:
             raise DefinitionError(f"intermediate {key}: {exc}") from None
         cip = {int(k): v for k, v in (item.get("cip") or {}).items()}
-        intermediates[key] = Intermediate(key, item["name"], item["smiles"], mol, cip)
+        dihedrals = tuple((*map(int, value[:4]), float(value[4])) for value in item.get("dihedrals") or ())
+        intermediates[key] = Intermediate(key, item["name"], item["smiles"], mol, cip, dihedrals)
     steps = []
     for item in raw["steps"]:
         hints = item.get("hints") or {}
@@ -113,7 +125,7 @@ def _build(raw: dict) -> ReactionDefinition:
             forming=_pairs(hints.get("forming")), breaking=_pairs(hints.get("breaking")),
             collinear=tuple(hints.get("collinear") or ()), anti_periplanar=tuple(hints.get("anti_periplanar") or ()),
             arrows=tuple(item.get("arrows") or ()), approach=item.get("approach", False), departure=item.get("departure", False),
-            attack_angle=tuple(hints.get("attack_angle") or ()),
+            attack_angle=tuple(hints.get("attack_angle") or ()), dihedral=tuple(hints.get("dihedral") or ()),
         ))
     return ReactionDefinition(
         id=raw["id"], module=raw["module"], title=raw["title"], solvent=raw.get("solvent"),
@@ -158,6 +170,7 @@ def check(defn: ReactionDefinition) -> list[str]:
             problems.append(f"{key}: map numbers used twice: {dupes}")
         if (charge := structures.formal_charge(inter.mol)) != defn.charge:
             problems.append(f"{key}: total formal charge is {charge:+d}, but the definition says {defn.charge:+d}")
+        problems.extend(f"{key}: {p}" for p in _check_dihedrals(inter.dihedrals, structures.bonds(inter.mol)))
         labels = structures.cip_labels(inter.mol)
         for number, expected in sorted(inter.expected_cip.items()):
             if labels.get(number) != expected:
@@ -201,8 +214,10 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
         problems.append(f"{where}: the hydrogen count changes on atoms {moved}; give the moving hydrogens their own map numbers")
 
     known = set(structures.atom_maps(before_mol))
+    if step.dihedral:
+        problems.extend(_check_turn(defn, step, before, after))
     for name, atoms in (("collinear", step.collinear), ("anti_periplanar", step.anti_periplanar),
-                        ("attack_angle", step.attack_angle[:3])):
+                        ("attack_angle", step.attack_angle[:3]), ("dihedral", step.dihedral)):
         if unknown := [n for n in atoms if n not in known]:
             problems.append(f"{where}: hints.{name} uses unknown atoms {unknown}")
     sites = [f"{where}, arrow {index}: {p}" for index, arrow in enumerate(step.arrows, 1)
@@ -210,6 +225,33 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
     problems.extend(sites)
     if step.arrows and not sites and step.kind != "summary" and not problems:
         problems.extend(f"{where}, arrows: {p}" for p in _bookkeeping(defn, step))
+    return problems
+
+
+def _check_dihedrals(dihedrals, graph: set[Pair]) -> list[str]:
+    """Each declared dihedral runs along three bonds, a–b, b–c and c–d."""
+    return [f"dihedral {list(quad)} does not run along bonds"
+            for *quad, _ in dihedrals if not _chain(quad, graph)]
+
+
+def _chain(quad, graph: set[Pair]) -> bool:
+    return len(set(quad)) == 4 and all(frozenset(pair) in graph for pair in zip(quad, quad[1:]))
+
+
+def _check_turn(defn: ReactionDefinition, step: Step, before: set[Pair], after: set[Pair]) -> list[str]:
+    """A step that turns a dihedral is an irc step, changes no bond, and goes to a conformer that declares
+    a value for that dihedral; the first step starts from one that declares its conformation."""
+    where, problems = f"step {step.id}", []
+    if step.kind != "irc":
+        problems.append(f"{where}: a step that turns a dihedral is an irc step")
+    if before != after or step.forming or step.breaking:
+        problems.append(f"{where}: a step that turns a dihedral changes no bond")
+    if not _chain(step.dihedral, before):
+        problems.append(f"{where}: hints.dihedral {list(step.dihedral)} does not run along bonds")
+    if defn.intermediates[step.target].dihedral(step.dihedral) is None:
+        problems.append(f"{where}: {step.target} declares no value for the dihedral {list(step.dihedral)}")
+    if step is defn.steps[0] and not defn.intermediates[step.source].dihedrals:
+        problems.append(f"{where}: {step.source} declares no dihedrals, so its conformation is not known")
     return problems
 
 
