@@ -6,6 +6,10 @@ order, the same in every step. The time map, the default view and the shape of
 the arrows are worked out here, from the frames, and so is the 2D depiction,
 from the definition. What is not computed yet stays out of the lesson: ambient
 occlusion and density.
+
+A stereochemistry lesson's static steps are its isomers, already laid out in the
+view frame (`orgoxr.stereo`); the manifest's `stereo` says how they relate, from
+the definition alone (`relations`).
 """
 
 from __future__ import annotations
@@ -78,6 +82,7 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference, numbers)
         steps.append(entry)
     drawing = depiction.depict(defn)
+    still = {"stereo": _stereo(defn, frames, maps)} if all(step.kind == "static" for step in defn.steps) else {}
     manifest = {
         "schema": SCHEMA,
         "id": defn.id,
@@ -95,8 +100,42 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         "steps": steps,
         "depiction_2d": {"size": drawing.size, "coords": {key: drawing.coords for key in defn.intermediates},
                          "stereo": drawing.stereo, "base_svg": drawing.base_svg},
+        **still,
     }
     return Lesson(manifest, arrays)
+
+
+def _stereo(defn: definitions.ReactionDefinition, frames: dict[str, StepFrames], maps: list[int]) -> dict:
+    """How the isomers of a stereochemistry lesson relate; their double bonds' E/Z; and the mirror planes,
+    x = constant in the view frame, between an isomer and the one before it that it mirrors."""
+    keys = [step.source for step in defn.steps]
+    pairs, chiral = relations(defn, keys)
+    row = {number: i for i, number in enumerate(maps)}
+    double = {key: [{"atoms": [row[a], row[b]], "label": label}
+                    for (a, b), label in sorted(structures.bond_labels(defn.intermediates[key].mol).items())]
+              for key in keys}
+    mirrors = []
+    for before, after in zip(defn.steps, defn.steps[1:]):
+        a, b = frames[before.id].positions[0].astype(float), frames[after.id].positions[0].astype(float)
+        plane = float(np.mean(a[:, 0] + b[:, 0]) / 2)
+        if np.abs(b - a * [-1.0, 1.0, 1.0] - [2 * plane, 0.0, 0.0]).max() < 1e-3:
+            mirrors.append({"between": [before.source, after.source], "x": round(plane, 4) + 0.0})
+    return {"relations": pairs, "chiral": chiral, "double_bonds": {key: found for key, found in double.items() if found},
+            "mirrors": mirrors}
+
+
+def relations(defn: definitions.ReactionDefinition, keys: list[str]) -> tuple[list[dict], dict[str, bool]]:
+    """How each pair of the isomers `keys` relate (enantiomers when one is the other's mirror image,
+    otherwise diastereomers), and whether each is chiral: an isomer with stereocentres that is its own
+    mirror image is meso."""
+    own = {key: structures.canonical(defn.intermediates[key].mol) for key in keys}
+    mirror = {key: structures.canonical(defn.intermediates[key].mol, mirror=True) for key in keys}
+    pairs = []
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            kind = "identical" if own[a] == own[b] else "enantiomers" if mirror[a] == own[b] else "diastereomers"
+            pairs.append({"between": [a, b], "relation": kind})
+    return pairs, {key: own[key] != mirror[key] for key in keys}
 
 
 def _intermediate(inter: definitions.Intermediate, mol, maps: list[int]) -> dict:
@@ -129,7 +168,10 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
 
     turning = [row[n] for n in step.dihedral]  # a conformation step: the dihedral it turns
     ring = _ring(numbered[step.source], turning, row) if turning else []
-    focus = _focus(atoms, pairs, roles, ring or turning)
+    centres = ([row[n] for n in structures.cip_labels(numbered[step.source])]
+               + [row[n] for pair in structures.bond_labels(numbered[step.source]) for n in pair]
+               if step.kind == "static" else [])  # an isomer: its stereocentres and stereogenic double bonds
+    focus = _focus(atoms, pairs, roles, ring or turning or centres)
     orders = np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1)
     changing = [k for k, r in enumerate(roles) if r != "spectator"]
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
@@ -140,7 +182,9 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     if joined:
         smaller = next(m for m in structures.fragments(numbered[step.source]) if joined[0][1] in m)
         stack = ([row[a] for a, _ in joined], [row[b] for _, b in joined], sorted(row[n] for n in smaller))
-    if turning:
+    if step.kind == "static":
+        quaternion = np.array([0.0, 0.0, 0.0, 1.0])  # the isomers are laid out in the view frame already
+    elif turning:
         quaternion = (view.chair(frames.positions, ring, *_substituted(numbered[step.source], ring, row)) if ring
                       else view.newman(frames.positions, turning))
     else:
@@ -170,7 +214,8 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         "positions": frames.positions.astype("<f4"),
         "energy": ((frames.energies - reference) * EV_KCAL).astype("<f4"),
         "s": frames.s.astype("<f4"),
-        "t": timing.time_map(orders[:, changing], frames=frames.positions.astype(float), path=paced).astype("<f4"),
+        "t": (np.zeros(1) if count == 1
+              else timing.time_map(orders[:, changing], frames=frames.positions.astype(float), path=paced)).astype("<f4"),
         "bond_orders": orders.astype("<f2"),
         "charges": frames.charges.astype("<f2"),
     }

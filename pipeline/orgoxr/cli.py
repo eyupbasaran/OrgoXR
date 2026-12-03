@@ -84,7 +84,10 @@ def _build(path: str, out: str | None, work: str | None) -> int:
         for check in checks:
             print(f"{'PASS' if check.passed else 'FAIL'}  {key}: {check.name}: {check.detail}")
     for step_id, section in result.report["steps"].items():
-        print(f"{step_id}: " + ", ".join(f"{stage} {seconds} s" for stage, seconds in section["seconds"].items()))
+        if "seconds" in section:  # the isomers of a stereochemistry lesson are timed together
+            print(f"{step_id}: " + ", ".join(f"{stage} {seconds} s" for stage, seconds in section["seconds"].items()))
+    if isinstance(result.report.get("seconds"), (int, float)):
+        print(f"isomers: {result.report['seconds']} s")
     if result.package:
         print(f"package written to {result.package}")
     else:

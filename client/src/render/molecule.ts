@@ -2,7 +2,8 @@
 //
 // - Atoms: instanced spheres with an inverted-hull outline.
 // - Bonds that stay the same: split cylinders, each half in its atom's colour, never driven by
-//   the bond order, so they cannot flicker.
+//   the bond order, so they cannot flicker. A double or triple bond adds thinner sticks beside the
+//   first, on the side of a neighbouring atom, as a skeletal formula draws it.
 // - Bonds that change: floor(b) solid cylinders plus one dashed cylinder for the fraction
 //   f = b − floor(b). The dashes fill as f grows (duty (f − 0.1)/0.8) and grow from nothing in
 //   radius between f = 0.1 and 0.2. Forming and breaking bonds lean 40% towards the arrow colour.
@@ -17,6 +18,8 @@ import { ARROW, BOND_RADIUS, ELEMENT_COLOURS, OUTLINE, atomRadius } from './pale
 const DASHES = 6;
 const OUTLINE_WIDTH = 0.035; // Å
 const TINT = 0.4;
+const BESIDE = 0.3; // Å between the sticks of a double or triple bond
+const THIN = 0.6; // of the bond radius, for the extra sticks
 
 const Y = new Vector3(0, 1, 0);
 const UPRIGHT = new Quaternion();
@@ -35,6 +38,8 @@ const side = new Vector3();
 const start = new Vector3();
 const end = new Vector3();
 const FRONT = new Vector3(0, 0, 1);
+const across = new Vector3();
+const shift = new Vector3();
 
 export class MoleculeView {
   readonly group = new Group();
@@ -43,6 +48,7 @@ export class MoleculeView {
   private readonly sticks: InstancedMesh;
   private readonly radii: number[];
   private readonly slots: number[]; // first stick instance of each bond
+  private readonly beside: number[]; // a spectator bond's neighbouring atom, which sets the side its extra sticks go, or -1
 
   constructor(private readonly step: Step, elements: string[]) {
     const sphere = new SphereGeometry(1, 40, 28);
@@ -58,8 +64,14 @@ export class MoleculeView {
     let capacity = 0;
     for (const bond of bonds) {
       this.slots.push(capacity);
-      capacity += bond.role === 'spectator' ? 2 : 2 + DASHES;
+      capacity += bond.role === 'spectator' ? 2 * Math.max(bond.order_start, 1) : 2 + DASHES;
     }
+    this.beside = bonds.map((bond) => {
+      if (bond.role !== 'spectator' || bond.order_start < 2) return -1;
+      const [i, j] = bond.atoms;
+      const next = bonds.find((other) => other !== bond && (other.atoms.includes(i) || other.atoms.includes(j)));
+      return next ? next.atoms.find((atom) => atom !== i && atom !== j) ?? -1 : -1;
+    });
     this.sticks = new InstancedMesh(new CylinderGeometry(1, 1, 1, 20, 1, true),
       new MeshStandardMaterial({ roughness: 0.45, metalness: 0 }), capacity);
     const arrow = new Color(ARROW);
@@ -68,7 +80,13 @@ export class MoleculeView {
       const slot = this.slots[k];
       this.sticks.setColorAt(slot, colours[i]);
       this.sticks.setColorAt(slot + 1, colours[j]);
-      if (bond.role === 'spectator') return;
+      if (bond.role === 'spectator') {
+        for (let extra = 1; extra < bond.order_start; extra++) {
+          this.sticks.setColorAt(slot + 2 * extra, colours[i]);
+          this.sticks.setColorAt(slot + 2 * extra + 1, colours[j]);
+        }
+        return;
+      }
       for (let d = 0; d < DASHES; d++) {
         const base = d < DASHES / 2 ? colours[i] : colours[j];
         this.sticks.setColorAt(slot + 2 + d, base.clone().lerp(arrow, TINT));
@@ -97,6 +115,7 @@ export class MoleculeView {
       if (bond.role === 'spectator') {
         this.cylinder(slot, a, mid, BOND_RADIUS);
         this.cylinder(slot + 1, mid, b, BOND_RADIUS);
+        if (bond.order_start >= 2) this.extraSticks(slot, k, bond.order_start, positions);
         return;
       }
       const order = sampleSeries(this.step.bondOrders, bonds.length, k, frame);
@@ -129,6 +148,27 @@ export class MoleculeView {
     this.atoms.instanceMatrix.needsUpdate = true;
     this.outlines.instanceMatrix.needsUpdate = true;
     this.sticks.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The second and third sticks of a double or triple bond (a, b and mid set by `update`): beside the
+   * first, towards a neighbouring atom's side (a skeletal formula's inner line), or across the view. */
+  private extraSticks(slot: number, k: number, order: number, positions: Float32Array): void {
+    along.subVectors(b, a).normalize();
+    if (this.beside[k] >= 0) across.fromArray(positions, 3 * this.beside[k]).sub(mid);
+    else across.copy(FRONT).cross(along);
+    across.addScaledVector(along, -across.dot(along));
+    if (across.lengthSq() < 1e-8) across.copy(FRONT).cross(along);
+    across.normalize();
+    for (let extra = 1; extra < order; extra++) {
+      const sign = order === 3 ? (extra === 1 ? 1 : -1) : 1;
+      shift.copy(across).multiplyScalar(sign * BESIDE * (order === 3 ? 1.1 : 1));
+      start.copy(a).add(shift).addScaledVector(along, 0.18);
+      end.copy(b).add(shift).addScaledVector(along, -0.18);
+      centre.addVectors(start, end).multiplyScalar(0.5); // cylinder() reuses centre: copy the midpoint first
+      side.copy(centre);
+      this.cylinder(slot + 2 * extra, start, side, BOND_RADIUS * THIN);
+      this.cylinder(slot + 2 * extra + 1, side, end, BOND_RADIUS * THIN);
+    }
   }
 
   private cylinder(slot: number, from: Vector3, to: Vector3, radius: number): void {

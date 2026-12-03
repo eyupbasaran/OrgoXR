@@ -1,7 +1,15 @@
 // The desktop controls over the 3D view: play, speed, a time slider over the whole lesson, and the
 // button that enters mixed reality where the browser supports it. Keys: space plays and pauses, the
-// arrow keys step a frame (across steps), 1–4 pick a speed.
+// arrow keys step a frame (across steps), 1–4 pick a speed. A stereochemistry lesson does not play, so
+// it has no controls. The lesson menu lists every lesson, grouped by module.
 import { SPEEDS, type LessonTimeline } from '../lesson/timeline';
+
+/** The menu's groups, in the order the course takes them, by the lesson's module (C1, S, R7a). */
+const GROUPS: [string, (module: string) => boolean][] = [
+  ['Conformations', (module) => module.startsWith('C')],
+  ['Stereochemistry', (module) => module.startsWith('S')],
+  ['Reactions', (module) => module.startsWith('R')],
+];
 
 export class Overlay {
   private readonly play = document.querySelector<HTMLButtonElement>('#play')!;
@@ -11,9 +19,13 @@ export class Overlay {
   private dragging = false;
   private shown = '';
 
-  constructor(private readonly timeline: LessonTimeline, title: string, subtitle: string) {
+  constructor(private readonly timeline: LessonTimeline | null, title: string, subtitle: string) {
     document.querySelector('#lesson-title')!.textContent = title;
     document.querySelector('#lesson-subtitle')!.textContent = subtitle;
+    if (!timeline) {
+      document.querySelector<HTMLElement>('.controls')!.hidden = true;
+      return;
+    }
     this.play.addEventListener('click', () => (timeline.playing = !timeline.playing));
     const group = document.querySelector('#speeds')!;
     for (const speed of SPEEDS) {
@@ -32,21 +44,27 @@ export class Overlay {
     window.addEventListener('keydown', (event) => this.key(event));
   }
 
-  /** Links to every lesson in lessons/index.json, written by `npm run lessons`; none when there is only one. */
+  /** A menu of every lesson in lessons/index.json, written by `npm run lessons`, grouped by module;
+   * none when there is only one. Choosing one opens it. */
   async listLessons(current: string): Promise<void> {
     const nav = document.querySelector<HTMLElement>('#lessons')!;
     const response = await fetch('lessons/index.json').catch(() => undefined);
     if (!response?.ok) return;
-    const lessons: { id: string; title: string }[] = await response.json();
+    const lessons: { id: string; title: string; module?: string }[] = await response.json();
     if (lessons.length < 2) return;
-    for (const { id, title } of lessons) {
-      const link = document.createElement('a');
-      link.href = `?lesson=${encodeURIComponent(id)}`;
-      link.textContent = title.split(':')[0]; // "E2: (S)-2-bromobutane + ethoxide" -> "E2"
-      link.title = title;
-      if (id === current) link.setAttribute('aria-current', 'page');
-      nav.append(link);
+    const menu = document.createElement('select');
+    menu.setAttribute('aria-label', 'Lesson');
+    for (const [name, test] of GROUPS) {
+      const group = document.createElement('optgroup');
+      group.label = name;
+      for (const { id, title } of lessons.filter((lesson) => test(lesson.module ?? lesson.id.toUpperCase()))) {
+        const option = new Option(title, id, false, id === current);
+        group.append(option);
+      }
+      if (group.children.length) menu.append(group);
     }
+    menu.addEventListener('change', () => (window.location.search = `?lesson=${encodeURIComponent(menu.value)}`));
+    nav.append(menu);
     nav.hidden = false;
   }
 
@@ -59,6 +77,7 @@ export class Overlay {
 
   update(): void {
     const { timeline } = this;
+    if (!timeline) return;
     if (!this.dragging) this.scrub.value = String(Math.round((timeline.time / timeline.duration) * 1000));
     const state = `${timeline.playing}/${timeline.speed}/${timeline.time.toFixed(2)}`;
     if (state === this.shown) return;
@@ -70,6 +89,7 @@ export class Overlay {
 
   private key(event: KeyboardEvent): void {
     const { timeline } = this;
+    if (!timeline) return;
     if (event.code === 'Space') {
       timeline.playing = !timeline.playing;
       event.preventDefault();

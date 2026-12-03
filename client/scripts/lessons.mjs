@@ -17,5 +17,8 @@ for (const lesson of readdirSync(fixtures)) {
 const index = readdirSync(lessons)
   .filter((lesson) => existsSync(join(lessons, lesson, 'manifest.json')))
   .sort()
-  .map((lesson) => ({ id: lesson, title: JSON.parse(readFileSync(join(lessons, lesson, 'manifest.json'), 'utf8')).title }));
+  .map((lesson) => {
+    const { title, module } = JSON.parse(readFileSync(join(lessons, lesson, 'manifest.json'), 'utf8'));
+    return { id: lesson, title, module };
+  });
 writeFileSync(join(lessons, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);

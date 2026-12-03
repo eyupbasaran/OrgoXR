@@ -141,3 +141,23 @@ def test_conformers_and_the_dihedral_a_step_turns_are_checked(tmp_path):
     assert "step s1: I1 declares no value for the dihedral [2, 3, 4, 5]" in problems
     problems = _problems_after(tmp_path, lambda r: r["intermediates"]["I0"].pop("dihedrals"), chair)
     assert "step s1: I0 declares no dihedrals, so its conformation is not known" in problems
+
+
+def test_static_steps_show_one_isomer_each(tmp_path):
+    isomers = REACTIONS / "s6-dibromobutane.yaml"
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0].update(to="I1"), isomers)
+    assert "step s1: a static step shows one stereoisomer, so it goes from I0 to itself" in problems
+    step = {"id": "s4", "from": "I0", "to": "I1", "kind": "irc"}
+    problems = _problems_after(tmp_path, lambda r: r["steps"].append(step), isomers)
+    assert "a lesson of static steps (stereoisomers) has no other kind of step" in problems
+
+
+def test_stereoisomers_relate_as_enantiomers_or_diastereomers():
+    from orgoxr import lesson
+
+    pairs, chiral = lesson.relations(definitions.load(REACTIONS / "s6-dibromobutane.yaml"), ["I0", "I1", "I2"])
+    assert [(pair["between"], pair["relation"]) for pair in pairs] == [
+        (["I0", "I1"], "enantiomers"), (["I0", "I2"], "diastereomers"), (["I1", "I2"], "diastereomers")]
+    assert chiral == {"I0": True, "I1": True, "I2": False}  # the meso form is its own mirror image
+    pairs, chiral = lesson.relations(definitions.load(REACTIONS / "s9-butene.yaml"), ["I0", "I1"])
+    assert pairs == [{"between": ["I0", "I1"], "relation": "diastereomers"}] and chiral == {"I0": False, "I1": False}

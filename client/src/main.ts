@@ -10,6 +10,9 @@
 //
 // A lesson of several steps plays them in turn, holding on each intermediate between them with its
 // name in the caption. Every step starts on the last frame of the one before, so one view serves all.
+// A stereochemistry lesson does not play: its static steps are stereoisomers, shown all at once in the
+// row the pipeline laid out, with R/S and E/Z badges, a caption under each, and the mirror between an
+// enantiomer pair; its panel lists the isomers and how they relate.
 import './style.css';
 import {
   Group, HemisphereLight, DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
@@ -22,9 +25,11 @@ import { load, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
 import { bracketsFor } from './render/brackets';
+import { stereoLabels } from './render/labels';
 import { MoleculeView } from './render/molecule';
 import { atomRadius } from './render/palette';
-import { EnergyPanel, type PanelAction, type PlotLabels } from './ui/energyPanel';
+import { EnergyPanel, type Panel, type PanelAction, type PlotLabels } from './ui/energyPanel';
+import { IsomerPanel } from './ui/isomerPanel';
 import { Overlay } from './ui/overlay';
 import { arSupported, placeInFront, startAR } from './xr/session';
 
@@ -36,6 +41,8 @@ const PANEL_TILT = -0.32; // rad, turned up towards the eyes
 const HALF_HEIGHT = 0.33; // m: the molecule and the panel, plus room for the page header and the control bar
 const HEADROOM = 0.09; // m kept free above the molecule's highest point, for the page header
 const HEADER_GAP = 0.04; // of the window's half-height, kept between the page header and the molecule's highest point
+const LABEL_ROOM = 1.1; // Å above the highest atom of a stereochemistry lesson, for the word "mirror"
+const ROW = 0.75; // m: a row of stereoisomers is shrunk to at most this wide, so three fit beside the panel
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -62,17 +69,20 @@ async function main(): Promise<void> {
   const id = lessonId();
   const lesson = await load(`lessons/${id}`);
   const steps = lesson.steps;
-  const timeline = new LessonTimeline(steps);
+  const still = steps.every((step) => step.manifest.kind === 'static'); // stereoisomers, shown at once
+  const timeline = new LessonTimeline(still ? [] : steps);
   const { manifest } = lesson;
-  const subtitle = `${manifest.provenance.method} · energies qualitative · ${describe(lesson)}`;
+  const subtitle = still ? `${manifest.provenance.method} · ${steps.length} stereoisomers, each minimized`
+    : `${manifest.provenance.method} · energies qualitative · ${describe(lesson)}`;
 
   const stage = new Group();
   const holder = new Group();
   const spin = new Group();
   const molecule = new Group();
-  holder.position.copy(HOLDER);
-  holder.scale.setScalar(SCALE);
   const view = steps[0].manifest.view?.quaternion ?? [0, 0, 0, 1];
+  const scale = still ? Math.min(SCALE, ROW / widthOf(steps, lesson.elements, new Quaternion(...view))) : SCALE; // m per Å
+  holder.position.copy(HOLDER);
+  holder.scale.setScalar(scale);
   molecule.quaternion.set(...view);
   const views = steps.map((step) => ({
     atoms: new MoleculeView(step, lesson.elements),
@@ -80,6 +90,10 @@ async function main(): Promise<void> {
     brackets: step.manifest.ts_frame !== null ? bracketsFor(step, lesson.elements, new Quaternion(...view)) : null,
   }));
   for (const shown of views) molecule.add(shown.atoms.group, shown.arrows.group);
+  if (still) {
+    views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
+    molecule.add(stereoLabels(lesson));
+  }
   spin.add(molecule);
   holder.add(spin, ...views.flatMap((shown) => (shown.brackets ? [shown.brackets.group] : [])));
   let active = -1;
@@ -90,7 +104,8 @@ async function main(): Promise<void> {
     });
     active = index;
   };
-  const panel = new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson));
+  const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle)
+    : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson));
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
   stage.add(holder, panel.mesh);
@@ -98,14 +113,15 @@ async function main(): Promise<void> {
 
   const extent = reachOf(steps, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
-  const halfWidth = widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * SCALE + 0.03; // m, over the whole lesson
-  const top = HOLDER.y + topOf(steps, lesson.elements, new Quaternion(...view)) * SCALE; // m, over the whole lesson
-  const tops = topsOf(steps, lesson.elements, new Quaternion(...view)); // each atom's highest point in every frame, m
+  const halfWidth = widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * scale + 0.03; // m, over the whole lesson
+  const top = HOLDER.y + topOf(steps, lesson.elements, new Quaternion(...view)) * scale; // m, over the whole lesson
+  const tops = topsOf(steps, lesson.elements, new Quaternion(...view), scale); // each atom's highest point in every frame, m
+  if (still) for (let k = 0; k < tops.length; k += 2) tops[k] += LABEL_ROOM * scale;
 
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
     holder.position.copy(HOLDER);
-    holder.scale.setScalar(SCALE);
+    holder.scale.setScalar(scale);
     spin.quaternion.identity();
     if (renderer.xr.isPresenting) placed = false;
     else controls.reset();
@@ -165,7 +181,7 @@ async function main(): Promise<void> {
   resize();
   const pointers = new Pointers(renderer, scene, { panel, reach, holder, spin }, onPanel);
 
-  const overlay = new Overlay(timeline, manifest.title, subtitle);
+  const overlay = new Overlay(still ? null : timeline, manifest.title, subtitle);
   void overlay.listLessons(id);
   if (await arSupported()) {
     overlay.offerXR(async () => {
@@ -185,6 +201,12 @@ async function main(): Promise<void> {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
+    if (still) {
+      if (renderer.xr.isPresenting) pointers.update();
+      else controls.update();
+      renderer.render(scene, camera);
+      return;
+    }
     timeline.advance(seconds);
     const place = timeline.place(timeline.time);
     if (place.index !== active) activate(place.index);
@@ -195,8 +217,9 @@ async function main(): Promise<void> {
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
     const energy = sampleSeries(step.energy, 1, 0, place.frame);
     views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
-    panel.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
-    panel.setState(timeline.playing, timeline.speed, caption(lesson, place));
+    const plot = panel as EnergyPanel;
+    plot.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
+    plot.setState(timeline.playing, timeline.speed, caption(lesson, place));
     if (renderer.xr.isPresenting) pointers.update();
     else controls.update();
     overlay.update();
@@ -279,13 +302,13 @@ function topOf(steps: Step[], elements: string[], view: Quaternion): number {
 }
 
 /** Each atom's highest point in every frame, in the default view on the desktop stage: [y, z] pairs in m. */
-function topsOf(steps: Step[], elements: string[], view: Quaternion): Float32Array {
+function topsOf(steps: Step[], elements: string[], view: Quaternion, scale: number): Float32Array {
   const count = steps.reduce((sum, step) => sum + step.frames * step.atoms, 0);
   const tops = new Float32Array(2 * count);
   let k = 0;
   for (const [point, i] of viewed(steps, view)) {
-    tops[k++] = HOLDER.y + (point.y + atomRadius(elements[i])) * SCALE;
-    tops[k++] = HOLDER.z + point.z * SCALE;
+    tops[k++] = HOLDER.y + (point.y + atomRadius(elements[i])) * scale;
+    tops[k++] = HOLDER.z + point.z * scale;
   }
   return tops;
 }

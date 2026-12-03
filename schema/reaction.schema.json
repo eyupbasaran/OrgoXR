@@ -79,7 +79,7 @@
         "id": { "type": "string", "pattern": "^s[0-9]+$" },
         "from": { "type": "string", "pattern": "^I[0-9]+$" },
         "to": { "type": "string", "pattern": "^I[0-9]+$" },
-        "kind": { "enum": ["irc", "scan", "summary"] },
+        "kind": { "enum": ["irc", "scan", "summary", "static"], "description": "static: one stereoisomer, from an intermediate to itself, with no path (the stereochemistry module)" },
         "approach": { "type": "boolean", "default": false },
         "departure": { "type": "boolean", "default": false },
         "hints": {

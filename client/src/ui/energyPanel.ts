@@ -13,6 +13,12 @@ import { ARROW, INK } from '../render/palette';
 
 export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' };
 
+/** A panel the pointers can press: the energy panel, or a stereochemistry lesson's isomer panel. */
+export interface Panel {
+  readonly mesh: Mesh;
+  hit(uv: Vector2): PanelAction | null;
+}
+
 /** What the plot calls its two ends and the minima between steps. */
 export interface PlotLabels {
   start: string;
@@ -35,7 +41,7 @@ const BUTTONS = {
 const CAPTION = { left: 544, right: 980, middle: 413 };
 const MUTED = '#B9B8B2';
 
-export class EnergyPanel {
+export class EnergyPanel implements Panel {
   readonly mesh: Mesh;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;

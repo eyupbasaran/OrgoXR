@@ -38,7 +38,7 @@ export interface StepManifest {
   id: string;
   from: string;
   to: string;
-  kind: 'irc' | 'scan' | 'summary';
+  kind: 'irc' | 'scan' | 'summary' | 'static'; // static: one stereoisomer, one frame
   qualitative: boolean;
   ts_frame: number | null;
   frames: { count: number; [array: string]: BufferView | number };
@@ -57,8 +57,16 @@ export interface Manifest {
   module: string;
   provenance: { compiler: string; method: string; solvent: string | null; qualitative_energies: boolean };
   atoms: { element: string; map: number }[];
-  intermediates: { id: string; name: string; formal_charges: number[] }[];
+  intermediates: { id: string; name: string; formal_charges: number[]; cip: ('R' | 'S' | null)[] }[];
   steps: StepManifest[];
+  stereo?: Stereo; // a stereochemistry lesson: its static steps are stereoisomers, laid out in one row
+}
+
+export interface Stereo {
+  relations: { between: [string, string]; relation: 'enantiomers' | 'diastereomers' | 'identical' }[];
+  chiral: Record<string, boolean>;
+  double_bonds: Record<string, { atoms: [number, number]; label: 'E' | 'Z' }[]>;
+  mirrors: { between: [string, string]; x: number }[]; // mirror planes x = constant, Å
 }
 
 export interface Step {
