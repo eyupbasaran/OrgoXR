@@ -1,0 +1,39 @@
+# R9 — Claisen rearrangement: allyl vinyl ether gives pent-4-enal in one concerted [3,3]-sigmatropic step.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# The chain is C1=C2–O3–C4–C5=C6. C1 bonds to C6 as O3–C4 breaks, through a six-membered TS; the
+# double bonds move to C2=O3 and C4=C5. Within one molecule: nothing is placed, the step starts from the
+# molecule itself. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9-claisen-allyl-vinyl-ether
+module: R9
+title: "Claisen rearrangement: allyl vinyl ether"
+source: "CHEM 206/207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][O:3][CH2:4][CH:5]=[CH2:6]"
+    name: "allyl vinyl ether"
+  I1:
+    smiles: "[O:3]=[CH:2][CH2:1][CH2:6][CH:5]=[CH2:4]"
+    name: "pent-4-enal"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 6]]
+      breaking: [[3, 4]]
+    # One cyclic set of three arrows round the six-membered ring.
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 5] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []

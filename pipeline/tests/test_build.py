@@ -21,7 +21,7 @@ FIXTURE = FIXTURES / "r1-sn2"
 LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
            "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
            "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene",
-           "r3b-e2-z", "r6b-diels-alder-exo"]
+           "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -347,6 +347,32 @@ def test_the_other_anti_periplanar_conformer_gives_the_z_alkene_and_exo_gives_th
     defn = definitions.load(ROOT / "content" / "reactions" / "r6b-diels-alder-exo.yaml")
     end = stored.arrays["s1"]["positions"][-1].astype(float)
     assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), end) == {1: "R", 4: "S", 6: "R", 7: "S"}
+
+
+def test_sigmatropic_shifts_pass_a_chair_and_the_ring_opening_turns_its_ends_one_way():
+    for name in ("r9-claisen", "r9b-cope"):
+        stored = package.read(FIXTURES / name)
+        step = stored.manifest["steps"][0]
+        row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+        ts = stored.arrays["s1"]["positions"][step["ts_frame"]].astype(float)
+        ring = [row[n] for n in range(1, 7)]
+        signs = [np.sign(_dihedral(ts, [ring[(k + i) % 6] for i in range(4)])) for k in range(6)]
+        assert all(a != b for a, b in zip(signs, signs[1:] + signs[:1])), name  # signs alternate: a chair
+    # cis-3,4-dimethylcyclobutene: the methyls end one E and one Z, as a conrotatory opening gives
+    stored = package.read(FIXTURES / "r10-electrocyclic")
+    defn = definitions.load(ROOT / "content" / "reactions" / "r10-electrocyclic.yaml")
+    end = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert sorted(structures.bond_labels_from_3d(definitions.numbered(defn, "I1"), end).values()) == ["E", "Z"]
+
+
+def test_a_ring_opening_is_judged_by_how_fast_its_bond_breaks_along_the_mode():
+    pytest.importorskip("sella")
+    from orgoxr.paths import ts  # needs the compute environment
+
+    opening = ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}, opening=True)
+    assert opening.passed  # the mode turns the ends: low overlap, but the bond breaks along it
+    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}).passed  # with a forming bond, overlap rules
+    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.1}, opening=True).passed
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

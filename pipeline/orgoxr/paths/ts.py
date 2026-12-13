@@ -1,16 +1,21 @@
 """Transition states (pipeline stage 4).
 
-Three ways to a guess: `guess` holds the step's forming and breaking bonds at
+Four ways to a guess: `guess` holds the step's forming and breaking bonds at
 TS-like lengths and lets everything else relax; `scan_guess` shortens one
 forming bond step by step, relaxing everything else, and takes the energy
 maximum; `scan_together` does the same with two forming bonds that join the same
-two molecules (Diels–Alder), shortening both at once. `search` refines a guess
+two molecules (Diels–Alder), shortening both at once; `scan_stretch` lengthens a
+breaking bond when nothing forms (an electrocyclic ring opening). `search` refines a guess
 into a first-order saddle with Sella and exact (finite-difference) Hessians.
 When the saddle it finds has a second imaginary mode, such as a methyl caught
 eclipsed, `refine` moves it along that mode and searches again.
 `check` is the frequency test of correctness gate 2: exactly one imaginary
 frequency, below -100 cm⁻¹, whose mode shortens the forming bonds while it
-stretches the breaking ones, all the forming bonds together.
+stretches the breaking ones, all the forming bonds together. In a ring opening,
+where nothing forms, the mode mostly turns the ends of the opening bond (the
+conrotation of cis-3,4-dimethylcyclobutene), so its overlap with the bond's
+stretch stays low (0.30): there the breaking bond must change along the mode at
+MIN_RATE or more instead.
 
 Atoms are addressed by row index here; pairs are (row, row).
 """
@@ -34,10 +39,12 @@ FORMING_STRETCH = 1.45  # guess: a forming bond at 1.45 × the sum of covalent r
 BREAKING_STRETCH = 1.25  # and a breaking bond at 1.25 ×
 SCAN_STEP = 0.1  # Å between the points of a relaxed scan
 SCAN_END = 1.05  # a scan stops at 1.05 × the sum of covalent radii
+STRETCH_END = 1.9  # a stretch scan stops at 1.9 × the sum of covalent radii
 MAX_IMAGINARY = -100.0  # cm⁻¹: the reaction mode must be at least this imaginary
 NOISE = 30.0  # cm⁻¹: imaginary values smaller than this count as numerical noise
 NUDGE = 0.2  # Å the fastest atom moves along a second imaginary mode before the search is repeated
 MIN_OVERLAP = 0.5  # between the imaginary mode and the stretch of the reacting bonds
+MIN_RATE = 0.2  # a ring opening's breaking bond changes at least this fast along the (unit) mode
 CM1 = units._hbar * 1e10 / np.sqrt(units._e * units._amu) / units.invcm  # √(eV/Å²/amu) in cm⁻¹
 
 Pair = tuple[int, int]
@@ -76,6 +83,25 @@ def scan_guess(atoms: Atoms, pair: Pair, bonds: set[frozenset[int]], level: xtb.
     work = atoms.copy()
     end = SCAN_END * (covalent_radii[work.numbers[i]] + covalent_radii[work.numbers[j]])
     lengths = np.arange(work.get_distance(i, j), end, -step)
+    energies, points = [], []
+    for length in lengths:
+        _set_distance(work, i, j, length, bonds)
+        work = _relax_with_fixed(work, [pair], [length], level, fmax, steps).atoms
+        energies.append(work.get_potential_energy())
+        points.append(work.copy())
+    peak = int(np.argmax(energies))
+    return Scan(lengths, np.array(energies), points, peak if 0 < peak < len(lengths) - 1 else None)
+
+
+def scan_stretch(atoms: Atoms, pair: Pair, bonds: set[frozenset[int]], level: xtb.Level,
+                 step: float = SCAN_STEP, fmax: float = 0.05, steps: int = 500) -> Scan:
+    """Lengthen the breaking bond `pair` from its current length up to STRETCH_END × the sum of covalent
+    radii, relaxing everything else at each point: the guess for a step in which nothing forms, such as
+    a ring opening. `bonds` is the bond graph of the step's first intermediate."""
+    i, j = pair
+    work = atoms.copy()
+    end = STRETCH_END * (covalent_radii[work.numbers[i]] + covalent_radii[work.numbers[j]])
+    lengths = np.arange(work.get_distance(i, j) + step, end, step)
     energies, points = [], []
     for length in lengths:
         _set_distance(work, i, j, length, bonds)
@@ -166,10 +192,13 @@ class ModeCheck:
     opposite: bool  # along the mode, forming bonds shorten while breaking bonds lengthen (or the reverse)
     together: bool = True  # every forming bond changes the same way along the mode, and every breaking bond
     rates: dict = field(default_factory=dict)  # (row, row) -> how fast that bond's length changes along the mode
+    opening: bool = False  # nothing forms: a ring opening, judged by how fast the breaking bonds change
 
     @property
     def passed(self) -> bool:
-        return (len(self.imaginary) == 1 and self.imaginary[0] < MAX_IMAGINARY and self.overlap >= MIN_OVERLAP
+        along = (min(abs(rate) for rate in self.rates.values()) >= MIN_RATE if self.opening and self.rates
+                 else self.overlap >= MIN_OVERLAP)
+        return (len(self.imaginary) == 1 and self.imaginary[0] < MAX_IMAGINARY and along
                 and self.opposite and self.together)
 
 
@@ -188,7 +217,7 @@ def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[
     opposite = all(rates[f] * rates[b] < 0 for f in forming for b in breaking)
     together = all(rates[p] * rates[q] > 0 for group in (forming, breaking) for p in group for q in group)
     imaginary = [float(v) for v in freqs.values if v < -NOISE]
-    return ModeCheck(imaginary, overlap, opposite, together, rates)
+    return ModeCheck(imaginary, overlap, opposite, together, rates, opening=not forming)
 
 
 def _vibrational_basis(positions: np.ndarray, masses: np.ndarray) -> np.ndarray:

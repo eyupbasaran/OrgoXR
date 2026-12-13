@@ -184,6 +184,24 @@ One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because 
     - The step therefore ends where the scan stops. Both steps are labelled qualitative.
   - 2 × 150 frames, the second step starting on the first one's last frame. It builds in 10 s.
 
+### Added beyond the catalog (W7): pericyclic reactions within one molecule
+
+These need a step within one molecule: nothing is placed, and the molecule, in the conformation its definition may name by dihedrals, is its own reactant complex. The TS guess is a relaxed scan that shortens the forming bond, or, when nothing forms, lengthens the breaking one (`paths.ts.scan_stretch`). All in the gas phase.
+
+- **R9, Claisen rearrangement** (`r9-claisen.yaml`): allyl vinyl ether → pent-4-enal, one [3,3] step through a chair TS (ring dihedrals ±55–68°, alternating), −493.1 cm⁻¹.
+  - 18.4 kcal/mol above the reactant conformer; product −10.7.
+  - Experiment puts the activation energy near 30 kcal/mol: GFN2-xTB is far too low.
+  - Its TS is also tighter than DFT's (C1···C6 1.94 Å, O3–C4 1.59 Å).
+- **R9, Cope rearrangement** (`r9b-cope.yaml`): meso-3,4-dimethylhexa-1,5-diene → (2E,6Z)-octa-2,6-diene, Doering and Roth's test of the chair.
+  - Chair TS, −366.3 cm⁻¹, and gate 3 reads one E and one Z double bond from 3D, as a chair gives (a boat would give E,E or Z,Z).
+  - Barrier 16.2 kcal/mol, against about 33 in experiment.
+- **R10, electrocyclic ring opening** (`r10-electrocyclic.yaml`): cis-3,4-dimethylcyclobutene → (2E,4Z)-hexa-2,4-diene.
+  - Conrotatory, as Woodward–Hoffmann says for four electrons on heating: gate 3 reads E,Z from 3D. TS −603.0 cm⁻¹, C3···C4 2.13 Å.
+  - The imaginary mode mostly turns the two ends, the conrotation itself, so its overlap with the C3–C4 stretch is 0.30. Gate 2 judges a step in which nothing forms by how fast the breaking bond changes along the mode instead (0.42; at least 0.2).
+  - Barrier 41.6 kcal/mol (about 34 in experiment).
+  - The diene ends 1.4 kcal/mol above the cyclobutene, where experiment has the opening some 10 kcal/mol downhill: GFN2-xTB underrates the ring strain.
+- **Both meso reactants.** Either sense of the chair, or of the conrotation, gives the same product. The definitions number the product as the computed path takes it.
+
 ## 3. Non-reaction modules
 
 ### Conformation (C)

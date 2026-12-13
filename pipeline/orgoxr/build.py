@@ -3,8 +3,9 @@
 Every step of kind `irc` goes through the stages that spikes S02, B1.1 and B2.1 and the stage 7
 script worked out for SN2, now in one run:
 
-1. **Path** (pipeline stages 3–5): reactant and product complexes, minimized; a TS guess from a
-   relaxed scan of the forming bond; the Sella saddle search with exact Hessians and the frequency
+1. **Path** (pipeline stages 3–5): reactant and product complexes, minimized (a step within one
+   molecule starts from the conformer its definition names); a TS guess from a relaxed scan of the
+   forming bond, or of the breaking one when nothing forms; the Sella saddle search with exact Hessians and the frequency
    check; the IRC both ways, joined reactant → TS → product; tblite on every point. When the step's
    product is no minimum at this level, the IRC runs on into the next step's product; it then ends
    where it last has the step's product bonds, and the next step starts there.
@@ -261,13 +262,20 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
     from `previous`, that step's last frame: minimized, it is the reactant complex."""
     level, step = setup.level, setup.step
     cyclo = structures.cycloaddition(setup.topology[step.source], step.forming)
-    if len(step.collinear) != 3 and not cyclo:
+    # A step within one molecule (a sigmatropic rearrangement, a ring opening) places nothing: the molecule,
+    # in the conformation its definition names by dihedrals, is its own reactant complex.
+    within = all(len(structures.fragments(setup.topology[key])) == 1 for key in (step.source, step.target))
+    if len(step.collinear) != 3 and not cyclo and not within:
         raise BuildError(f"step {step.id}: the complexes need a collinear hint, or two forming bonds between "
                          "the same two molecules (a cycloaddition)")
     sp = xtb.SinglePoints(setup.numbers, level)
     try:
-        placed = (complexes.build(setup.defn, step.source, step) if previous is None
-                  else Atoms(numbers=setup.numbers, positions=np.asarray(previous, dtype=float)))
+        if previous is not None:
+            placed = Atoms(numbers=setup.numbers, positions=np.asarray(previous, dtype=float))
+        elif within and setup.defn.intermediates[step.source].dihedrals:
+            placed = conformers.build(setup.topology[step.source], _named(setup, step.source), level).atoms
+        else:
+            placed = complexes.build(setup.defn, step.source, step)
         built = {"reactant": engine.minimize(placed, level)}
         # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
         # product complex is left out: the IRC's product end stands for it. A cycloaddition's product is
@@ -287,10 +295,12 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
         pairs = [(setup.row[a], setup.row[b]) for a, b in cyclo]
         moving = [setup.row[n] for n in next(m for m in structures.fragments(setup.topology[step.source]) if cyclo[0][1] in m)]
         scan = ts.scan_together(reactant.atoms, pairs, sorted(moving), level)
-    else:
+    elif setup.forming:
         scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
+    else:  # nothing forms (an electrocyclic ring opening): the breaking bond is stretched
+        scan = ts.scan_stretch(reactant.atoms, setup.breaking[0], setup.graphs[step.source], level)
     if scan.peak is None:
-        raise BuildError(f"step {step.id}: the relaxed scan of the forming bonds has no energy maximum")
+        raise BuildError(f"step {step.id}: the relaxed scan of the reacting bond has no energy maximum")
     saddle, freqs, refined = _saddle(setup, scan.points[scan.peak], work / f"{step.id}-ts")
     mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking)
     across = None
