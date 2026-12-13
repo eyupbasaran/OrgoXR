@@ -1,0 +1,41 @@
+# R1 — SN2 at a ring carbon: hydroxide displaces bromide from cis-1-bromo-3-methylcyclohexane from the back
+# side, and the inversion turns the cis ring into trans-3-methylcyclohexan-1-ol: C1 goes from R to S while
+# C3 keeps its S. Gate 3 reads both labels from 3D.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline. Water.
+schema: orgoxr.reaction/0.1.0
+id: r1c-sn2-cis-1-bromo-3-methylcyclohexane
+module: R1
+title: "SN2 in a ring: cis-1-bromo-3-methylcyclohexane + hydroxide"
+source: "CHEM 206 textbook, SN2 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[Br:7][C@H:1]1[CH2:2][C@@H:3]([CH3:8])[CH2:4][CH2:5][CH2:6]1.[OH-:9]"
+    name: "cis-1-bromo-3-methylcyclohexane + hydroxide"
+    cip: { "1": R, "3": S }
+  I1:
+    smiles: "[OH:9][C@@H:1]1[CH2:2][C@@H:3]([CH3:8])[CH2:4][CH2:5][CH2:6]1.[Br-:7]"
+    name: "trans-3-methylcyclohexan-1-ol + bromide"
+    cip: { "1": S, "3": S }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    # No approach: at GFN2-xTB the separated reactants lie above the TS (the anion and the polar substrate
+    # fall into a complex), so the lesson starts at the complex, as E2's does.
+    approach: false
+    departure: true
+    hints:
+      forming: [[9, 1]]
+      breaking: [[1, 7]]
+      collinear: [9, 1, 7]
+    arrows:
+      - { from: { lone_pair: 9 }, to: { atom: 1 } }
+      - { from: { bond: [1, 7] }, to: { atom: 7 } }
+
+exercises: [EX-R1-INVERSION]

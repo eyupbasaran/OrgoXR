@@ -1,0 +1,39 @@
+# R10 — electrocyclic ring opening, the trans isomer: (3S,4S)-trans-3,4-dimethylcyclobutene opens to
+# (2E,4E)-hexa-2,4-diene. Beside the cis lesson (r10, which gives E,Z) it shows the opening is
+# stereospecific: a conrotatory opening turns both methyls of the trans ring outward. Of the two senses of
+# conrotation, this one is the lower: the other would turn both methyls in, to Z,Z.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# Nothing forms, so the TS guess comes from stretching C3–C4. Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r10c-electrocyclic-trans-dimethylcyclobutene
+module: R10
+title: "Electrocyclic ring opening: trans-3,4-dimethylcyclobutene"
+source: "CHEM 206/207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH:1]1=[CH:2][C@H:3]([CH3:5])[C@H:4]1[CH3:6]"
+    name: "trans-3,4-dimethylcyclobutene"
+    cip: { "3": S, "4": S }
+  I1:
+    smiles: "[CH3:5]/[CH:3]=[CH:2]/[CH:1]=[CH:4]/[CH3:6]"
+    name: "(2E,4E)-hexa-2,4-diene"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: []
+      breaking: [[3, 4]]
+    arrows:
+      - { from: { bond: [3, 4] }, to: { bond: [1, 4] } }
+      - { from: { bond: [1, 2] }, to: { bond: [2, 3] } }
+
+exercises: []
