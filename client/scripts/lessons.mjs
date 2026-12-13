@@ -16,7 +16,7 @@ for (const lesson of readdirSync(fixtures)) {
 }
 const index = readdirSync(lessons)
   .filter((lesson) => existsSync(join(lessons, lesson, 'manifest.json')))
-  .sort()
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) // r9 before r10
   .map((lesson) => {
     const { title, module } = JSON.parse(readFileSync(join(lessons, lesson, 'manifest.json'), 'utf8'));
     return { id: lesson, title, module };
