@@ -44,11 +44,17 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **A hetero-Diels–Alder, an E2 at a tertiary carbon, an ene reaction and a carbocation hydride shift**
+  (`r6d-…`, `r3c-…`, `r9d-…`, `r2b-…`), and an E2 regiochemistry pair (`r3d-…` Zaitsev, `r3e-…` Hofmann): built with no
+  pipeline change.
 - **More cycloadditions and an SN2 with a neutral nucleophile** (`r6c-diels-alder-butadiene.yaml`, `r11-dipolar-cycloaddition.yaml`,
   `r1b-menshutkin.yaml`): butadiene is turned s-cis by the dihedral its definition names.
 - **Pericyclic reactions within one molecule** (`r9-claisen.yaml`, `r9b-cope.yaml`, `r10-electrocyclic.yaml`):
   nothing is placed, and the TS guess shortens the forming bond, or stretches the breaking one when nothing forms.
-  The Cope's chair and the conrotatory opening show in their products' E/Z, which gate 3 reads from 3D.
+  The Cope's chair and the conrotatory opening show in their products' E/Z, which gate 3 reads from 3D. A
+  conformation that is no minimum (a triene s-cis,s-cis) is held at its named dihedrals; a ring closure whose scan has
+  no maximum gets its TS guess from the product, by stretching the new bond (`r10b-hexatriene.yaml`). Also a [1,5]-
+  hydrogen shift (`r9c-hydrogen-shift.yaml`).
 - **E2 to the Z alkene** (`r3b-e2-z.yaml`) and **the exo Diels–Alder** (`r6b-diels-alder-exo.yaml`): the catalog's two
   comparisons. Only the product's labels change; the anti-periplanar hint and the stacked placement follow them.
 - **Butane rotation** (`content/reactions/c1-butane.yaml`) and **the chair flip**

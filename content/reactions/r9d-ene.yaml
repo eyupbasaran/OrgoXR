@@ -1,0 +1,36 @@
+# R9 — ene reaction: propene + formaldehyde gives but-3-en-1-ol in one concerted step. The alkene's allylic
+# hydrogen moves to the carbonyl oxygen as the new C–C bond forms and the double bond shifts.
+# Heavy atoms carry map numbers; H5 is the allylic hydrogen that moves. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9d-ene-propene-formaldehyde
+module: R9
+title: "Ene reaction: propene + formaldehyde"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][CH2:3][H:5].[CH2:6]=[O:7]"
+    name: "propene + formaldehyde"
+  I1:
+    smiles: "[CH2:3]=[CH:2][CH2:1][CH2:6][O:7][H:5]"
+    name: "but-3-en-1-ol"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 6], [7, 5]]
+      breaking: [[3, 5]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 6] } }
+      - { from: { bond: [3, 5] }, to: { bond: [2, 3] } }
+      - { from: { bond: [6, 7] }, to: { bond: [5, 7] } }
+
+exercises: []

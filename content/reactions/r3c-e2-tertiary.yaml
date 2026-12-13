@@ -1,0 +1,39 @@
+# R3 — E2 at a tertiary carbon: tert-butyl bromide + ethoxide gives 2-methylpropene. SN2 cannot reach a
+# tertiary carbon, but a strong base still takes a beta hydrogen anti to the bromine; in water without a
+# strong base the same substrate goes SN1 (the R2 lesson).
+# Heavy atoms carry map numbers; H6 is the hydrogen the base takes. Ethanol.
+schema: orgoxr.reaction/0.1.0
+id: r3c-e2-tert-butyl-bromide-ethoxide
+module: R3
+title: "E2 at a tertiary carbon: tert-butyl bromide + ethoxide"
+source: "CHEM 206 textbook, E2 section (to confirm with the instructor, T1.1.3)"
+solvent: ethanol
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][C:2]([CH3:3])([Br:5])[CH2:4][H:6].[O-:7][CH2:8][CH3:9]"
+    name: "tert-butyl bromide + ethoxide"
+  I1:
+    smiles: "[CH3:1][C:2]([CH3:3])=[CH2:4].[H:6][O:7][CH2:8][CH3:9].[Br-:5]"
+    name: "2-methylpropene + ethanol + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: true
+    hints:
+      forming: [[7, 6]]
+      breaking: [[4, 6], [2, 5]]
+      collinear: [7, 6, 4]
+      anti_periplanar: [6, 4, 2, 5]
+    arrows:
+      - { from: { lone_pair: 7 }, to: { atom: 6 } }
+      - { from: { bond: [4, 6] }, to: { bond: [2, 4] } }
+      - { from: { bond: [2, 5] }, to: { atom: 5 } }
+
+exercises: []

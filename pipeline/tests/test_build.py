@@ -22,7 +22,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
            "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene",
            "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic",
-           "r1b-menshutkin", "r6c-diels-alder-butadiene", "r11-dipolar-cycloaddition"]
+           "r1b-menshutkin", "r6c-diels-alder-butadiene", "r11-dipolar-cycloaddition", "r10b-hexatriene",
+           "r9c-hydrogen-shift", "r6d-hetero-diels-alder", "r3c-e2-tertiary", "r9d-ene", "r2b-hydride-shift",
+           "r3d-e2-zaitsev", "r3e-e2-hofmann"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -370,10 +372,10 @@ def test_a_ring_opening_is_judged_by_how_fast_its_bond_breaks_along_the_mode():
     pytest.importorskip("sella")
     from orgoxr.paths import ts  # needs the compute environment
 
-    opening = ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}, opening=True)
+    opening = ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}, electrocyclic=True)
     assert opening.passed  # the mode turns the ends: low overlap, but the bond breaks along it
-    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}).passed  # with a forming bond, overlap rules
-    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.1}, opening=True).passed
+    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}).passed  # otherwise, overlap rules
+    assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.1}, electrocyclic=True).passed
 
 
 def test_butadiene_is_turned_s_cis_and_both_cycloadditions_close_their_rings_together():
@@ -388,6 +390,36 @@ def test_butadiene_is_turned_s_cis_and_both_cycloadditions_close_their_rings_tog
     row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
     end = stored.arrays["s1"]["positions"][-1].astype(float)
     assert length(end, 1, 4) < 1.65 and length(end, 3, 5) < 1.6  # the five-membered ring closed
+
+
+def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_one_face():
+    stored = package.read(FIXTURES / "r10b-hexatriene")
+    defn = definitions.load(ROOT / "content" / "reactions" / "r10b-hexatriene.yaml")
+    end = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), end) == {1: "S", 6: "R"}  # cis: meso
+    stored = package.read(FIXTURES / "r9c-hydrogen-shift")
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    frames = stored.arrays["s1"]["positions"].astype(float)
+    ring = frames[:, [row[n] for n in (1, 2, 3, 4, 5)]]
+    normal = np.linalg.svd(ring[0] - ring[0].mean(axis=0))[2][-1]
+    side = (frames[:, row[7]] - ring.mean(axis=1)) @ normal
+    assert np.all(side > 0) or np.all(side < 0)  # H7 stays over one face of the ring: suprafacial
+
+
+@pytest.mark.parametrize("name, bonded, apart", [
+    ("r6d-hetero-diels-alder", [(1, 5), (4, 6)], []),  # the pyran ring closes on C and O
+    ("r3c-e2-tertiary", [(7, 6)], [(4, 6), (2, 5)]),  # ethanol formed, the C-H and C-Br bonds gone
+    ("r9d-ene", [(1, 6), (7, 5)], [(3, 5)]),  # the allylic hydrogen ends on the oxygen
+    ("r2b-hydride-shift", [(2, 6)], [(3, 6)]),  # the hydride on the former cation centre
+    ("r3d-e2-zaitsev", [(8, 7)], [(3, 7), (2, 6)]),  # the hydrogen from the CH2: the more substituted alkene
+    ("r3e-e2-hofmann", [(8, 7)], [(1, 7), (2, 6)]),  # the hydrogen from the methyl: the less substituted one
+])
+def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
+    stored = package.read(FIXTURES / name)
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    end = stored.arrays[stored.manifest["steps"][-1]["id"]]["positions"][-1].astype(float)
+    length = lambda a, b: float(np.linalg.norm(end[row[a]] - end[row[b]]))
+    assert all(length(a, b) < 1.7 for a, b in bonded) and all(length(a, b) > 2.0 for a, b in apart)
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

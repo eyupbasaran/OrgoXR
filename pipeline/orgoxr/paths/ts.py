@@ -11,11 +11,12 @@ When the saddle it finds has a second imaginary mode, such as a methyl caught
 eclipsed, `refine` moves it along that mode and searches again.
 `check` is the frequency test of correctness gate 2: exactly one imaginary
 frequency, below -100 cm⁻¹, whose mode shortens the forming bonds while it
-stretches the breaking ones, all the forming bonds together. In a ring opening,
-where nothing forms, the mode mostly turns the ends of the opening bond (the
-conrotation of cis-3,4-dimethylcyclobutene), so its overlap with the bond's
-stretch stays low (0.30): there the breaking bond must change along the mode at
-MIN_RATE or more instead.
+stretches the breaking ones, all the forming bonds together. In an electrocyclic
+step, where one bond forms or breaks within one molecule, the mode mostly turns
+the ends of that bond (the conrotation of cis-3,4-dimethylcyclobutene, the
+disrotation of a hexatriene), so its overlap with the bond's stretch stays low
+(0.30, 0.46): there the bond must change along the mode at MIN_RATE or more
+instead.
 
 Atoms are addressed by row index here; pairs are (row, row).
 """
@@ -44,7 +45,7 @@ MAX_IMAGINARY = -100.0  # cm⁻¹: the reaction mode must be at least this imagi
 NOISE = 30.0  # cm⁻¹: imaginary values smaller than this count as numerical noise
 NUDGE = 0.2  # Å the fastest atom moves along a second imaginary mode before the search is repeated
 MIN_OVERLAP = 0.5  # between the imaginary mode and the stretch of the reacting bonds
-MIN_RATE = 0.2  # a ring opening's breaking bond changes at least this fast along the (unit) mode
+MIN_RATE = 0.2  # an electrocyclic step's one bond changes at least this fast along the (unit) mode
 CM1 = units._hbar * 1e10 / np.sqrt(units._e * units._amu) / units.invcm  # √(eV/Å²/amu) in cm⁻¹
 
 Pair = tuple[int, int]
@@ -194,17 +195,18 @@ class ModeCheck:
     opposite: bool  # along the mode, forming bonds shorten while breaking bonds lengthen (or the reverse)
     together: bool = True  # every forming bond changes the same way along the mode, and every breaking bond
     rates: dict = field(default_factory=dict)  # (row, row) -> how fast that bond's length changes along the mode
-    opening: bool = False  # nothing forms: a ring opening, judged by how fast the breaking bonds change
+    electrocyclic: bool = False  # one bond forms or breaks within one molecule: judged by how fast it changes
 
     @property
     def passed(self) -> bool:
-        along = (min(abs(rate) for rate in self.rates.values()) >= MIN_RATE if self.opening and self.rates
+        along = (min(abs(rate) for rate in self.rates.values()) >= MIN_RATE if self.electrocyclic and self.rates
                  else self.overlap >= MIN_OVERLAP)
         return (len(self.imaginary) == 1 and self.imaginary[0] < MAX_IMAGINARY and along
                 and self.opposite and self.together)
 
 
-def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[Pair]) -> ModeCheck:
+def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[Pair],
+          electrocyclic: bool = False) -> ModeCheck:
     positions, mode = atoms.get_positions(), freqs.modes[0]
     stretch = np.zeros_like(positions)
     rates = {}
@@ -219,7 +221,7 @@ def check(atoms: Atoms, freqs: Frequencies, forming: list[Pair], breaking: list[
     opposite = all(rates[f] * rates[b] < 0 for f in forming for b in breaking)
     together = all(rates[p] * rates[q] > 0 for group in (forming, breaking) for p in group for q in group)
     imaginary = [float(v) for v in freqs.values if v < -NOISE]
-    return ModeCheck(imaginary, overlap, opposite, together, rates, opening=not forming)
+    return ModeCheck(imaginary, overlap, opposite, together, rates, electrocyclic=electrocyclic)
 
 
 def _vibrational_basis(positions: np.ndarray, masses: np.ndarray) -> np.ndarray:

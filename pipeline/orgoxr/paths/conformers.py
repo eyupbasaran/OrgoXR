@@ -154,6 +154,19 @@ def turn(atoms: Atoms, quad: Quad, target: float, graph: set[frozenset[int]], le
     return Turn(np.array(angles), np.array(energies), np.array(points), converged)
 
 
+def held(atoms: Atoms, named: list[tuple[Quad, float]], level: xtb.Level, fmax: float = FMAX,
+         steps: int = 1000) -> engine.Result:
+    """`atoms` relaxed with the `named` dihedrals held where they are (already turned to their values):
+    a conformation that is no minimum, such as a triene s-cis,s-cis, ready to react."""
+    work = atoms.copy()
+    work.calc = xtb.calculator(level)
+    work.set_constraint(FixInternals(dihedrals_deg=[[dihedral(work.positions, *quad), list(quad)] for quad, _ in named]))
+    opt = BFGS(work, logfile=None)
+    converged = bool(opt.run(fmax=fmax, steps=steps))
+    work.set_constraint()
+    return engine.Result(work, converged, opt.nsteps)
+
+
 def side(graph: set[frozenset[int]], near: int, far: int) -> set[int] | None:
     """The rows on `near`'s side of the bond near–far, `near` included; None when that bond lies in a
     ring, so that both sides are one."""
