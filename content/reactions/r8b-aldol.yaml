@@ -1,0 +1,39 @@
+# R8 — aldol addition: the enolate of acetaldehyde adds to formaldehyde, the enolate's carbon C1 bonding to
+# the carbonyl carbon C4, giving 3-oxidopropanal (the alkoxide of the aldol). Heavy atoms carry map
+# numbers; hydrogens are numbered by the pipeline. The enolate is written C1=C2–O3(−); its carbon end
+# attacks, and its negative charge ends on the formaldehyde oxygen O5. Water.
+schema: orgoxr.reaction/0.1.0
+id: r8b-aldol-addition
+module: R8
+title: "Aldol addition: acetaldehyde enolate + formaldehyde"
+source: "CHEM 207 textbook, enolates (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][O-:3].[CH2:4]=[O:5]"
+    name: "acetaldehyde enolate + formaldehyde"
+  I1:
+    smiles: "[O-:5][CH2:4][CH2:1][CH:2]=[O:3]"
+    name: "3-oxidopropanal (aldol alkoxide)"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    # A scan, not an IRC: at GFN2-xTB/ALPB(water) the addition has no barrier, as for cyanide in R8. The
+    # placed molecules fall straight into the alkoxide, so the step is a relaxed scan along the new C–C
+    # bond, out from the alkoxide to 6.5 Å, played inwards, with the qualitative label. It falls 36 kcal/mol.
+    kind: scan
+    hints:
+      forming: [[1, 4]]
+      breaking: []
+      attack_angle: [1, 4, 5, 107]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [2, 3] } }
+      - { from: { bond: [1, 2] }, to: { bond: [1, 4] } }
+      - { from: { bond: [4, 5] }, to: { atom: 5 } }
+
+exercises: []

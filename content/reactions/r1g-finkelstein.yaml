@@ -1,0 +1,34 @@
+# R1 — SN2, the Finkelstein reaction: iodide displaces bromide from bromomethane in acetone, where the
+# sodium bromide that forms precipitates and drives it on. Heavy atoms carry map numbers; hydrogens are
+# numbered by the pipeline. Acetone.
+schema: orgoxr.reaction/0.1.0
+id: r1g-finkelstein
+module: R1
+title: "SN2: iodide + bromomethane (Finkelstein)"
+source: "CHEM 206 textbook, SN2 section (to confirm with the instructor, T1.1.3)"
+solvent: acetone
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[I-:3].[CH3:1][Br:2]"
+    name: "iodide + bromomethane"
+  I1:
+    smiles: "[I:3][CH3:1].[Br-:2]"
+    name: "iodomethane + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      forming: [[3, 1]]
+      breaking: [[1, 2]]
+      collinear: [3, 1, 2]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [3, 1] } }
+      - { from: { bond: [1, 2] }, to: { atom: 2 } }
+
+exercises: []

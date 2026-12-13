@@ -1,0 +1,37 @@
+# R11 — 1,3-dipolar cycloaddition of an azide (Huisgen): methyl azide + acetylene gives 1-methyl-1,2,3-
+# triazole in one concerted step. The dipole is N2=N3(+)=N4(−); N2 bonds to C5 and N4 to C6 at once.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline. The
+# triazole is written as one Kekulé structure (C5=C6, N3=N4). Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r11b-azide-alkyne
+module: R11
+title: "1,3-Dipolar cycloaddition: methyl azide + acetylene (Huisgen)"
+source: "CHEM 207 textbook, cycloadditions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][N:2]=[N+:3]=[N-:4].[CH:5]#[CH:6]"
+    name: "methyl azide + acetylene"
+  I1:
+    smiles: "[CH3:1][N:2]1[CH:5]=[CH:6][N:4]=[N:3]1"
+    name: "1-methyl-1H-1,2,3-triazole"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[2, 5], [4, 6]]
+      breaking: []
+    arrows:
+      - { from: { lone_pair: 4 }, to: { bond: [4, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [2, 5] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []

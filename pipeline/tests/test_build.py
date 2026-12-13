@@ -25,7 +25,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r1b-menshutkin", "r6c-diels-alder-butadiene", "r11-dipolar-cycloaddition", "r10b-hexatriene",
            "r9c-hydrogen-shift", "r6d-hetero-diels-alder", "r3c-e2-tertiary", "r9d-ene", "r2b-hydride-shift",
            "r3d-e2-zaitsev", "r3e-e2-hofmann", "r5b-hydroboration-propene", "r1c-sn2-ring", "r1d-williamson",
-           "r6e-diels-alder-para", "r6f-diels-alder-meta", "r10c-electrocyclic-trans"]
+           "r6e-diels-alder-para", "r6f-diels-alder-meta", "r10c-electrocyclic-trans", "r11b-azide-alkyne",
+           "r11d-azide-propyne", "r10d-nazarov", "r2c-e1", "r1e-epoxide-closure", "r8b-aldol",
+           "r3g-cope-elimination", "r1g-finkelstein", "r9e-anionic-oxy-cope", "r11f-nitrone"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -191,6 +193,18 @@ def test_distance_cross_check_leaves_a_pi_complex_to_the_wiberg_order():
         "distance graph has extra bonds [[0, 1]]"]  # 1.09 x: bonded, whatever the Wiberg order
     bonded = {frozenset({0, 1})}
     assert "distance graph lacks bonds [[0, 1]]" in bonds.mismatch(bonded, orders * 3, numbers, np.array([[0, 0, 0], [2.2, 0, 0]]))
+
+
+def test_a_wiberg_order_across_a_dipole_is_no_bond():
+    # an azide N=N=N bent at 2.30 A between its ends, with Wiberg 0.66 across the centre, as GFN2 gives it
+    numbers = [7, 7, 7]
+    positions = np.array([[0, 0, 0], [1.15, 0.25, 0], [2.30, 0, 0]])  # bonds 1.18 A, ends 2.30 A apart
+    orders = np.array([[0, 1.3, 0.66], [1.3, 0, 2.0], [0.66, 2.0, 0]])
+    chain = {frozenset({0, 1}), frozenset({1, 2})}
+    assert bonds.mismatch(chain, orders, numbers, positions) == []
+    # the same order between two atoms with no common neighbour is still a bond the graph lacks
+    assert bonds.mismatch({frozenset({0, 1})}, orders, numbers, positions) == ["Wiberg graph has extra bonds [[0, 2], [1, 2]]",
+                                                                               "distance graph has extra bonds [[1, 2]]"]
 
 
 def test_check_holds_a_plain_bool():
@@ -423,6 +437,16 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1d-williamson", [(1, 2)], [(2, 4)]),  # the ether formed
     ("r6e-diels-alder-para", [(1, 7), (4, 8)], [(1, 8), (4, 7)]),  # methoxy and nitrile 1,4 on the ring
     ("r6f-diels-alder-meta", [(1, 8), (4, 7)], [(1, 7), (4, 8)]),  # and 1,3
+    ("r11b-azide-alkyne", [(2, 5), (4, 6)], [(2, 6), (4, 5)]),  # the triazole closed
+    ("r11d-azide-propyne", [(2, 5), (4, 6)], [(2, 6), (4, 5)]),  # the 1,4 orientation: N2 on the CH end
+    ("r10d-nazarov", [(1, 5)], [(1, 4)]),  # the five-membered ring closed (gate 3 reads it trans)
+    ("r2c-e1", [(6, 7)], [(1, 5)]),  # the proton on the water (still over the alkene, 1.73 A), the bromide gone
+    ("r1e-epoxide-closure", [(3, 2)], [(2, 4)]),  # the three-membered ring closed, the bromide gone
+    ("r8b-aldol", [(1, 4)], [(1, 5)]),  # the new C-C bond
+    ("r3g-cope-elimination", [(6, 9)], [(1, 9), (2, 3)]),  # syn: the oxide's own oxygen takes the hydrogen
+    ("r1g-finkelstein", [], [(1, 2)]),  # bromide off (C-I, 2.1 A, is past this test's 1.7 A for a bond)
+    ("r9e-anionic-oxy-cope", [(1, 6)], [(3, 4)]),  # the [3,3] shift: C1-C6 formed, C3-C4 broken
+    ("r11f-nitrone", [(1, 4), (3, 5)], [(1, 5), (3, 4)]),  # the isoxazolidine closed
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)

@@ -44,6 +44,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **Huisgen azide–alkyne cycloadditions, the Nazarov cyclization, E1, an epoxide closure, an aldol addition, the
+  Cope elimination, the Finkelstein SN2, a nitrone cycloaddition and the anionic oxy-Cope** (`r11b-…`, `r11d-…`,
+  `r10d-…`, `r2c-…`, `r1e-…`, `r8b-…`, `r3g-…`, `r1g-…`, `r11f-…`, `r9e-…`). Gate 1 reads a Wiberg order across a three-centre π
+  system (an azide's two ends, bonded to one common atom and 1.6 × their radii apart) as no bond.
 - **Hydroboration of propene, an SN2 in a ring, the Williamson ether synthesis and a Diels–Alder regiochemistry pair**
   (`r5b-…`, `r1c-…`, `r1d-…`, `r6e-…` para, `r6f-…` meta), and the trans-cyclobutene opening to the E,E diene
   (`r10c-…`). A
