@@ -21,7 +21,8 @@ FIXTURE = FIXTURES / "r1-sn2"
 LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
            "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
            "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene",
-           "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic"]
+           "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic",
+           "r1b-menshutkin", "r6c-diels-alder-butadiene", "r11-dipolar-cycloaddition"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -373,6 +374,20 @@ def test_a_ring_opening_is_judged_by_how_fast_its_bond_breaks_along_the_mode():
     assert opening.passed  # the mode turns the ends: low overlap, but the bond breaks along it
     assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.424}).passed  # with a forming bond, overlap rules
     assert not ts.ModeCheck([-603.0], 0.30, True, True, {(2, 3): -0.1}, opening=True).passed
+
+
+def test_butadiene_is_turned_s_cis_and_both_cycloadditions_close_their_rings_together():
+    stored = package.read(FIXTURES / "r6c-diels-alder-butadiene")
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    frames = stored.arrays["s1"]["positions"].astype(float)
+    assert abs(_dihedral(frames[0], [row[n] for n in (1, 2, 3, 4)])) < 45  # s-cis, as the definition names it
+    ts = frames[stored.manifest["steps"][0]["ts_frame"]]
+    length = lambda frame, a, b: float(np.linalg.norm(frame[row[a]] - frame[row[b]]))
+    assert abs(length(ts, 1, 5) - length(ts, 4, 6)) < 0.05  # synchronous
+    stored = package.read(FIXTURES / "r11-dipolar-cycloaddition")
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    end = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert length(end, 1, 4) < 1.65 and length(end, 3, 5) < 1.6  # the five-membered ring closed
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

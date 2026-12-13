@@ -134,6 +134,7 @@ Each elementary step is one of three kinds:
 | R8 Carbonyl addition | CN⁻ + acetaldehyde (water) | 2: 1 / 1 / – | – | **Built, as two scans.** At GFN2-xTB the addition has no TS and is about 60 kcal/mol too exothermic, and water cannot protonate the alkoxide: both steps are qualitative relaxed scans (catalog §2, R8; question 13). Plays in the client as a two-step lesson |
 | R9 Sigmatropic (added) | allyl vinyl ether (Claisen); meso-3,4-dimethylhexa-1,5-diene (Cope); gas phase | 1 each: 1 / – / – | – | **Built (W7)**, beyond the catalog: chair TSs; the Cope's E,Z product read from 3D. Barriers far below experiment (catalog §2) |
 | R10 Electrocyclic (added) | cis-3,4-dimethylcyclobutene (gas phase) | 1: 1 / – / – | – | **Built (W7)**, beyond the catalog: conrotatory, the E,Z diene read from 3D (catalog §2) |
+| R11 1,3-Dipolar (added) | diazomethane + ethylene (gas phase) | 1: 1 / – / – | – | **Built (W7)**, beyond the catalog; also the parent Diels–Alder (butadiene + ethylene) and an SN2 with a neutral nucleophile (Menshutkin) as R6 and R1 lessons. The peracid epoxidation and a radical abstraction were tried and not built (catalog §2) |
 | **Total** | | **17: 8–10 / 7–8 / 1** | | |
 
 **Non-reaction modules:**
@@ -422,6 +423,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under base (R7a) built (FR-P03, P04, P06, P14). A saddle's second imaginary mode is nudged off, and an IRC that runs on through an intermediate that is no minimum ends at that intermediate. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under acid (R7b) built (FR-P03, P04, P14, U01): an irc step after another step, joined by an interpolated bridge; molecules placed for later steps move with the one they were placed on. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: bromine addition (R4) tried and not built: at GFN2-xTB with one Br₂ the bromonium does not form; question 14 added. No requirement changed |
+| 1.0 draft | 14 Dec 2026 | Build status: the parent Diels–Alder, a 1,3-dipolar cycloaddition (R11) and the Menshutkin SN2 added beyond the catalog; dihedrals named for a complex's molecule set its conformation. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: pericyclic reactions within one molecule added beyond the catalog (R9 Claisen and Cope, R10 electrocyclic ring opening); gate 2 judges a ring opening by its breaking bond's rate along the mode. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the catalog's two optional comparisons built, E2 to the Z alkene and the exo Diels–Alder. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: the stereochemistry module built: nine lessons of static stereoisomers, with their relations (enantiomers, diastereomers, meso) in the package. No requirement changed |

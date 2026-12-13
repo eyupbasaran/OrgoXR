@@ -1,0 +1,39 @@
+# R6 — Diels–Alder, the parent reaction: buta-1,3-diene + ethylene gives cyclohexene in one concerted step.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# The diene is C1=C2–C3=C4; ethylene is C5=C6. C1 bonds to C5 and C4 to C6 at once, and the double bond
+# moves to C2=C3. The diene must be s-cis: the dihedral C1–C2–C3–C4 is named near 0°, while free butadiene
+# prefers s-trans. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r6c-diels-alder-butadiene-ethylene
+module: R6
+title: "Diels–Alder, the parent reaction: butadiene + ethylene"
+source: "CHEM 206/207 textbook, Diels–Alder section (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][CH:3]=[CH2:4].[CH2:5]=[CH2:6]"
+    name: "s-cis-buta-1,3-diene + ethylene"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[CH2:1]1[CH:2]=[CH:3][CH2:4][CH2:6][CH2:5]1"
+    name: "cyclohexene"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 5], [4, 6]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 5] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 6] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []

@@ -202,6 +202,25 @@ These need a step within one molecule: nothing is placed, and the molecule, in t
   - The diene ends 1.4 kcal/mol above the cyclobutene, where experiment has the opening some 10 kcal/mol downhill: GFN2-xTB underrates the ring strain.
 - **Both meso reactants.** Either sense of the chair, or of the conrotation, gives the same product. The definitions number the product as the computed path takes it.
 
+### Added beyond the catalog (W7): more cycloadditions and an SN2 with a neutral nucleophile
+
+- **R6, the parent Diels–Alder** (`r6c-diels-alder-butadiene.yaml`): buta-1,3-diene + ethylene → cyclohexene, gas phase.
+  - The definition names butadiene's C1–C2–C3–C4 dihedral near 0°, and the complex is built s-cis from it (the embedding gives s-trans).
+  - Synchronous TS: both C···C 2.32 Å, −393.4 cm⁻¹.
+  - 6.7 kcal/mol above the stacked complex; experiment puts the activation energy near 27. The adduct is 64 below.
+- **R11, 1,3-dipolar cycloaddition** (`r11-dipolar-cycloaddition.yaml`): diazomethane + ethylene → 1-pyrazoline, gas phase.
+  - Concerted, a little asynchronous: C···C 2.38 Å, N···C 2.26 Å, −367.4 cm⁻¹.
+  - 5.7 kcal/mol above the complex; product −57.
+- **R1, SN2 with a neutral nucleophile** (`r1b-menshutkin.yaml`, the Menshutkin reaction): ammonia + bromomethane → methylammonium + bromide, in water.
+  - Two neutral molecules become two ions.
+  - TS −529.1 cm⁻¹ (N···C 2.11 Å, C···Br 2.30 Å), 10.1 kcal/mol above the complex.
+  - With the approach from 6.5 Å and the bromide's departure, 210 frames.
+- **Tried, not built.**
+  - *Epoxidation by a peracid* (ethylene + performic acid). The butterfly TS is found: both C–O 2.03 Å, O–O 1.68 Å, −406.7 cm⁻¹, 8.2 kcal/mol above the complex. But the peracid's proton moves to its carbonyl O only after the TS, so the two arrows of that transfer grow after the TS region, and gate 5 refuses them. Splitting the step would need an intermediate, and there is none: the IRC runs straight on. This needs a decision on arrows for asynchronous concerted steps.
+  - *Hydride addition by borohydride* (BH₄⁻ + acetaldehyde, methanol). The scan of the forming C–H bond is nearly flat, with no clean maximum, and ends in a B–H–C bridge with the hydride not fully moved.
+  - *Ester hydrolysis under base* (methyl acetate + hydroxide, water). The hydroxide adds with no barrier, and the methoxide's departure climbs 19 kcal/mol with no maximum, so all three steps would be scans. Even so, the addition scan snaps once, and its bridge leaves the line by 1.0 Å (the no-homing check fails), and the final proton transfer climbs 24 kcal/mol before it drops. Not built.
+  - *Radical hydrogen abstraction*, Cl· or Br· + methane (a doublet). At GFN2-xTB neither has a maximum along the H–X scan: Br· climbs 17.7 kcal/mol to the products with the TS merged into them. As a qualitative scan it fails too, since the relaxed Br···H–CH3 complex does not match either intermediate's bond graph. Arrows for single electrons (fishhooks) are not supported either.
+
 ## 3. Non-reaction modules
 
 ### Conformation (C)

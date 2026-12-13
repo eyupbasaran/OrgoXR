@@ -44,6 +44,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **More cycloadditions and an SN2 with a neutral nucleophile** (`r6c-diels-alder-butadiene.yaml`, `r11-dipolar-cycloaddition.yaml`,
+  `r1b-menshutkin.yaml`): butadiene is turned s-cis by the dihedral its definition names.
 - **Pericyclic reactions within one molecule** (`r9-claisen.yaml`, `r9b-cope.yaml`, `r10-electrocyclic.yaml`):
   nothing is placed, and the TS guess shortens the forming bond, or stretches the breaking one when nothing forms.
   The Cope's chair and the conrotatory opening show in their products' E/Z, which gate 3 reads from 3D.
