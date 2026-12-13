@@ -27,7 +27,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r3d-e2-zaitsev", "r3e-e2-hofmann", "r5b-hydroboration-propene", "r1c-sn2-ring", "r1d-williamson",
            "r6e-diels-alder-para", "r6f-diels-alder-meta", "r10c-electrocyclic-trans", "r11b-azide-alkyne",
            "r11d-azide-propyne", "r10d-nazarov", "r2c-e1", "r1e-epoxide-closure", "r8b-aldol",
-           "r3g-cope-elimination", "r1g-finkelstein", "r9e-anionic-oxy-cope", "r11f-nitrone"]
+           "r3g-cope-elimination", "r1g-finkelstein", "r9e-anionic-oxy-cope", "r11f-nitrone",
+           "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r1h-sn2-vs-e2", "r3h-e2-vs-sn2", "r1i-sn2-ethyl",
+           "r1j-sn2-neopentyl", "r11g-nitrile-oxide"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -447,6 +449,13 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1g-finkelstein", [], [(1, 2)]),  # bromide off (C-I, 2.1 A, is past this test's 1.7 A for a bond)
     ("r9e-anionic-oxy-cope", [(1, 6)], [(3, 4)]),  # the [3,3] shift: C1-C6 formed, C3-C4 broken
     ("r11f-nitrone", [(1, 4), (3, 5)], [(1, 5), (3, 4)]),  # the isoxazolidine closed
+    ("r6h-diels-alder-furan-endo", [(1, 6), (4, 7)], [(1, 7), (4, 6)]),  # the oxanorbornene closed (gate 3: endo)
+    ("r6i-diels-alder-furan-exo", [(1, 6), (4, 7)], [(1, 7), (4, 6)]),  # and exo
+    ("r1h-sn2-vs-e2", [(7, 2)], [(2, 5)]),  # substitution: the ether
+    ("r3h-e2-vs-sn2", [(7, 6)], [(1, 6), (2, 5)]),  # elimination: the base took H6, the bromide left
+    ("r1i-sn2-ethyl", [(4, 2)], [(2, 3)]),
+    ("r1j-sn2-neopentyl", [(7, 5)], [(5, 6)]),
+    ("r11g-nitrile-oxide", [(1, 4), (3, 5)], [(1, 5), (3, 4)]),  # the isoxazoline closed
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)
