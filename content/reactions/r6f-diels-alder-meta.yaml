@@ -1,7 +1,8 @@
-# R6 — Diels–Alder regiochemistry: 2-methoxybuta-1,3-diene + acrylonitrile. C1 bonds to C8 and C4 to C7, so the methoxy and the nitrile end 1,3 on the ring (meta), the minor product.
-# Shown with its partner lesson (r6e para, r6f meta): same atoms, so the two TS energies compare. The
-# diene's donor at C2 and the dienophile's acceptor line up "para". The product is racemic; the lesson
-# follows one face. Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Toluene.
+# R6 — Diels–Alder regiochemistry: 2-methoxybuta-1,3-diene + acrylonitrile. C1 bonds to C8 and C4 to C7, so
+# the methoxy and the nitrile end 1,3 on the ring (meta), the minor product. Shown with its partner lesson
+# (r6e para, r6f meta): same atoms, so the two TS energies compare. The diene's donor at C2 and the
+# dienophile's acceptor line up "para". The product is racemic; the lesson follows one face. Heavy atoms carry
+# map numbers; hydrogens are numbered by the pipeline. Toluene.
 schema: orgoxr.reaction/0.1.0
 id: r6f-diels-alder-meta
 module: R6

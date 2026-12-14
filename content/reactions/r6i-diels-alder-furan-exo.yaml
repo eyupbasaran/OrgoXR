@@ -1,12 +1,12 @@
-# R6 — Diels–Alder of furan + maleic anhydride, exo. The exo adduct: the anhydride on the side of the O5 bridge.
-# Shown with its partner lesson (r6h endo, r6i exo): same atoms, so the energies compare. Furan is aromatic,
-# so its adducts are less stable than cyclopentadiene's and the reaction runs back on warming: the textbook
-# has the endo adduct forming faster and the exo adduct winning at equilibrium (thermodynamic control). At
-# GFN2-xTB the exo adduct is 1.64 kcal/mol the more stable, as it should be, but the exo TS also lies 0.39
-# below the endo one: the kinetic endo preference is not reproduced (catalog §2 and §4).
-# Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Furan is C1=C2–C3=C4 closed by O5;
-# the dienophile is C6=C7, whose carbonyl carbons C8 and C11 close the anhydride ring through O10. The
-# product's labels fix the pose. Toluene.
+# R6 — Diels–Alder of furan + maleic anhydride, exo. The exo adduct: the anhydride on the side of the O5
+# bridge. Shown with its partner lesson (r6h endo, r6i exo): same atoms, so the energies compare. Furan is
+# aromatic, so its adducts are less stable than cyclopentadiene's and the reaction runs back on warming: the
+# textbook has the endo adduct forming faster and the exo adduct winning at equilibrium (thermodynamic
+# control). At GFN2-xTB the exo adduct is 1.64 kcal/mol the more stable, as it should be, but the exo TS also
+# lies 0.39 below the endo one: the kinetic endo preference is not reproduced (catalog §2 and §4). Heavy atoms
+# carry map numbers; hydrogens are numbered by the pipeline. Furan is C1=C2–C3=C4 closed by O5; the dienophile
+# is C6=C7, whose carbonyl carbons C8 and C11 close the anhydride ring through O10. The product's labels fix
+# the pose. Toluene.
 schema: orgoxr.reaction/0.1.0
 id: r6i-diels-alder-furan-exo
 module: R6

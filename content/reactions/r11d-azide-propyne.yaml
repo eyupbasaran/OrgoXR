@@ -1,10 +1,10 @@
-# R11 — Huisgen cycloaddition regiochemistry: methyl azide + propyne. N2 bonds to C5 (the CH end) and N4 to C6 (the methyl end): the 1,4-triazole.
-# Heated, the two orientations are close in energy and give a mixture; the copper-catalysed reaction
-# ("click"), which is stepwise and not shown, gives the 1,4 product alone. The 1,5 path was computed too, on
-# the same atoms: its TS lies 0.78 kcal/mol lower and its product 1.51 lower, so GFN2-xTB has the two
-# within a kcal/mol, a mixture. It is not a lesson: its frames fail gate 4 (a 0.156 Å step) and the bridge
-# from its complex rises above the TS (catalog §2).
-# Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Gas phase.
+# R11 — Huisgen cycloaddition regiochemistry: methyl azide + propyne. N2 bonds to C5 (the CH end) and N4 to C6
+# (the methyl end): the 1,4-triazole. Heated, the two orientations are close in energy and give a mixture; the
+# copper-catalysed reaction ("click"), which is stepwise and not shown, gives the 1,4 product alone. The 1,5
+# path was computed too, on the same atoms: its TS lies 0.78 kcal/mol lower and its product 1.51 lower, so
+# GFN2-xTB has the two within a kcal/mol, a mixture. It is not a lesson: its frames fail gate 4 (a 0.156 Å
+# step) and the bridge from its complex rises above the TS (catalog §2). Heavy atoms carry map numbers;
+# hydrogens are numbered by the pipeline. Gas phase.
 schema: orgoxr.reaction/0.1.0
 id: r11d-azide-propyne
 module: R11
