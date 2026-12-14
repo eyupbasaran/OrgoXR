@@ -17,7 +17,7 @@ Part of the [build plan](README.md). It sets how we know the product works and l
 | Schema | Every package validates against `schema/lesson.schema.json` |
 | Client units | Lesson decoding; `sample(t)` interpolation is continuous and exact at stored frames; time map; arrow windows; store updates |
 | Validator parity | Golden vectors pass in Python and TypeScript |
-| Desktop screenshots | Playwright opens the desktop mode with a fixed lesson, camera and time, and compares screenshots with a tolerance. This catches broken shaders, missing bonds and layout regressions. WebGL runs headless in CI. Built so far (14 Dec), without Playwright: `client/scripts/screenshots.mjs` opens every lesson in headless Chrome, fails on a lesson that does not start or throws, and keeps the screenshots as a CI artifact; the comparison with stored images is not built |
+| Desktop screenshots | Playwright opens the desktop mode with a fixed lesson, camera and time, and compares screenshots with a tolerance. This catches broken shaders, missing bonds and layout regressions. WebGL runs headless in CI. Built so far (14 Dec), without Playwright: `client/scripts/screenshots.mjs` opens every lesson in headless Chrome, fails on a lesson that does not start, draws no animation frame or throws, reports each frame's draw calls, and keeps the screenshots as a CI artifact; the comparison with stored images is not built |
 
 ## 2. Storyboards (every lesson build)
 

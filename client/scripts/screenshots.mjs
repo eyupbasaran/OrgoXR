@@ -94,6 +94,7 @@ async function main() {
   const { child, profile, url } = await launch();
   const devtools = await connect(url);
   const failures = [];
+  const drawn = []; // each lesson's last-frame draw calls and triangles
   try {
     const { targetId } = await devtools.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await devtools.send('Target.attachToTarget', { targetId, flatten: true });
@@ -105,11 +106,17 @@ async function main() {
       if (type === 'error') errors.push(values.map((value) => value.value ?? value.description ?? '').join(' '));
     });
     await send('Page.enable');
+    await send('Page.bringToFront'); // a tab in the background gets no animation frames: the lesson would not play
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
     await send('Page.addScriptToEvaluateOnNewDocument',
       { source: `localStorage.setItem('orgoxr-hints-done', ${JSON.stringify(JSON.stringify(HINTS))});` });
-    const read = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+    const read = async (expression) =>
+      (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+    // two animation frames drawn by the lesson itself (not only the one a screenshot forces), or false after 5 s
+    const FRAMES = `Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))),
+      new Promise((done) => setTimeout(() => done(false), 5000))])`;
 
     for (const { id, title } of lessons) {
       errors = [];
@@ -122,17 +129,23 @@ async function main() {
         if (subtitle && !subtitle.startsWith('Loading')) break;
       }
       await sleep(SETTLE);
+      const playing = await read(FRAMES);
       const shown = await read(`document.querySelector('#lesson-title')?.textContent ?? ''`);
+      const stats = await read('window.__orgoxrStats?.() ?? null'); // the last frame's draw calls (NFR-04)
+      if (stats) drawn.push({ id, ...stats });
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(out, `${id}.png`), Buffer.from(data, 'base64'));
+      await sleep(200); // an error the last frames threw arrives before the verdict
       const problems = [];
+      if (!playing) problems.push('drew no animation frame');
       if (!subtitle || subtitle.startsWith('Loading')) problems.push(`did not start within ${START_LIMIT / 1000} s`);
       if (subtitle.startsWith('Could not start')) problems.push(subtitle);
       if (shown !== title) problems.push(`title "${shown}", not "${title}"`);
       problems.push(...errors.map((error) => `error: ${error.split('\n')[0]}`));
-      const { data } = await send('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(join(out, `${id}.png`), Buffer.from(data, 'base64'));
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       if (problems.length) failures.push({ id, problems });
-      console.log(`${problems.length ? 'FAIL' : 'ok  '} ${id} (${seconds} s)${problems.length ? `: ${problems.join('; ')}` : ''}`);
+      const cost = stats ? `, ${stats.calls} draw calls, ${Math.round(stats.triangles / 1000)}k triangles` : '';
+      console.log(`${problems.length ? 'FAIL' : 'ok  '} ${id} (${seconds} s${cost})${problems.length ? `: ${problems.join('; ')}` : ''}`);
     }
   } finally {
     const exited = new Promise((resolve) => child.once('exit', resolve));
@@ -146,6 +159,11 @@ async function main() {
     }
   }
   console.log(`${lessons.length - failures.length} of ${lessons.length} lessons started cleanly; screenshots in ${out}/`);
+  if (drawn.length) {
+    const calls = drawn.map((entry) => entry.calls).sort((a, b) => a - b);
+    const most = drawn.reduce((top, entry) => (entry.calls > top.calls ? entry : top));
+    console.log(`draw calls per frame: median ${calls[Math.floor(calls.length / 2)]}, most ${most.calls} (${most.id})`);
+  }
   if (failures.length) process.exitCode = 1;
 }
 
