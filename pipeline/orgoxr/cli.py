@@ -39,7 +39,13 @@ def main(argv: list[str] | None = None) -> int:
     vary.add_argument("--seed", type=int, default=None, help="the shuffle's seed (default: as committed)")
     vary.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "content" / "reactions"),
                       help="folder for the definitions (default: content/reactions)")
+    review = commands.add_parser("review", help="write the arrow review sheet (FR-X07), or score a judged one")
+    review.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "docs" / "review" / "arrows.csv"),
+                        help="where to write the sheet (default: docs/review/arrows.csv)")
+    review.add_argument("--score", metavar="SHEET", help="score a judged sheet instead of writing one")
     args = parser.parse_args(argv)
+    if args.command == "review":
+        return _review(args.out, args.score)
     if args.command == "variants":
         from . import variants
         paths = variants.write(args.out, args.count or variants.COUNT, args.seed if args.seed is not None else variants.SEED)
@@ -57,6 +63,27 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "density":
         return _density(args.file, args.package)
     return _package(args.file, args.frames, args.out)
+
+
+def _review(out: str, judged: str | None) -> int:
+    from . import review
+
+    if judged:
+        result = review.score(judged)
+        print(f"drawn sets: {result['drawn']}")
+        print(f"alternatives: {result['alternatives']}")
+        if result["agreement"] is not None:
+            print(f"drawn sets judged canonical: {result['agreement']:.1%}")
+        for line in result["unknown"]:
+            print(f"unknown verdict, {line}")
+        for line in result["corrections"]:
+            print(f"correction, {line}")
+        return 1 if result["unknown"] else 0
+    rows = review.sheet(Path(__file__).resolve().parents[2] / "content" / "reactions")
+    path = review.write(rows, out)
+    steps = len({(row["lesson"], row["step"]) for row in rows})
+    print(f"{path}: {len(rows)} arrow sets of {steps} steps")
+    return 0
 
 
 def _validate(paths: list[str]) -> int:

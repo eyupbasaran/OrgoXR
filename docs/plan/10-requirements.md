@@ -231,7 +231,7 @@ Each elementary step is one of three kinds:
 | FR-X04 | Every exercise has the same feedback loop: check → hint (two levels) → retry → the answer after three attempts | Must | Exercise catalog §2 | Built (`client/src/exercise/session.ts`): the answer is shown after the third wrong attempt |
 | FR-X05 | Generate ≥ 20 variants per stereochemistry and conformation type with the RDKit variant generator | Should | O3(c); C2 | Built (14 Dec) for the R/S types: `orgoxr variants` writes 20 practice lessons, each an enantiomer pair of one carbon with H and three other groups, compiled at GFN2-xTB; they carry EX-S01, S02, S03, S05, S06, S07 and S08. Not yet: the Newman types (cut list of the master plan: R/S and Newman types only) |
 | FR-X06 | Record attempts, time and hints per exercise on the device, without personal data | Should | Exercise catalog §2 | Built: every check, hint and shown answer goes to the browser's local storage, with no personal data (`client/src/exercise/log.ts`). Nothing reads it yet |
-| FR-X07 | An arrow review tool that logs the reviewer's corrections | Should | Master plan §5; O1(f) | W3, in its simplest form: a review sheet generated from the packages, with each arrow's verdict (canonical, accepted alternative or wrong) and any correction. The sheet is also the instructor key for FR-P13 |
+| FR-X07 | An arrow review tool that logs the reviewer's corrections | Should | Master plan §5; O1(f) | Built (14 Dec) in its simplest form, a sheet generated from the lessons: `orgoxr review` writes [docs/review/arrows.csv](../review/arrows.csv), each step's drawn set and every alternative its intermediates allow, in words, with columns for the verdict and a correction; `orgoxr review --score` counts a judged sheet and lists its corrections. Not yet judged |
 
 ### 5.7 Desktop and web version (FR-W, owner K)
 
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: the arrow review sheet (FR-X07), 130 arrow sets of 94 steps, and its score. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: view options (FR-L09): hydrogens, arrows, labels, charges (FR-L07, partly), focus (FR-L10) and three drawing styles (FR-L03, partly), changing smoothly (FR-L11). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: matching a drawing (FR-X01, X02): EX-S08, the molecule turned to its wedge-dash drawing, and EX-C04, butane set to a Newman projection; VAL-POSE. 34 types. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the variant generator (FR-X05) for the R/S types, 20 generated practice lessons. No requirement changed |
