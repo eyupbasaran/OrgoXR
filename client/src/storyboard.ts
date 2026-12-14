@@ -112,6 +112,7 @@ export async function storyboard(lesson: Lesson, root: HTMLElement): Promise<voi
     page.append(section);
   }
   renderer.dispose();
+  page.dataset.done = 'true'; // every step drawn: the screenshot check saves the sheets from here (FR-P12)
 }
 
 /** Aim the camera at the step: every atom of every frame in sight, seen as the lesson's default view shows it. */

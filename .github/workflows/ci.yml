@@ -56,12 +56,12 @@ jobs:
           cd client
           npm ci
           npm run build
-      - name: Open every lesson in headless Chrome, check it starts cleanly, and take its screenshot (NFR-16)
+      - name: Open every lesson in headless Chrome, check it plays cleanly, take its screenshot and storyboards (NFR-16, FR-P12)
         run: |
           cd client
           npx vite preview --port 4173 --strictPort &
           for attempt in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
-          node scripts/screenshots.mjs --base http://localhost:4173 --out screenshots
+          node scripts/screenshots.mjs --base http://localhost:4173 --out screenshots --storyboards
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v7

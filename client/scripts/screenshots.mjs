@@ -5,6 +5,8 @@
 //
 //   node scripts/screenshots.mjs [--base <url>] [--out <dir>] [--browser <path>] [--only <id,id>] [--all]
 //
+// --storyboards also saves each lesson's storyboard sheets (?storyboard, one PNG per step) in <out>/storyboards/, for
+// the chemistry review (FR-P12).
 // --base is where the client is served (default http://localhost:4173, `vite preview`); --all includes the generated
 // practice lessons (v-*), which share the authored lessons' code paths. Exits 1 if any lesson fails.
 import { spawn } from 'node:child_process';
@@ -27,6 +29,7 @@ const base = option('base', 'http://localhost:4173').replace(/\/$/, '');
 const out = option('out', 'screenshots');
 const only = option('only', '')?.split(',').filter(Boolean) ?? [];
 const all = args.includes('--all');
+const boards = args.includes('--storyboards');
 const browser = option('browser', process.env.BROWSER ?? (process.platform === 'win32'
   ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome'));
 
@@ -90,6 +93,7 @@ async function main() {
   const lessons = index.filter(({ id }) => (only.length ? only.includes(id) : all || !id.startsWith('v-')));
   if (!lessons.length) throw new Error('no lessons to check');
   mkdirSync(out, { recursive: true });
+  if (boards) mkdirSync(join(out, 'storyboards'), { recursive: true });
 
   const { child, profile, url } = await launch();
   const devtools = await connect(url);
@@ -143,6 +147,23 @@ async function main() {
       if (shown !== title) problems.push(`title "${shown}", not "${title}"`);
       problems.push(...errors.map((error) => `error: ${error.split('\n')[0]}`));
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      if (boards && !problems.length) { // the lesson's storyboard: each step's sheet, as the page offers it to save
+        await send('Page.navigate', { url: `${base}/?lesson=${id}&storyboard` });
+        const sheets = await read(`new Promise((done) => {
+          const until = Date.now() + ${START_LIMIT};
+          const look = () => {
+            if (document.querySelector('.storyboard[data-done]')) {
+              done([...document.querySelectorAll('.storyboard a[download]')].map((a) => [a.download, a.href]));
+            } else if (Date.now() > until) done(null);
+            else setTimeout(look, 200);
+          };
+          look();
+        })`);
+        if (!sheets) problems.push('storyboard not drawn');
+        for (const [name, href] of sheets ?? []) {
+          writeFileSync(join(out, 'storyboards', name), Buffer.from(href.split(',')[1], 'base64'));
+        }
+      }
       if (problems.length) failures.push({ id, problems });
       const cost = stats ? `, ${stats.calls} draw calls, ${Math.round(stats.triangles / 1000)}k triangles` : '';
       console.log(`${problems.length ? 'FAIL' : 'ok  '} ${id} (${seconds} s${cost})${problems.length ? `: ${problems.join('; ')}` : ''}`);
