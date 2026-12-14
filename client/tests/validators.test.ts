@@ -3,7 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { arrow, choice, cip, dihedral, orient, rank, turn, type Verdict } from '../src/exercise/validators';
+import {
+  approach, arrow, axeq, choice, cip, dihedral, ez, orient, profile, rank, turn, type Verdict,
+} from '../src/exercise/validators';
 
 interface Case {
   name: string;
@@ -24,6 +26,15 @@ function verdict({ validator, input }: Case): Verdict {
   if (validator === 'VAL-DIHEDRAL') return dihedral(flat(input.positions), input.quad, input.target, input.tolerance, input.absolute);
   if (validator === 'VAL-RANK') return rank(input.answer, input.key);
   if (validator === 'VAL-ARROW') return arrow(input.answer, input.key);
+  if (validator === 'VAL-EZ') return ez(input.answer, input.key);
+  if (validator === 'VAL-PROFILE') return profile(input.answer, input.targets, input.k);
+  if (validator === 'VAL-APPROACH') {
+    return approach(flat(input.positions), input.nucleophile, input.centre, input.reference, input.low, input.high,
+      input.plane, input.normal);
+  }
+  if (validator === 'VAL-AXEQ') {
+    return axeq(flat(input.positions), input.ring, input.atom, input.substituent, input.answer, input.tolerance);
+  }
   throw new Error(`no validator ${validator}`);
 }
 

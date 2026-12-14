@@ -74,10 +74,17 @@ export type ExerciseKey = { id: string; template: string; step: string; then?: '
   | { validator: 'VAL-CIP'; centre: number; priorities: [number, number, number, number]; answer: 'R' | 'S' }
   | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
       turn: { axis: [number, number]; atoms: number[]; start: number }; absolute?: boolean }
-  | { validator: 'VAL-RANK'; centre: number; answer: number[] }
+  | { validator: 'VAL-RANK'; centre?: number; answer: (number | string)[]; items?: Record<string, number>;
+      energies?: Record<string, number> } // atoms by CIP priority, or words (with the frame showing each) by energy
   | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][] } // the canonical set first
   | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
       condition?: 'acid' | 'base' } // number options are atoms to pick
+  | { validator: 'VAL-EZ'; atoms: [number, number]; answer: 'E' | 'Z' }
+  | { validator: 'VAL-PROFILE'; targets: number[]; k: number } // frames counted through the lesson's steps
+  | { validator: 'VAL-APPROACH'; nucleophile: number; centre: number; reference: number; low: number; high: number;
+      plane?: [number, number, number]; normal?: number; fragment: number[]; distance: number }
+  | { validator: 'VAL-AXEQ'; ring: number[]; atom: number; substituent: number; answer: 'axial' | 'equatorial';
+      tolerance: number }
 );
 
 /** The 2D drawing (ADR-14): SVG units, y down. Every atom keeps its place through the lesson; coords are null

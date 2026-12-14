@@ -190,6 +190,16 @@
   },
   "exercises": [
     {
+      "id": "EX-R6-ENDO",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "options": ["endo", "exo"],
+      "answer": "endo",
+      "atoms": [7, 10],
+      "then": "play"
+    },
+    {
       "id": "EX-R6-ARROWS",
       "template": "ARR",
       "validator": "VAL-ARROW",

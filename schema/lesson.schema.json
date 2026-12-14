@@ -325,7 +325,9 @@
           "properties": {
             "validator": { "const": "VAL-RANK" },
             "centre": { "$ref": "#/$defs/index" },
-            "answer": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 2, "description": "The items in order, highest first" }
+            "answer": { "type": "array", "items": { "type": ["string", "integer"] }, "minItems": 2, "description": "The items in order: atom rows, highest CIP priority first; or words, the lowest energy first" },
+            "items": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "The frame, counted through the lesson's steps, that shows each word" },
+            "energies": { "type": "object", "additionalProperties": { "type": "number" }, "description": "kcal/mol, of each word's frame" }
           },
           "required": ["answer"]
         },
@@ -338,6 +340,48 @@
             "condition": { "enum": ["acid", "base"] }
           },
           "required": ["options", "answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-EZ" },
+            "atoms": { "$ref": "#/$defs/pair", "description": "The double bond" },
+            "answer": { "enum": ["E", "Z"] }
+          },
+          "required": ["atoms", "answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-PROFILE" },
+            "targets": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 }, "description": "Frames, counted through the lesson's steps, any of which passes" },
+            "k": { "type": "integer", "minimum": 0, "description": "Frames either side of a target that pass" }
+          },
+          "required": ["targets", "k"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-APPROACH" },
+            "nucleophile": { "$ref": "#/$defs/index" },
+            "centre": { "$ref": "#/$defs/index" },
+            "reference": { "$ref": "#/$defs/index", "description": "The atom the Nu–C–reference angle is measured to: the leaving group, or the carbonyl oxygen" },
+            "low": { "type": "number", "description": "Degrees" },
+            "high": { "type": "number", "description": "Degrees" },
+            "plane": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 3, "maxItems": 3, "description": "Three atoms whose plane's normal the attack must lie near" },
+            "normal": { "type": "number", "description": "Degrees from that normal, either side" },
+            "fragment": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 1, "description": "The nucleophile's atoms, which the client holds still while the student turns the substrate" },
+            "distance": { "type": "number", "exclusiveMinimum": 0, "description": "Å from the carbon at which the client holds the nucleophile" }
+          },
+          "required": ["nucleophile", "centre", "reference", "low", "high", "fragment", "distance"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-AXEQ" },
+            "ring": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 6, "maxItems": 6, "description": "The ring's atoms, in order round it" },
+            "atom": { "$ref": "#/$defs/index" },
+            "substituent": { "$ref": "#/$defs/index" },
+            "answer": { "enum": ["axial", "equatorial"] },
+            "tolerance": { "type": "number", "exclusiveMinimum": 0, "description": "Degrees from the ring's normal within which a bond is axial" }
+          },
+          "required": ["ring", "atom", "substituent", "answer", "tolerance"]
         }
       ]
     }

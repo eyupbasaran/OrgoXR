@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, record } from '../src/exercise/log';
-import { ATTEMPTS, Run, arrowError, exercisesOf, type Task } from '../src/exercise/session';
-import { arrow, dihedral, off, turn, type Move } from '../src/exercise/validators';
+import { ATTEMPTS, Run, arrowError, energiesOf, exercisesOf, frameOf, type Task } from '../src/exercise/session';
+import { approach, arrow, axeq, dihedral, off, profile, turn, type Move } from '../src/exercise/validators';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -26,9 +26,12 @@ describe('exercises of a lesson', () => {
 
   it('gives a reaction lesson one exercise per key, and a lesson without keys none', () => {
     expect(exercisesOf(fixture('r3-e2')).map((exercise) => exercise.tasks.map((task) => [task.key.id, task.kind])))
-      .toEqual([[['EX-R3-ANTI', 'twist']], [['EX-R3-PRODUCT', 'choice']], [['EX-R3-ARROWS', 'arrows']]]);
-    expect(exercisesOf(fixture('r1-sn2')).map((exercise) => exercise.tasks[0].kind)).toEqual(['arrows', 'label']);
-    expect(exercisesOf(fixture('r7a-epoxide-base')).map((exercise) => exercise.tasks[0].kind)).toEqual(['pick']);
+      .toEqual([[['EX-R3-ANTI', 'twist']], [['EX-R3-PRODUCT', 'ez']], [['EX-R3-ARROWS', 'arrows']]]);
+    expect(exercisesOf(fixture('r1-sn2')).map((exercise) => exercise.tasks[0].kind))
+      .toEqual(['approach', 'arrows', 'label', 'profile']);
+    expect(exercisesOf(fixture('r7a-epoxide-base')).map((exercise) => exercise.tasks[0].kind)).toEqual(['pick', 'arrows']);
+    expect(exercisesOf(fixture('c1-butane')).map((exercise) => exercise.tasks[0].kind))
+      .toEqual(['twist', 'twist', 'order', 'profile']);
     expect(exercisesOf(fixture('r9-claisen'))).toEqual([]);
   });
 
@@ -133,10 +136,104 @@ describe('attempt log', () => {
   });
 });
 
+const taskOf = <K extends Task['kind']>(lesson: Lesson, kind: K): Extract<Task, { kind: K }> => {
+  const found = exercisesOf(lesson).flatMap((exercise) => exercise.tasks).find((task) => task.kind === kind);
+  if (!found) throw new Error(`no ${kind} task`);
+  return found as Extract<Task, { kind: K }>;
+};
+
+describe('tasks along the lesson', () => {
+  it('counts frames through the steps in turn', () => {
+    const lesson = fixture('c1-butane');
+    expect(lesson.steps.map((step) => step.frames)).toEqual([150, 150, 150]);
+    expect(frameOf(lesson, 0)).toEqual({ step: 0, frame: 0 });
+    expect(frameOf(lesson, 229)).toEqual({ step: 1, frame: 79 });
+    expect(frameOf(lesson, 449)).toEqual({ step: 2, frame: 149 });
+    expect(frameOf(lesson, 999)).toEqual({ step: 2, frame: 149 });
+    expect(energiesOf(lesson)).toHaveLength(450);
+  });
+
+  it('puts the profile targets on the highest point, or on each TS', () => {
+    const butane = fixture('c1-butane');
+    const syn = taskOf(butane, 'profile');
+    const energy = energiesOf(butane);
+    expect(syn.key.targets).toEqual([energy.indexOf(Math.max(...energy))]);
+    expect(profile(syn.key.targets[0] + 3, syn.key.targets, syn.key.k).passed).toBe(true);
+    expect(profile(0, syn.key.targets, syn.key.k).passed).toBe(false);
+    const sn2 = fixture('r1-sn2');
+    expect(taskOf(sn2, 'profile').key.targets).toEqual([sn2.steps[0].manifest.ts_frame]);
+    const chair = fixture('c2-chair-flip');
+    const halfChairs = exercisesOf(chair).map((exercise) => exercise.tasks[0]).find((task) => task.key.id === 'EX-C06')!;
+    expect((halfChairs.key as { targets: number[] }).targets).toEqual([76, 150 + 63]);
+  });
+
+  it('starts the ring flip axial and ends it equatorial, and the twist-boat between is no chair', () => {
+    const lesson = fixture('c2-chair-flip');
+    const { key } = taskOf(lesson, 'chair');
+    const at = (through: number) => {
+      const { step, frame } = frameOf(lesson, through);
+      const size = lesson.steps[step].atoms * 3;
+      return axeq(lesson.steps[step].positions.slice(frame * size, (frame + 1) * size), key.ring, key.atom, key.substituent,
+        key.answer, key.tolerance);
+    };
+    expect(at(0)).toMatchObject({ passed: false });
+    expect(at(0).measured!).toBeLessThanOrEqual(key.tolerance); // axial
+    expect(at(149).passed).toBe(false); // the twist-boat
+    expect(at(299).passed).toBe(true);
+  });
+
+  it('ranks butane\'s conformations by the energies the lesson computed', () => {
+    const lesson = fixture('c1-butane');
+    const { key } = taskOf(lesson, 'order');
+    const energy = energiesOf(lesson);
+    expect(key.answer).toEqual(['anti', 'gauche', 'syn']);
+    const levels = key.answer.map((item) => energy[key.items[item]]);
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
+    expect(new Run({ step: 's1', tasks: [taskOf(lesson, 'order')] }, lesson).words.passed).toContain('anti 0.0 < gauche 0.6 < syn 4.9');
+  });
+});
+
+describe('approach, endo or exo, and faces', () => {
+  it('lets the step\'s own path pass where the new bond is 2.5 Å long', () => {
+    for (const name of ['r1-sn2', 'r8-cyanohydrin']) {
+      const lesson = fixture(name);
+      const { key } = taskOf(lesson, 'approach');
+      const step = lesson.steps[0];
+      const size = step.atoms * 3;
+      const frames = Array.from({ length: step.frames }, (_, f) => step.positions.slice(f * size, (f + 1) * size));
+      const reach = frames.map((p) => Math.hypot(...[0, 1, 2].map((j) => p[3 * key.nucleophile + j] - p[3 * key.centre + j])));
+      const here = reach.reduce((best, r, f) => (Math.abs(r - 2.5) < Math.abs(reach[best] - 2.5) ? f : best), 0);
+      const at = (p: Float32Array) => approach(p, key.nucleophile, key.centre, key.reference, key.low, key.high, key.plane, key.normal);
+      expect(at(frames[here]).passed).toBe(true);
+      // the SN2 comes in from the back all the way; the carbonyl scan, pulled out of the product along the new bond,
+      // starts 36° off the carbonyl's normal, so only its near end is inside the window
+      expect(at(frames[0]).passed).toBe(name === 'r1-sn2');
+      expect(lesson.manifest.atoms[key.nucleophile].element).toBe(name === 'r1-sn2' ? 'O' : 'C');
+      expect(key.fragment).toContain(key.nucleophile);
+      expect(key.fragment).not.toContain(key.centre);
+    }
+    expect(new Run(exercisesOf(fixture('r1-sn2'))[0], fixture('r1-sn2')).words.prompt).toContain('hydroxide');
+    expect(new Run(exercisesOf(fixture('r8-cyanohydrin'))[0], fixture('r8-cyanohydrin')).words.prompt).toContain('cyanide');
+  });
+
+  it('calls each Diels–Alder lesson endo or exo as its title does', () => {
+    for (const name of ['r6-diels-alder', 'r6b-diels-alder-exo', 'r6h-diels-alder-furan-endo', 'r6i-diels-alder-furan-exo']) {
+      const lesson = fixture(name);
+      const { key } = taskOf(lesson, 'choice');
+      expect(lesson.manifest.title.includes('exo') ? 'exo' : 'endo').toBe(key.answer);
+    }
+  });
+
+  it('gives the same product from either face of the tert-butyl cation', () => {
+    const lesson = fixture('r2-sn1');
+    const { key } = taskOf(lesson, 'choice');
+    expect([key.id, key.answer, key.step]).toEqual(['EX-R2-FACES', 'The same product', 's2']);
+  });
+});
+
 describe('drawing arrows', () => {
   const lesson = fixture('r1-sn2');
-  const [{ tasks: [task] }] = exercisesOf(lesson);
-  if (task.kind !== 'arrows') throw new Error('expected the arrow task first');
+  const task = taskOf(lesson, 'arrows');
   const step = lesson.steps[0];
   const pairs = lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from)!.lone_pairs!;
   const textbook = task.key.sets[0] as Move[];
@@ -155,8 +252,7 @@ describe('drawing arrows', () => {
 
   it('accepts a Diels-Alder drawn either way round the ring, the other way as an alternative', () => {
     const da = fixture('r6-diels-alder');
-    const [{ tasks: [ring] }] = exercisesOf(da);
-    if (ring.kind !== 'arrows') throw new Error('expected an arrow task');
+    const ring = taskOf(da, 'arrows');
     expect(ring.key.sets).toHaveLength(2);
     expect(arrow(ring.key.sets[1] as Move[], ring.key.sets as Move[][]).measured).toBe(1);
   });

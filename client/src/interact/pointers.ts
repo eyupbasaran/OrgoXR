@@ -240,7 +240,10 @@ export class MouseTurner {
     this.last.set(event.clientX, event.clientY);
     const up = new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     const right = new Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
-    const turn = new Quaternion().setFromAxisAngle(right, dy * TURN).multiply(new Quaternion().setFromAxisAngle(up, dx * TURN));
+    const towards = new Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion);
+    // Shift turns it in the screen's plane instead, clockwise as the mouse goes right: the turn a trackball cannot give
+    const turn = event.shiftKey ? new Quaternion().setFromAxisAngle(towards, -dx * TURN)
+      : new Quaternion().setFromAxisAngle(right, dy * TURN).multiply(new Quaternion().setFromAxisAngle(up, dx * TURN));
     const target = turn.multiply(this.spin.getWorldQuaternion(new Quaternion()));
     this.spin.parent!.getWorldQuaternion(inverse).invert();
     this.spin.quaternion.copy(inverse.multiply(target));

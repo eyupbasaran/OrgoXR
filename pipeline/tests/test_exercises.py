@@ -3,6 +3,7 @@ computed, so these run wherever RDKit does."""
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from orgoxr import definitions, exercises, package, structures, validators
@@ -22,9 +23,10 @@ def _lesson(name: str):
 
 
 def test_every_lesson_that_lists_a_built_type_has_keys():
-    assert WITH_EXERCISES == ["c1-butane", "r1-sn2", "r3-e2", "r3b-e2-z", "r5-hydroboration", "r5b-hydroboration-propene",
-                              "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid", "s1-bromobutane", "s2-butanol",
-                              "s3-alanine",
+    assert WITH_EXERCISES == ["c1-butane", "c1g-butadiene", "c2-chair-flip", "r1-sn2", "r2-sn1", "r3-e2", "r3b-e2-z",
+                              "r5-hydroboration", "r5b-hydroboration-propene", "r6-diels-alder", "r6b-diels-alder-exo",
+                              "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r7a-epoxide-base",
+                              "r7b-epoxide-acid", "r8-cyanohydrin", "s1-bromobutane", "s2-butanol", "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
                               "s8-dimethylcyclohexane"]
 
@@ -32,7 +34,7 @@ def test_every_lesson_that_lists_a_built_type_has_keys():
 @pytest.mark.parametrize("name", WITH_EXERCISES)
 def test_the_committed_keys_are_the_ones_the_compiler_works_out(name):
     defn, stored, maps = _lesson(name)
-    assert stored.manifest["exercises"] == exercises.keys(defn, stored.arrays, maps)
+    assert stored.manifest["exercises"] == exercises.keys(defn, stored.arrays, maps, stored.manifest["steps"])
 
 
 @pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith("s")])
@@ -80,7 +82,7 @@ def test_only_listed_types_get_keys(tmp_path):
     only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S03, EX-S05, EX-S06]", "exercises: [EX-S01]"), encoding="utf-8")
     defn = definitions.load(only)
     stored = package.read(FIXTURES / "s1-bromobutane")
-    found = exercises.keys(defn, stored.arrays, [atom["map"] for atom in stored.manifest["atoms"]])
+    found = exercises.keys(defn, stored.arrays, [atom["map"] for atom in stored.manifest["atoms"]], stored.manifest["steps"])
     assert {key["id"] for key in found} == {"EX-S01"}
 
 
@@ -109,7 +111,7 @@ def test_the_product_and_regiochemistry_keys_say_what_the_textbook_says():
 
 def test_butane_starts_syn_for_anti_and_anti_for_gauche():
     _, stored, _ = _lesson("c1-butane")
-    c01, c02 = stored.manifest["exercises"]
+    c01, c02 = stored.manifest["exercises"][:2]
     positions = stored.arrays["s1"]["positions"][0].astype(float)
     for key, start in ((c01, 0.0), (c02, 180.0)):
         turned = validators.turn(positions, key["turn"]["axis"], key["turn"]["atoms"], key["turn"]["start"])
@@ -133,3 +135,66 @@ def test_the_arrow_key_puts_the_written_set_first_and_holds_every_derived_one(na
     first = frozenset((back(source), back(sink), 1) for source, sink in key["sets"][0])
     assert first == written
     assert validators.arrow(list(reversed(key["sets"][0])), key["sets"]).measured == 0.0
+
+
+def _frames(stored):
+    return np.concatenate([stored.arrays[step["id"]]["positions"] for step in stored.manifest["steps"]]).astype(float)
+
+
+def _energies(stored):
+    return np.concatenate([stored.arrays[step["id"]]["energy"] for step in stored.manifest["steps"]]).astype(float)
+
+
+def _key(stored, name):
+    return next(key for key in stored.manifest["exercises"] if key["id"] == name)
+
+
+def test_the_profile_targets_are_the_highest_point_or_each_ts():
+    _, butane, _ = _lesson("c1-butane")
+    energy = _energies(butane)
+    assert _key(butane, "EX-C03")["targets"] == [int(np.argmax(energy))]
+    _, chair, _ = _lesson("c2-chair-flip")
+    steps = chair.manifest["steps"]
+    assert _key(chair, "EX-C06")["targets"] == [steps[0]["ts_frame"], steps[0]["frames"]["count"] + steps[1]["ts_frame"]]
+
+
+def test_the_ring_flip_starts_axial_passes_no_twist_boat_and_ends_equatorial():
+    _, stored, _ = _lesson("c2-chair-flip")
+    key = _key(stored, "EX-C05")
+    frames = _frames(stored)
+    verdicts = [validators.axeq(p, key["ring"], key["atom"], key["substituent"], key["answer"], key["tolerance"])
+                for p in frames]
+    assert not verdicts[0].passed and verdicts[0].measured <= key["tolerance"]  # axial, on a chair
+    assert not verdicts[149].passed  # the twist-boat, where both steps meet
+    assert verdicts[-1].passed
+
+
+def test_butane_ranks_anti_gauche_syn_by_its_own_energies():
+    _, stored, _ = _lesson("c1-butane")
+    key = _key(stored, "EX-C07")
+    energy = _energies(stored)
+    assert key["answer"] == ["anti", "gauche", "syn"]
+    assert [energy[key["items"][item]] for item in key["answer"]] == sorted(energy[key["items"][item]] for item in key["answer"])
+
+
+@pytest.mark.parametrize("name", ["r6-diels-alder", "r6b-diels-alder-exo", "r6h-diels-alder-furan-endo",
+                                  "r6i-diels-alder-furan-exo"])
+def test_endo_or_exo_is_what_the_title_says(name):
+    _, stored, _ = _lesson(name)
+    assert _key(stored, "EX-R6-ENDO")["answer"] == ("exo" if "exo" in stored.manifest["title"] else "endo")
+
+
+def test_the_approach_window_holds_on_the_steps_own_path():
+    for name in ("r1-sn2", "r8-cyanohydrin"):
+        _, stored, _ = _lesson(name)
+        key = _key(stored, "EX-R1-APPROACH" if name == "r1-sn2" else "EX-R8-APPROACH")
+        p = _frames(stored)[:stored.manifest["steps"][0]["frames"]["count"]]
+        reach = np.linalg.norm(p[:, key["nucleophile"]] - p[:, key["centre"]], axis=1)
+        here = int(np.argmin(np.abs(reach - 2.5)))
+        assert validators.approach(p[here], key["nucleophile"], key["centre"], key["reference"], key["low"], key["high"],
+                                   key.get("plane"), key.get("normal")).passed
+
+
+def test_both_faces_of_the_tert_butyl_cation_give_one_product():
+    _, stored, _ = _lesson("r2-sn1")
+    assert _key(stored, "EX-R2-FACES")["answer"] == "The same product"

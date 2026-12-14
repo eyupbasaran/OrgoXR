@@ -6,21 +6,31 @@
 // - A stereochemistry lesson offers one exercise per isomer: for each stereocentre, turn the molecule so the
 //   lowest-priority group points away (EX-S02), pick the four groups in priority order (EX-S03), then call
 //   the centre R or S (EX-S01).
-// - A reaction or conformation lesson offers one exercise per key: predict the product (R/S, E/Z), pick the
-//   atom the reagent bonds to, or turn a bond into a conformation. A key with `then: 'play'` plays its step
-//   once answered, so the student sees the prediction checked against the computed path.
+// - A reaction or conformation lesson offers one exercise per key: predict the product (R/S, E/Z, endo or exo,
+//   what each face gives), pick the atom the reagent bonds to, turn a bond into a conformation, draw the arrows,
+//   bring the nucleophile in, find a point on the energy profile, run a ring flip to the right chair, or rank
+//   conformations by energy. A key with `then: 'play'` plays its step once answered, so the student sees the
+//   prediction checked against the computed path.
 import type { ArrowSiteKey, ExerciseKey, Lesson, Step } from '../lesson/package';
 import type { Move, Verdict } from './validators';
 
 export type OrientKey = Extract<ExerciseKey, { validator: 'VAL-ORIENT' }>;
 export type LabelKey = Extract<ExerciseKey, { validator: 'VAL-CIP' }>;
 export type TwistKey = Extract<ExerciseKey, { validator: 'VAL-DIHEDRAL' }>;
-export type RankKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }>;
+export type RankKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { centre: number; answer: number[] };
+export type OrderKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { items: Record<string, number>; answer: string[] };
 export type ChoiceKey = Extract<ExerciseKey, { validator: 'VAL-CHOICE' }>;
 export type ArrowKey = Extract<ExerciseKey, { validator: 'VAL-ARROW' }>;
+export type EzKey = Extract<ExerciseKey, { validator: 'VAL-EZ' }>;
+export type ProfileKey = Extract<ExerciseKey, { validator: 'VAL-PROFILE' }>;
+export type ApproachKey = Extract<ExerciseKey, { validator: 'VAL-APPROACH' }>;
+export type ChairKey = Extract<ExerciseKey, { validator: 'VAL-AXEQ' }>;
 export type Task = { kind: 'orient'; key: OrientKey } | { kind: 'label'; key: LabelKey } | { kind: 'twist'; key: TwistKey }
   | { kind: 'rank'; key: RankKey } | { kind: 'choice'; key: ChoiceKey } | { kind: 'pick'; key: ChoiceKey }
-  | { kind: 'arrows'; key: ArrowKey };
+  | { kind: 'arrows'; key: ArrowKey } | { kind: 'order'; key: OrderKey } | { kind: 'ez'; key: EzKey }
+  | { kind: 'profile'; key: ProfileKey } | { kind: 'approach'; key: ApproachKey } | { kind: 'chair'; key: ChairKey };
+/** The tasks that move along the lesson's frames, by the dial, rather than show one frame. */
+export const ALONG = new Set<Task['kind']>(['profile', 'chair', 'order']);
 
 /** One exercise: the step it is set on (an isomer, or the reaction step) and its tasks in order. */
 export interface Exercise {
@@ -35,11 +45,41 @@ function taskOf(key: ExerciseKey): Task {
     case 'VAL-ORIENT': return { kind: 'orient', key };
     case 'VAL-CIP': return { kind: 'label', key };
     case 'VAL-DIHEDRAL': return { kind: 'twist', key };
-    case 'VAL-RANK': return { kind: 'rank', key };
+    case 'VAL-RANK': return key.items ? { kind: 'order', key: key as OrderKey } : { kind: 'rank', key: key as RankKey };
     case 'VAL-ARROW': return { kind: 'arrows', key };
-    default: return key.options.every((option) => typeof option === 'number') ? { kind: 'pick', key } : { kind: 'choice', key };
+    case 'VAL-EZ': return { kind: 'ez', key };
+    case 'VAL-PROFILE': return { kind: 'profile', key };
+    case 'VAL-APPROACH': return { kind: 'approach', key };
+    case 'VAL-AXEQ': return { kind: 'chair', key };
+    case 'VAL-CHOICE':
+      return key.options.every((option) => typeof option === 'number') ? { kind: 'pick', key } : { kind: 'choice', key };
   }
 }
+
+/** Every frame's energy (kcal/mol), counted through the lesson's steps in order, as the profile tasks count them. */
+export function energiesOf(lesson: Lesson): number[] {
+  return lesson.steps.flatMap((step) => Array.from(step.energy));
+}
+
+/** The step and its frame that a frame counted through the lesson falls on. */
+export function frameOf(lesson: Lesson, through: number): { step: number; frame: number } {
+  let frame = Math.max(Math.round(through), 0);
+  let step = 0;
+  while (step < lesson.steps.length - 1 && frame >= lesson.steps[step].frames) {
+    frame -= lesson.steps[step].frames;
+    step++;
+  }
+  return { step, frame: Math.min(frame, lesson.steps[step].frames - 1) };
+}
+
+/** The name a student reads for a nucleophile, from its atoms. */
+function nucleophileName(elements: string[]): string {
+  const formula = [...elements].sort().join('');
+  return ({ HO: 'hydroxide', CN: 'cyanide', Cl: 'chloride', Br: 'bromide', I: 'iodide' } as Record<string, string>)[formula]
+    ?? 'nucleophile';
+}
+
+const kcal = (value: number) => value.toFixed(1);
 
 /** The exercises of a lesson, from its answer keys: an isomer's keys make one exercise; any other key makes
  * one of its own. */
@@ -134,7 +174,7 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       shown: `These are the arrows.${watch}`,
     };
   }
-  if (task.kind === 'choice') {
+  if (task.kind === 'ez') {
     return {
       title: 'Predict the product',
       prompt: 'The base takes the H anti to the leaving group, from this conformer. Will the alkene be E or Z?',
@@ -143,6 +183,117 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       passed: `Right: the ${task.key.answer} alkene.${watch}`,
       failed: () => 'Not quite. Compare where the two methyl groups sit, looking down the C–C bond.',
       shown: `The ${task.key.answer} alkene forms.${watch}`,
+    };
+  }
+  if (task.kind === 'choice' && task.key.id === 'EX-R2-FACES') {
+    const same = task.key.answer === 'The same product';
+    const why = same ? 'the new carbon is no stereocentre, so both faces give the same product'
+      : 'the two faces give mirror images, a racemic mixture';
+    return {
+      title: 'Predict',
+      prompt: 'Water can attack the flat carbocation from either face. What do the two faces give?',
+      hints: ['Top and bottom attack give different products only if the carbon becomes a stereocentre.',
+        'Count the different groups on that carbon once water has bonded to it.'],
+      passed: `Right: ${why}.${watch}`,
+      failed: () => 'Not quite: is the carbon a stereocentre once water has bonded?',
+      shown: `${why[0].toUpperCase()}${why.slice(1)}.${watch}`,
+    };
+  }
+  if (task.kind === 'choice') { // EX-R6-ENDO
+    return {
+      title: 'Predict the product',
+      prompt: 'The dienophile is stacked over the diene. Will this approach give the endo or the exo adduct?',
+      hints: ['Endo: the dienophile\'s substituents tuck in under the diene\'s middle two carbons. Exo: they point away.',
+        'Look at the highlighted carbonyl carbons: under the diene\'s middle, or out towards its bridge?'],
+      passed: `Right: the ${task.key.answer} adduct.${watch}`,
+      failed: () => 'Not quite. Look at the highlighted carbonyl carbons: which way do they point?',
+      shown: `The ${task.key.answer} adduct forms.${watch}`,
+    };
+  }
+  if (task.kind === 'profile') {
+    const energy = energiesOf(lesson);
+    const at = task.key.targets.map((target) => kcal(energy[target] - energy[0])).join(' and ');
+    if (task.key.id === 'EX-C03') {
+      return {
+        title: 'Read the profile',
+        prompt: 'Turn butane through its conformations and stop at the highest-energy one, then check.',
+        hints: ['Energy rises where groups eclipse, most where the two methyls meet.', 'Syn: the methyls eclipsed, at 0°.'],
+        passed: `Right: syn, the methyls eclipsed, ${at} kcal/mol above anti.`,
+        failed: () => 'Not the highest point: look where the methyls eclipse.',
+        shown: `This is syn, the methyls eclipsed: ${at} kcal/mol above anti.`,
+      };
+    }
+    if (task.key.id === 'EX-C06') {
+      return {
+        title: 'Read the profile',
+        prompt: 'Follow the ring flip and stop at a transition state, then check.',
+        hints: ['A transition state is a highest point between two minima.', 'A half-chair: five ring atoms nearly flat.'],
+        passed: `Right: a half-chair TS (the two lie ${at} kcal/mol above the start).`,
+        failed: () => 'Not a transition state: find a highest point between two minima.',
+        shown: `This is a half-chair TS (the two lie ${at} kcal/mol above the start).`,
+      };
+    }
+    return {
+      title: 'Read the profile',
+      prompt: 'Move along the reaction and stop at its transition state, then check.',
+      hints: ['The transition state is the highest point between reactants and products.',
+        'At the TS the new bond is half made and the old one half broken.'],
+      passed: `Right: the TS, ${at} kcal/mol above the start.`,
+      failed: () => 'Not the TS: is this the highest point on the path?',
+      shown: `This is the TS, ${at} kcal/mol above the start.`,
+    };
+  }
+  if (task.kind === 'chair') {
+    const energy = energiesOf(lesson);
+    const gain = kcal(energy[0] - energy[energy.length - 1]);
+    const group = atoms[task.key.substituent].element === 'C' ? 'methyl group' : 'substituent';
+    return {
+      title: 'Set the conformation',
+      prompt: `Flip the ring until the ${group} is equatorial on a chair, then check.`,
+      hints: ['Axial bonds point straight up or down, along the ring\'s axis; equatorial ones point out round its edge.',
+        'The flip ends on the other chair: an axial group there is equatorial.'],
+      passed: `Equatorial, on a chair: ${gain} kcal/mol below the axial chair (experiment, for methyl: 1.7).`,
+      failed: (measured) => ((measured ?? 0) <= task.key.tolerance ? `Not yet: the ${group} is still axial.`
+        : 'Not yet: the ring is not a chair here.'),
+      shown: `This is the chair with the ${group} equatorial, ${gain} kcal/mol below the axial one.`,
+    };
+  }
+  if (task.kind === 'order') {
+    const { energies } = task.key;
+    const ladder = task.key.answer.map((item) => `${item} ${kcal(energies?.[item] ?? 0)}`).join(' < ');
+    return {
+      title: 'Rank',
+      prompt: 'Press anti, gauche and syn in order of energy, the most stable first. Each shows its conformation.',
+      hints: ['Groups that eclipse or crowd each other raise the energy.', 'Anti keeps the methyls farthest apart; syn eclipses them.'],
+      passed: `Right: ${ladder} kcal/mol.`,
+      failed: (measured) => `${measured ?? 0} of ${task.key.answer.length} in their place. Press them all again.`,
+      shown: `In order: ${ladder} kcal/mol.`,
+    };
+  }
+  if (task.kind === 'approach') {
+    const nucleophile = nucleophileName(task.key.fragment.map((row) => atoms[row].element));
+    const bond = `C–${atoms[task.key.reference].element}`;
+    if (task.key.plane) {
+      return {
+        title: 'Choose the approach',
+        prompt: `The ${nucleophile} waits on the left. Turn the aldehyde so it can add to the carbonyl carbon, then check.`,
+        hints: ['Nucleophiles attack a C=O carbon from above a face of the carbonyl, not along its plane.',
+          'The Bürgi–Dunitz angle: about 107° to the C=O bond, a little behind the carbon.'],
+        passed: `Right: onto a face, at the Bürgi–Dunitz angle.${watch}`,
+        failed: (measured) => `Not yet: the ${nucleophile} meets the C=O bond at ${Math.round(measured ?? 0)}°; `
+          + `the Bürgi–Dunitz angle is ${task.key.low}–${task.key.high}°.`,
+        shown: `Like this: onto a face, about 107° to the C=O bond.${watch}`,
+      };
+    }
+    return {
+      title: 'Choose the approach',
+      prompt: `The ${nucleophile} waits on the left. Turn the substrate so it can attack the highlighted carbon, then check.`,
+      hints: ['In an SN2 the nucleophile attacks the carbon from the side opposite the leaving group.',
+        `Turn the ${bond} bond until it points straight away from the ${nucleophile}.`],
+      passed: `Right: a backside attack, along the ${bond} axis.${watch}`,
+      failed: (measured) => `Not yet: ${Math.round(measured ?? 0)}° between the ${nucleophile} and the ${bond} bond `
+        + `(${task.key.low}° or more passes).`,
+      shown: `From the back, opposite the leaving group.${watch}`,
     };
   }
   if (task.kind === 'pick') {
@@ -187,6 +338,19 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       shown: anti ? 'This is anti.' : 'This is gauche.',
     };
   }
+  if (task.key.id === 'EX-R6-SCIS') {
+    const energy = energiesOf(lesson);
+    const up = kcal(energy[energy.length - 1] - energy[0]);
+    return {
+      title: 'Set the conformation',
+      prompt: 'Turn the front half of butadiene about its middle C–C bond until the two C=C bonds are s-cis, on the same side.',
+      hints: ['s-cis: both double bonds point the same way, the shape a Diels–Alder diene must take.',
+        'Look down the middle C–C bond (Newman view): the two CH₂ ends must come next to each other, near 0°.'],
+      passed: `s-cis: the shape a Diels–Alder diene needs, ${up} kcal/mol above s-trans.`,
+      failed: (measured) => `Not yet: C=C–C=C is ${Math.round(Math.abs(measured ?? 0))}°; s-cis is near 0°.`,
+      shown: 'This is s-cis.',
+    };
+  }
   const [h, , , leaving] = task.key.dihedral;
   const bond = `C–${atoms[leaving].element}`;
   return {
@@ -212,6 +376,7 @@ export class Run {
   feedback = '';
   tone: Tone = 'plain';
   picked: number[] = []; // atoms picked so far, in a rank task
+  chosen: string[] = []; // words pressed so far, in an order task
   drawn: Move[] = []; // arrows drawn so far, in an arrow task
   pending: ArrowSiteKey | null = null; // where the arrow being drawn starts
   private readonly centres: number;
@@ -263,6 +428,7 @@ export class Run {
     this.attempts = 0;
     this.hints = 0;
     this.picked = [];
+    this.chosen = [];
     this.drawn = [];
     this.pending = null;
     this.outcome = 'open';
@@ -290,7 +456,8 @@ export function arrowError(drawn: Move[], key: ArrowKey, step: Step, pairs: numb
     }
   }
   const needed = key.sets[0].length;
-  if (drawn.length < needed) return `Some arrows are missing: this step moves ${needed} electron pairs.`;
-  if (drawn.length > needed) return `There are more arrows than electron pairs that move: this step moves ${needed}.`;
+  const moved = `${needed} electron pair${needed > 1 ? 's' : ''}`;
+  if (drawn.length < needed) return `Some arrows are missing: this step moves ${moved}.`;
+  if (drawn.length > needed) return `There are more arrows than electron pairs that move: this step moves ${moved}.`;
   return 'These arrows do not turn the reactants into the products. Look at which bonds form and which break.';
 }

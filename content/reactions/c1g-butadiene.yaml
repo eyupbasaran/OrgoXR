@@ -31,4 +31,4 @@ steps:
     hints:
       dihedral: [1, 2, 3, 4]
 
-exercises: []
+exercises: [EX-R6-SCIS]

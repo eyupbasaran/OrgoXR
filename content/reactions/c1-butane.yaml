@@ -52,4 +52,4 @@ steps:
     hints:
       dihedral: [1, 2, 3, 4]
 
-exercises: [EX-C01, EX-C02, EX-C03, EX-C04]
+exercises: [EX-C01, EX-C02, EX-C07, EX-C03, EX-C04]

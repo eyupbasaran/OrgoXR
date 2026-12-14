@@ -159,6 +159,20 @@
   },
   "exercises": [
     {
+      "id": "EX-R1-APPROACH",
+      "template": "APP",
+      "validator": "VAL-APPROACH",
+      "step": "s1",
+      "nucleophile": 5,
+      "centre": 1,
+      "reference": 2,
+      "low": 150.0,
+      "high": 180.0,
+      "fragment": [5, 15],
+      "distance": 6.5,
+      "then": "play"
+    },
+    {
       "id": "EX-R1-ARROWS",
       "template": "ARR",
       "validator": "VAL-ARROW",
@@ -175,6 +189,14 @@
       "priorities": [5, 3, 0, 9],
       "answer": "R",
       "then": "play"
+    },
+    {
+      "id": "EX-R1-PROFILE",
+      "template": "PRO",
+      "validator": "VAL-PROFILE",
+      "step": "s1",
+      "targets": [89],
+      "k": 3
     }
   ]
 }

@@ -14,9 +14,18 @@
 // - Draw the arrows (EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS): pick where a pair starts (an atom for its lone
 //   pair, or a bond), then where it goes (an atom or a bond); each pick pair draws an arrow. The check compares
 //   the set with the textbook one and its accepted alternatives, and names the error when it is neither.
+// - Predict (EX-R6-ENDO, EX-R2-FACES): word buttons, with the atoms that decide it highlighted; then the step plays.
+// - Choose the approach (EX-R1-APPROACH, EX-R8-APPROACH): the nucleophile is held still on the student's left, in
+//   the world, while the student turns the substrate about the carbon it attacks; the check measures the angle
+//   Nu–C–reference (and, for a carbonyl, how far the attack leans off the carbonyl's normal). Then the substrate
+//   turns the last bit, so the step's own first frame lines up with where the nucleophile was, and the step plays.
+// - Along the lesson (EX-C03, EX-C06, EX-R1-PROFILE on the energy profile; EX-C05, the ring flip; EX-C07, ranking
+//   conformations): the dial (or ← →) moves through every frame of every step in turn, the panel drawing the
+//   profile over the dial for a profile task; the check measures the frame shown. In EX-C07 each word button
+//   shows its conformation as it is pressed.
 import {
-  ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, QuadraticBezierCurve3, Quaternion, SphereGeometry,
-  TubeGeometry, Vector3, type Camera, type Object3D, type Raycaster,
+  ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, QuadraticBezierCurve3,
+  Quaternion, SphereGeometry, TubeGeometry, Vector3, type Camera, type Object3D, type Raycaster,
 } from 'three';
 import type { ArrowSiteKey, Lesson, Step } from '../lesson/package';
 import type { LessonTimeline } from '../lesson/timeline';
@@ -25,9 +34,11 @@ import type { MoleculeView } from '../render/molecule';
 import { ARROW, INK, atomRadius } from '../render/palette';
 import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
-import { ExercisePanel, type ExerciseView } from './panel';
-import { Run, arrowError, exercisesOf, type Exercise, type Outcome, type Task } from './session';
-import { arrow, choice, cip, dihedral, dihedralAngle, orient, rank, turn, type Move, type Verdict } from './validators';
+import { ExercisePanel, type Dial, type ExerciseView } from './panel';
+import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, type Exercise, type Outcome, type Task } from './session';
+import {
+  approach, arrow, axeq, choice, cip, dihedral, dihedralAngle, ez, orient, profile, rank, turn, type Move, type Verdict,
+} from './validators';
 
 export interface ExerciseScene {
   lesson: Lesson;
@@ -43,6 +54,7 @@ export interface ExerciseScene {
   setMouse: (exercise: boolean) => void; // the desktop's mouse: turn the molecule (true) or orbit (false)
   footer: HTMLElement | null; // the desktop's playback controls
   buzz?: (intensity: number, milliseconds: number) => void; // a haptic pulse, for a right answer
+  headset?: () => boolean; // whether the student is in the headset now (hands turn the molecule there)
 }
 
 const SPIN_TIME = 0.6; // s, for the molecule to turn to a view
@@ -54,9 +66,15 @@ const STEP = 5; // degrees per arrow key
 const STARTS = [new Vector3(-0.55, 0.45, 0.7), new Vector3(0.6, -0.35, 0.7), new Vector3(0.25, 0.75, 0.6)];
 const FAR_ENOUGH = 70; // degrees: a bond already this far from pointing away is left where it is
 const SIDEWAYS = new Vector3(0.85, 0.35, 0.25); // in the camera's frame: where a rank task turns the lowest priority
+const LEFT = new Vector3(-1, 0, 0); // in the camera's frame: where an approach task holds the nucleophile
+// In the camera's frame, where an approach task turns the substrate at the start, so the attack fails: an SN2's leaving
+// group towards the nucleophile's side (60° from it, a front-side attack); a carbonyl's C=O up, its plane facing the
+// student, so the nucleophile would come in along the plane.
+const FRONT_SIDE = new Vector3(-0.5, 0.6, 0.62);
+const [UP, TOWARDS] = [new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
-type Animation = { kind: 'spin'; from: Quaternion; to: Quaternion; t: number }
+type Animation = { kind: 'spin'; from: Quaternion; to: Quaternion; t: number; then?: Animation | null }
   | { kind: 'twist'; from: number; to: number; t: number; then: Animation | null }
   | { kind: 'pause'; t: number; then: () => void };
 
@@ -70,6 +88,11 @@ export class ExerciseController {
   private positions = new Float32Array(0); // what is shown
   private twist = 0; // degrees turned from the compiler's start, in a conformation task
   private frame = 0; // the step's frame the exercise shows
+  private through = 0; // the frame shown, counted through the lesson's steps, in a task along the lesson
+  private readonly total: number; // frames in the whole lesson
+  // an approach task's nucleophile, held in the world: its atoms, where each sits from the carbon (Å, world axes)
+  private held: { rows: number[]; offsets: Vector3[] } | null = null;
+  private guide: Mesh | null = null; // the line of attack, in an approach task
   private animation: Animation | null = null;
   private started = 0; // ms, when the task began
   private readonly marks = new Group(); // highlights, priority numbers, the R/S badge
@@ -77,6 +100,7 @@ export class ExerciseController {
 
   constructor(private readonly scene: ExerciseScene) {
     this.exercises = exercisesOf(scene.lesson);
+    this.total = scene.lesson.steps.reduce((sum, step) => sum + step.frames, 0);
     this.panel.mesh.visible = false;
     this.panel.mesh.position.copy(scene.panel.mesh.position);
     this.panel.mesh.rotation.copy(scene.panel.mesh.rotation);
@@ -97,7 +121,10 @@ export class ExerciseController {
     }
     if (!this.run) return false;
     if (action.kind === 'turn') {
-      if (this.run.outcome === 'open' && this.run.task.kind === 'twist' && !this.animation) this.setTwist((action.value - 0.5) * 360);
+      const { kind } = this.run.task;
+      if (this.run.outcome !== 'open' || this.animation) return true;
+      if (kind === 'twist') this.setTwist((action.value - 0.5) * 360);
+      else if (kind === 'profile' || kind === 'chair') this.setThrough(action.value * (this.total - 1));
       return true;
     }
     if (action.kind === 'ex' && !held) this.press(action.name);
@@ -173,7 +200,7 @@ export class ExerciseController {
       if (animation.kind === 'spin') {
         const k = smooth(animation.t / SPIN_TIME);
         this.scene.spin.quaternion.slerpQuaternions(animation.from, animation.to, k);
-        if (k >= 1) this.animation = null;
+        if (k >= 1) this.animation = animation.then ?? null;
       } else if (animation.kind === 'twist') {
         const k = smooth(animation.t / TWIST_TIME);
         this.setTwist(animation.from + (animation.to - animation.from) * k);
@@ -184,6 +211,7 @@ export class ExerciseController {
         return this.run !== null;
       }
     }
+    if (this.held) this.hold();
     this.scene.views[this.step].atoms.update(this.positions, this.frame);
     this.place();
     return true;
@@ -203,7 +231,8 @@ export class ExerciseController {
     // a conformation task's key is worked out on the step's first frame; any other task starts where the path
     // does, after an approach (SN2's hydroxide is 6.5 Å away at the first frame)
     const path = step.manifest.segments.find((segment) => segment.kind === 'path');
-    const frame = exercise.tasks[0].kind === 'twist' ? 0 : path?.start ?? 0;
+    const first = exercise.tasks[0].kind;
+    const frame = first === 'twist' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
     this.base = step.positions.slice(frame * step.atoms * 3, (frame + 1) * step.atoms * 3);
     this.frame = frame;
     this.positions = this.base.slice();
@@ -229,6 +258,7 @@ export class ExerciseController {
     if (!this.run) return;
     this.run = null;
     this.animation = null;
+    this.held = null;
     this.clearMarks();
     scene.holder.scale.setScalar(this.saved.scale);
     scene.molecule.position.copy(this.saved.position);
@@ -253,9 +283,18 @@ export class ExerciseController {
     const task = run.task;
     this.started = performance.now();
     this.twist = 0;
+    this.held = null;
     this.positions = this.base.slice();
     if (task.kind === 'twist') this.setTwist(0);
+    if (ALONG.has(task.kind)) this.setThrough(0);
     this.pivot(task);
+    if (task.kind === 'approach') this.startApproach(task);
+    if (task.kind === 'choice' && task.key.id === 'EX-R6-ENDO' && task.key.atoms?.length === 2) {
+      // look along the dienophile's C=C (its two substituents lie along it): the diene's middle and its bridge then
+      // show on either side, and the substituents lean over one of them
+      const [a, b] = task.key.atoms;
+      this.spinTo(this.towards(a, b), this.look(a), true);
+    }
     if (task.kind === 'orient' && this.awayAngle(task) < FAR_ENOUGH) this.spinTo(this.bond(task), this.startDirection(), true);
     if (task.kind === 'rank') { // every group in sight, the lowest priority off to one side
       const lowest = this.towards(task.key.centre, task.key.answer[task.key.answer.length - 1]);
@@ -296,6 +335,10 @@ export class ExerciseController {
       this.marksFor();
       return this.refresh();
     }
+    if (name === 'clear' && task.kind === 'order') {
+      run.chosen = [];
+      return this.refresh();
+    }
     if ((name === 'clear' || name === 'undo') && task.kind === 'arrows' && run.outcome === 'open') {
       if (name === 'clear') run.drawn = [];
       else run.drawn.pop();
@@ -312,6 +355,22 @@ export class ExerciseController {
     if (task.kind === 'orient' && name === 'check') return this.answer(this.measureOrient(task));
     if (task.kind === 'twist' && name === 'check') {
       return this.answer(dihedral(this.positions, task.key.dihedral, task.key.target, task.key.tolerance, task.key.absolute));
+    }
+    if (task.kind === 'ez' && (name === 'E' || name === 'Z')) return this.answer(ez(name, task.key.answer));
+    if (task.kind === 'profile' && name === 'check') return this.answer(profile(this.through, task.key.targets, task.key.k));
+    if (task.kind === 'chair' && name === 'check') {
+      const { ring, atom, substituent, answer, tolerance } = task.key;
+      return this.answer(axeq(this.positions, ring, atom, substituent, answer, tolerance));
+    }
+    if (task.kind === 'approach' && name === 'check') return this.answer(this.measureApproach(task));
+    if (task.kind === 'order' && name in task.key.items && !run.chosen.includes(name)) {
+      run.chosen.push(name);
+      this.setThrough(task.key.items[name]);
+      if (run.chosen.length === task.key.answer.length) {
+        this.answer(rank(run.chosen, task.key.answer));
+        if (run.outcome === 'open') run.chosen = [];
+      }
+      return this.refresh();
     }
   }
 
@@ -332,13 +391,35 @@ export class ExerciseController {
       const start = this.scene.lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from);
       run.feedback = arrowError(run.drawn, task.key, step, start?.lone_pairs ?? []);
     }
+    if (task.kind === 'approach' && outcome === 'open' && task.key.plane) {
+      const { low, high } = task.key;
+      const measured = verdict.measured ?? 0;
+      if (measured >= low && measured <= high) {
+        run.feedback = `The angle is right, ${Math.round(measured)}°, but the attack comes in along the carbonyl's plane: `
+          + 'aim at one of its faces.';
+      }
+    } else if (task.kind === 'approach' && outcome === 'open') {
+      // which way the leaving group must still turn, in the student's own terms: depth is hard to judge on a screen
+      const element = this.scene.lesson.manifest.atoms[task.key.reference].element;
+      const way = this.towards(task.key.centre, task.key.reference).normalize().applyQuaternion(this.cameraTurn().invert());
+      const turns = [...(way.z > 0.2 ? ['away from you'] : way.z < -0.2 ? ['towards you'] : []),
+        ...(way.y > 0.2 ? ['down'] : way.y < -0.2 ? ['up'] : []), ...(way.x < 0.3 ? ['to the right'] : [])];
+      if (turns.length) run.feedback = `${run.feedback.replace(/\.$/, '')}: turn the ${element} ${turns.join(' and ')}.`;
+    }
     if (outcome === 'shown') {
       this.log('shown', null, null);
       if (task.kind === 'orient') this.spinTo(this.bond(task), this.viewDirection(task));
       if (task.kind === 'twist' && task.key.then !== 'play') this.twistTo(task);
+      if (task.kind === 'profile') {
+        const nearest = task.key.targets.reduce((best, target) => (Math.abs(target - this.through) < Math.abs(best - this.through)
+          ? target : best));
+        this.setThrough(nearest);
+      }
+      if (task.kind === 'chair') this.setThrough(this.total - 1);
     }
     if (outcome !== 'open' && task.key.then === 'play') {
       if (task.kind === 'twist') this.solveTwist();
+      else if (task.kind === 'approach') this.solveApproach(task);
       else this.animation = { kind: 'pause', t: 0, then: () => this.end(true) };
     }
     this.marksFor();
@@ -377,8 +458,15 @@ export class ExerciseController {
       if (run.hints < 2) buttons.push({ name: 'hint', label: run.hints ? 'Another hint' : 'Hint' });
     } else if (run.outcome === 'open') {
       if (task.kind === 'label') buttons.push({ name: 'R', label: 'R' }, { name: 'S', label: 'S' });
+      else if (task.kind === 'ez') buttons.push({ name: 'E', label: 'E' }, { name: 'Z', label: 'Z' });
       else if (task.kind === 'choice') buttons.push(...task.key.options.map((option) => ({ name: String(option), label: String(option) })));
-      else if (task.kind === 'rank') {
+      else if (task.kind === 'order') {
+        buttons.push(...Object.keys(task.key.items).map((item) => {
+          const place = run.chosen.indexOf(item);
+          return { name: item, label: place >= 0 ? `${place + 1} · ${item}` : item };
+        }));
+        if (run.chosen.length) buttons.push({ name: 'clear', label: 'Again' });
+      } else if (task.kind === 'rank') {
         if (run.picked.length) buttons.push({ name: 'clear', label: 'Start again' });
       } else if (task.kind !== 'pick') buttons.push({ name: 'check', label: 'Check' });
       if (run.hints < 2) buttons.push({ name: 'hint', label: run.hints ? 'Another hint' : 'Hint' });
@@ -390,8 +478,20 @@ export class ExerciseController {
     buttons.push({ name: 'exit', label: run.outcome !== 'open' && run.last ? 'Done' : 'Exit' });
     this.panel.show({
       heading, prompt: words.prompt, hint: run.hints ? words.hints[run.hints - 1] : '',
-      feedback: run.feedback, tone: run.tone, buttons, dial: task.kind === 'twist' && run.outcome === 'open',
+      feedback: run.feedback, tone: run.tone, buttons, dial: this.dial(task, run.outcome),
+      controls: run.outcome === 'open' && !this.scene.headset?.() ? 'Drag to turn the molecule · Shift-drag to turn it in the screen\'s plane' : '',
     });
+  }
+
+  /** The dial a task shows: for turning a bond while it is open, or for moving along the lesson (a profile task
+   * keeps its profile once answered, to read the answer on). */
+  private dial(task: Task, outcome: Outcome): Dial | null {
+    if (task.kind === 'twist') return outcome === 'open' ? { label: '◀ turn the front carbon ▶' } : null;
+    if (task.kind === 'chair') return outcome === 'open' ? { label: '◀ flip the ring ▶' } : null;
+    if (task.kind !== 'profile') return null;
+    let joins = 0;
+    return { label: '◀ move along the profile ▶', curve: energiesOf(this.scene.lesson),
+      joins: this.scene.lesson.steps.slice(0, -1).map((step) => (joins += step.frames)) };
   }
 
   private log(event: 'check' | 'hint' | 'shown', passed: boolean | null, measured: number | null): void {
@@ -413,16 +513,113 @@ export class ExerciseController {
     this.panel.setDial(0.5 + shortest(0, this.twist) / 360);
   }
 
+  /** Show the frame `through` frames into the lesson (counting every step's frames in turn): its step's atoms, at
+   * that frame. The dial follows. */
+  private setThrough(through: number): void {
+    const { lesson, views } = this.scene;
+    this.through = Math.min(Math.max(Math.round(through), 0), this.total - 1);
+    const { step, frame } = frameOf(lesson, this.through);
+    if (step !== this.step) {
+      views[this.step].atoms.group.visible = false;
+      views[step].atoms.group.visible = true;
+      this.step = step;
+    }
+    const size = lesson.steps[step].atoms * 3;
+    this.frame = frame;
+    this.positions = lesson.steps[step].positions.slice(frame * size, (frame + 1) * size);
+    this.panel.setDial(this.through / Math.max(this.total - 1, 1));
+  }
+
+  /** An approach task's start: the nucleophile held on the student's left at the key's distance, pointing its
+   * attacking atom at the carbon; the substrate turned so the attack, as it stands, fails. */
+  private startApproach(task: Extract<Task, { kind: 'approach' }>): void {
+    const { nucleophile, centre, reference, fragment, plane } = task.key;
+    const turnBy = this.cameraTurn();
+    const left = LEFT.clone().applyQuaternion(turnBy);
+    // the fragment's shape, from the step's first frame, in the world's axes, turned so its attacking atom leads
+    const toWorld = this.scene.molecule.getWorldQuaternion(new Quaternion());
+    const offsets = fragment.map((row) => this.local(row).sub(this.local(nucleophile)).applyQuaternion(toWorld));
+    const tail = offsets.reduce((sum, offset) => sum.add(offset), new Vector3()).multiplyScalar(1 / offsets.length);
+    const lead = tail.lengthSq() > 1e-6 ? new Quaternion().setFromUnitVectors(tail.normalize(), left) : new Quaternion();
+    this.held = {
+      rows: fragment,
+      offsets: offsets.map((offset) => offset.applyQuaternion(lead).add(left.clone().multiplyScalar(task.key.distance))),
+    };
+    if (plane) { // the C=O up, the carbonyl's plane facing the student
+      const [a, b, c] = plane.map((row) => this.world(row));
+      const normal = b.clone().sub(a).cross(c.clone().sub(a));
+      this.alignTo(this.towards(centre, reference), normal, UP.clone().applyQuaternion(turnBy),
+        TOWARDS.clone().applyQuaternion(turnBy));
+    } else {
+      this.spinTo(this.towards(centre, reference), FRONT_SIDE.clone().normalize().applyQuaternion(turnBy), true);
+    }
+    this.hold();
+  }
+
+  /** Put the held nucleophile's atoms where the world holds them, in the molecule's frame. */
+  private hold(): void {
+    const held = this.held!;
+    const task = this.run!.task;
+    if (task.kind !== 'approach') return;
+    const { molecule, holder } = this.scene;
+    molecule.updateWorldMatrix(true, false);
+    const carbon = this.world(task.key.centre);
+    const size = holder.getWorldScale(new Vector3()).x; // m per Å
+    held.rows.forEach((row, k) => {
+      const point = molecule.worldToLocal(carbon.clone().addScaledVector(held.offsets[k], size));
+      point.toArray(this.positions, 3 * row);
+    });
+  }
+
+  /** The approach as it stands, measured in the world. */
+  private measureApproach(task: Extract<Task, { kind: 'approach' }>): Verdict {
+    const { nucleophile, centre, reference, low, high, plane, normal } = task.key;
+    const rows = [nucleophile, centre, reference, ...(plane ?? [])];
+    const positions = rows.flatMap((row) => this.world(row).toArray());
+    return approach(positions, 0, 1, 2, low, high, plane ? [3, 4, 5] : null, normal ?? null);
+  }
+
+  /** After an approach task: let the nucleophile go, show the step's first frame, and turn the substrate the last
+   * bit so the nucleophile there comes in from where it was held; then the step plays. */
+  private solveApproach(task: Extract<Task, { kind: 'approach' }>): void {
+    this.held = null;
+    this.positions = this.base.slice();
+    this.spinTo(this.towards(task.key.centre, task.key.nucleophile), LEFT.clone().applyQuaternion(this.cameraTurn()));
+    (this.animation as Extract<Animation, { kind: 'spin' }>).then = { kind: 'pause', t: 0, then: () => this.end(true) };
+  }
+
+  /** Turn the molecule, at once, so the world directions `a` and `b` come to point along `toA` and (as near as it can
+   * while `a` does) `toB`. */
+  private alignTo(a: Vector3, b: Vector3, toA: Vector3, toB: Vector3): void {
+    const basis = (x: Vector3, y: Vector3) => {
+      const e1 = x.clone().normalize();
+      const e3 = e1.clone().cross(y).normalize();
+      const e2 = e3.clone().cross(e1);
+      return new Matrix4().makeBasis(e1, e2, e3);
+    };
+    const turnBy = new Quaternion().setFromRotationMatrix(basis(toA, toB).multiply(basis(a, b).transpose()));
+    const { spin } = this.scene;
+    const target = turnBy.multiply(spin.getWorldQuaternion(new Quaternion()));
+    spin.quaternion.copy(spin.parent!.getWorldQuaternion(new Quaternion()).invert().multiply(target));
+  }
+
   /** What an exercise turns about sits at the spin's centre: the stereocentre, the middle of the bond, or the
    * middle of the atoms to pick among. */
   private pivot(task: Task): void {
+    if (ALONG.has(task.kind)) { // the lesson's own framing, which holds still as the frames change
+      this.scene.molecule.position.copy(this.saved.position);
+      return;
+    }
     const middle = (rows: number[]) => rows.reduce((sum, row) => sum.add(this.local(row)), new Vector3())
       .multiplyScalar(1 / rows.length);
     const local = task.kind === 'twist' ? middle(task.key.turn.axis)
       : task.kind === 'pick' ? middle(task.key.options as number[])
-        : task.kind === 'choice' ? middle(task.key.atoms ?? [0])
+        : task.kind === 'choice' && task.key.id === 'EX-R6-ENDO' ? middle(this.scene.lesson.elements.map((_, row) => row))
+          : task.kind === 'choice' ? middle(task.key.atoms ?? [0])
           : task.kind === 'arrows' ? middle([...new Set(task.key.sets[0].flat().flatMap((site) => site.slice(1) as number[]))])
-            : this.local(task.key.centre);
+            : task.kind === 'ez' ? middle(task.key.atoms)
+              : task.kind === 'rank' || task.kind === 'orient' || task.kind === 'label' || task.kind === 'approach'
+                ? this.local(task.key.centre) : new Vector3();
     this.scene.molecule.position.copy(local.applyQuaternion(this.scene.molecule.quaternion).negate());
   }
 
@@ -503,6 +700,7 @@ export class ExerciseController {
   // --- marks --------------------------------------------------------------------------------------------
 
   private clearMarks(): void {
+    this.guide = null;
     for (const child of [...this.marks.children]) {
       this.marks.remove(child);
       child.traverse((item) => {
@@ -542,6 +740,21 @@ export class ExerciseController {
       if (run.outcome !== 'open') tag(task.key.answer as number, '✓', 0.5);
     } else if (task.kind === 'choice') {
       for (const atom of task.key.atoms ?? []) halo(atom);
+    } else if (task.kind === 'ez') {
+      for (const atom of task.key.atoms) halo(atom);
+    } else if (task.kind === 'chair') {
+      halo(task.key.atom);
+      halo(task.key.substituent);
+    } else if (task.kind === 'approach') {
+      halo(task.key.centre);
+      if (run.hints >= 2) halo(task.key.reference);
+      if (this.held) { // the line of attack, from the nucleophile to the carbon
+        this.guide = new Mesh(new CylinderGeometry(0.035, 0.035, 1, 10, 1, true),
+          new MeshBasicMaterial({ color: ARROW, transparent: true, opacity: 0.45, depthWrite: false }));
+        this.marks.add(this.guide);
+      }
+    } else if (task.kind === 'profile' || task.kind === 'order') {
+      // nothing to mark: the structure itself is the answer
     } else if (task.kind === 'arrows') {
       if (run.pending?.[0] === 'lp') halo(run.pending[1]);
       if (run.pending?.[0] === 'bond') this.bondMark(run.pending[1], run.pending[2]);
@@ -572,6 +785,14 @@ export class ExerciseController {
   private place(): void {
     for (const child of this.marks.children) {
       if (child.userData.row !== undefined) child.position.fromArray(this.positions, 3 * child.userData.row);
+    }
+    const task = this.run?.task;
+    if (this.guide && task?.kind === 'approach') {
+      const [from, to] = [this.local(task.key.nucleophile), this.local(task.key.centre)];
+      const along = to.clone().sub(from);
+      this.guide.position.copy(from).add(to).multiplyScalar(0.5);
+      this.guide.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), along.clone().normalize());
+      this.guide.scale.set(1, Math.max(along.length() - 0.9, 0.01), 1); // short of both atoms
     }
   }
 
@@ -631,9 +852,12 @@ export class ExerciseController {
 
   private key(event: KeyboardEvent): void {
     const task = this.run?.task;
-    if (!task || task.kind !== 'twist' || this.run!.outcome !== 'open' || this.animation) return;
+    if (!task || this.run!.outcome !== 'open' || this.animation) return;
     if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return;
-    this.setTwist(shortest(0, this.twist + (event.code === 'ArrowRight' ? STEP : -STEP)));
+    const sign = event.code === 'ArrowRight' ? 1 : -1;
+    if (task.kind === 'twist') this.setTwist(shortest(0, this.twist + sign * STEP));
+    else if (task.kind === 'profile' || task.kind === 'chair') this.setThrough(this.through + sign * (event.shiftKey ? 10 : 2));
+    else return;
     event.stopImmediatePropagation();
   }
 }
