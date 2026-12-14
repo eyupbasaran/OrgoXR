@@ -26,7 +26,7 @@ export interface Targets {
   spin: Object3D; // carries its rotation
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
-  drop?: (raycaster: Raycaster) => void; // the release of a press pick took (an arrow ends where it is let go)
+  drop?: (raycaster: Raycaster) => void; // the release of a press pick took: the atom is picked, the arrow ends, there
   aim?: (raycaster: Raycaster) => void; // each frame while that press is held
   place?: (source: XRInputSource | null) => boolean; // a press nothing else took: set the stage down where it points
   twist?: { // a dihedral task's bond, held by a press on it and turned by rolling the hand about its ray
