@@ -87,6 +87,14 @@ export function frameOf(lesson: Lesson, through: number): { step: number; frame:
   return { step, frame: Math.min(frame, lesson.steps[step].frames - 1) };
 }
 
+/** Whether atom `row` is a methyl carbon: a carbon with three hydrogens, by the lesson's first step's bonds. */
+function methyl(lesson: Lesson, row: number): boolean {
+  const { atoms } = lesson.manifest;
+  const hydrogens = lesson.steps[0].manifest.bonds
+    .filter((bond) => bond.atoms.includes(row) && atoms[bond.atoms[0] === row ? bond.atoms[1] : bond.atoms[0]].element === 'H');
+  return atoms[row].element === 'C' && hydrogens.length === 3;
+}
+
 /** The name a student reads for a nucleophile, from its atoms. */
 function nucleophileName(elements: string[]): string {
   const formula = [...elements].sort().join('');
@@ -256,7 +264,7 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       title: 'Set the conformation',
       prompt: 'Make the 3D model match the Newman projection: turn the front carbon, then look down the C–C bond as drawn.',
       hints: ['In the projection the front carbon is the point where three bonds meet; the back carbon is the circle.',
-        'Set the angle between the two methyls first, then Newman view, then turn in the screen\'s plane until the back methyl points down.'],
+        'Set the angle between the two groups first, then Newman view, then turn in the screen\'s plane until the back one points as drawn.'],
       passed: 'Right: the conformation and the view both match the drawing.',
       failed: () => 'Not yet.',
       shown: 'This is the conformation and the view the drawing shows.',
@@ -437,16 +445,21 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
   }
   if (task.key.id === 'EX-C01' || task.key.id === 'EX-C02') {
     const anti = task.key.id === 'EX-C01';
-    const [first, , , last] = task.key.dihedral;
-    const ends = `the ${name(first)} and ${name(last)} methyl groups`;
+    const [first, b, c, last] = task.key.dihedral;
+    const methyls = methyl(lesson, first) && methyl(lesson, last);
+    const ends = `the ${name(first)} and ${name(last)} ${methyls ? 'methyl groups' : 'groups'}`;
+    // the first step turns anti to gauche: how far apart the two lie, as the lesson computed it
+    const [start, end] = [lesson.steps[0].energy[0], lesson.steps[0].energy[lesson.steps[0].frames - 1]];
+    const gap = kcal(Math.abs(end - start));
+    const order = end >= start ? `anti lies ${gap} kcal/mol below gauche` : `anti lies ${gap} kcal/mol above gauche: this pair prefers gauche`;
     return {
       title: 'Set the conformation',
       prompt: anti ? `Turn the front carbon until ${ends} are anti (180° apart).`
         : `Turn the front carbon until ${ends} are gauche (about 60° apart).`,
-      hints: ['Look down the C2–C3 bond (Newman view): the front carbon\'s three groups turn together.',
-        anti ? 'Anti: the two methyls point in opposite directions.' : 'Gauche: the two methyls are neighbours, one position apart.'],
-      passed: anti ? 'Anti: the lowest-energy conformation.' : 'Gauche: about 0.9 kcal/mol above anti, by experiment.',
-      failed: (measured) => `Not yet: the C–C–C–C dihedral is ${Math.round(Math.abs(measured ?? 0))}°.`,
+      hints: [`Look down the ${name(b)}–${name(c)} bond (Newman view): the front carbon's three groups turn together.`,
+        anti ? 'Anti: the two groups point in opposite directions.' : 'Gauche: the two groups are neighbours, one position apart.'],
+      passed: `${anti ? 'Anti' : 'Gauche'}: here ${order} (GFN2-xTB).`,
+      failed: (measured) => `Not yet: the ${name(first)}–${name(b)}–${name(c)}–${name(last)} dihedral is ${Math.round(Math.abs(measured ?? 0))}°.`,
       shown: anti ? 'This is anti.' : 'This is gauche.',
     };
   }

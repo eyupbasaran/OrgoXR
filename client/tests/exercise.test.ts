@@ -305,6 +305,16 @@ describe('matching a drawing', () => {
 });
 
 describe('practice variants', () => {
+  it('gives every Newman practice lesson anti, gauche and a Newman projection to match', () => {
+    for (let k = 1; k <= 20; k++) {
+      const lesson = fixture(`v-nm-${String(k).padStart(2, '0')}`);
+      expect(exercisesOf(lesson).map((exercise) => exercise.tasks[0].kind)).toEqual(['twist', 'twist', 'newman']);
+      const newman = taskOf(lesson, 'newman').key.newman;
+      expect(newman.front.map(([, text]) => text).filter((text) => text !== 'H')).toHaveLength(1);
+      expect(newman.back.find(([, text]) => text !== 'H')![0]).toBe(-90); // the back group straight down
+    }
+  });
+
   it('gives every generated lesson the stereochemistry exercises of an authored one', () => {
     for (let k = 1; k <= 20; k++) {
       const lesson = fixture(`v-rs-${String(k).padStart(2, '0')}`);

@@ -69,7 +69,8 @@ Not built, of the core 30:
 - **Variants (FR-X05).** `orgoxr variants` writes 20 R/S practice lessons (`v-rs-01` to `v-rs-20`, the menu's Practice group): each is one carbon with H and three other groups, shuffled from a fixed list of 16 with a fixed seed, as its two enantiomers, compiled like any other lesson. Each variant carries EX-S01, S02, S03, S05, S06 and S07, so each of these six types has 20 generated instances beside the authored ones.
   - Left out: sets that would fall apart on one carbon (a halogen with OH, NH₂, SH or OCH₃, or two of those), the authored lessons' molecules, and sets CIP rule 1a cannot rank.
   - The variants carry EX-S08 too, so seven types have 20 generated instances.
-  - Not built: variants for the conformation (Newman) types, which need each variant's rotation computed as a conformation step.
+  - **Newman practice** (`v-nm-01` to `v-nm-20`): ethanes with a group on each carbon, X–CH₂–CH₂–Y (X and Y from CH₃, F, Cl, Br, I, OH, NH₂ and SH), each computed like the conformation lessons, anti to gauche through the eclipsed TS. They carry EX-C01, C02 and C04, so those three have 20 generated instances too. Butane and 1,2-dichloroethane (authored) are left out, and so is 2-fluoroethanol: at GFN2-xTB its turn from anti to gauche meets no barrier (the gauche effect and an O–H···F contact), so the step has no TS.
+  - The conformation words now name the groups and give the lesson's own anti–gauche gap, since some pairs prefer gauche.
 
 ## 1. Templates (proposal §2.1)
 

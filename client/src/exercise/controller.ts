@@ -444,8 +444,8 @@ export class ExerciseController {
         run.feedback = set.passed
           ? `The conformation matches. Now the view: ${Math.round(seen.measured ?? 0)}° off; ${this.turnHint(task.key.pose)}.`
           : Math.abs(apart - Math.abs(target)) <= tolerance
-            ? `Not yet: ${apart}° apart, but the other way round. In the drawing the front methyl is ${way} of the back one.`
-            : `Not yet: the methyls are ${apart}° apart, as you look down the bond; the drawing has ${Math.abs(target)}°.`;
+            ? `Not yet: ${apart}° apart, but the other way round. In the drawing the front group is ${way} of the back one.`
+            : `Not yet: the two groups are ${apart}° apart, as you look down the bond; the drawing has ${Math.abs(target)}°.`;
         this.refresh();
       }
       return;

@@ -41,7 +41,7 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r6q-cyclohexadiene-ethylene", "r6s-dimethylbutadiene", "r6t-furan-ethylene", "r6v-oxa-diels-alder",
            "r6w-benzoquinone", "r6x-butadiene-maleic", "r11i-diazomethane-acetylene", "r5e-hydroboration-propyne",
            "r7c-epoxide-ammonia", "c1j-dmf", "r1ah-thiirane-closure",
-           "c1k-dichloroethane", "r11j-azide-ethylene"] + [f"v-rs-{k:02d}" for k in range(1, 21)]  # orgoxr variants
+           "c1k-dichloroethane", "r11j-azide-ethylene"] + [f"v-{kind}-{k:02d}" for kind in ("rs", "nm") for k in range(1, 21)]  # orgoxr variants
 
 
 def _committed(definition: Path, fixture: Path):
