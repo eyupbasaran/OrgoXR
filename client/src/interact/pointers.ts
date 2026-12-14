@@ -20,6 +20,7 @@ export interface Targets {
   reach: () => Sphere; // around the molecule, in world space
   holder: Object3D; // carries the molecule's position and scale
   spin: Object3D; // carries its rotation
+  hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
 }
 
 type Press = 'scrub' | 'grab' | null;
@@ -64,8 +65,10 @@ export class Pointers {
 
   /** Call once per XR frame. */
   update(): void {
+    let hovering = false;
     for (const hand of this.hands) {
       raycaster.setFromXRController(hand.controller);
+      if (!hovering && !hand.grab && this.targets.hover) hovering = this.targets.hover(raycaster);
       const [hit, panel] = hitPanel(this.targets.panels());
       const length = hit ? hit.distance : 0.35;
       hand.ray.scale.z = length;
@@ -76,6 +79,7 @@ export class Pointers {
         if (dragging(action)) this.onPanel(action!, true);
       }
     }
+    if (!hovering) this.targets.hover?.(null);
     const holding = this.hands.filter((hand) => hand.grab);
     if (holding.length === 2) this.scale(holding[0].controller, holding[1].controller);
     else if (holding.length === 1) this.follow(holding[0].controller, holding[0].grab!);

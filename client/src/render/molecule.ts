@@ -9,7 +9,7 @@
 //   radius between f = 0.1 and 0.2. Forming and breaking bonds lean 40% towards the arrow colour.
 import {
   BackSide, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
-  Quaternion, SphereGeometry, Vector3,
+  Quaternion, SphereGeometry, Vector3, type Raycaster,
 } from 'three';
 import type { Step } from '../lesson/package';
 import { sampleSeries } from '../lesson/timeline';
@@ -96,6 +96,13 @@ export class MoleculeView {
       mesh.frustumCulled = false; // instances move every frame; the bounding sphere would go stale
       this.group.add(mesh);
     }
+  }
+
+  /** The atom the ray meets first, if any. */
+  atomAt(raycaster: Raycaster): number | null {
+    if (!this.group.visible) return null;
+    this.atoms.computeBoundingSphere(); // the atoms move, so the bounds from the last frame may miss
+    return raycaster.intersectObject(this.atoms, false)[0]?.instanceId ?? null;
   }
 
   update(positions: Float32Array, frame: number): void {

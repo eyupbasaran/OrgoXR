@@ -7,6 +7,7 @@
 //         molecule   the first step's default view; each step's atoms, bonds and arrows in Å
 //       brackets     ‡ brackets of each step with a TS, facing the default view
 //     panel          the energy profile and buttons
+//     skeletal       the 2D panel: the skeletal formula, in step with the molecule (not for stereoisomers)
 //
 // A lesson of several steps plays them in turn, holding on each intermediate between them with its
 // name in the caption. Every step starts on the last frame of the one before, so one view serves all.
@@ -17,8 +18,8 @@
 // place, and the exercise controller shows the step it is set on until the exercise ends.
 import './style.css';
 import {
-  Group, HemisphereLight, DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
-  Sphere, SRGBColorSpace, Vector3, WebGLRenderer,
+  Group, HemisphereLight, DirectionalLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator,
+  Quaternion, Raycaster, Scene, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -30,9 +31,10 @@ import { ArrowView } from './render/arrows';
 import { bracketsFor } from './render/brackets';
 import { stereoLabels } from './render/labels';
 import { MoleculeView } from './render/molecule';
-import { atomRadius } from './render/palette';
-import { EnergyPanel, type Panel, type PanelAction, type PlotLabels } from './ui/energyPanel';
+import { INK, atomRadius } from './render/palette';
+import { EnergyPanel, PANEL_WIDTH, type Panel, type PanelAction, type PlotLabels } from './ui/energyPanel';
 import { IsomerPanel } from './ui/isomerPanel';
+import { SkeletalPanel } from './ui/skeletalPanel';
 import { Overlay } from './ui/overlay';
 import { arSupported, placeInFront, startAR } from './xr/session';
 
@@ -46,6 +48,8 @@ const HEADROOM = 0.09; // m kept free above the molecule's highest point, for th
 const HEADER_GAP = 0.04; // of the window's half-height, kept between the page header and the molecule's highest point
 const LABEL_ROOM = 1.1; // Å above the highest atom of a stereochemistry lesson, for the word "mirror"
 const ROW = 0.75; // m: a row of stereoisomers is shrunk to at most this wide, so three fit beside the panel
+const BESIDE = 0.012; // m between the energy panel and the 2D panel
+const SKELETAL_TURN = -0.22; // rad: the 2D panel turned a little towards the middle
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -115,11 +119,22 @@ async function main(): Promise<void> {
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
   stage.add(holder, panel.mesh);
+  const skeletal = !still && manifest.depiction_2d ? new SkeletalPanel(lesson) : null;
+  if (skeletal) {
+    // the two panels side by side, together centred under the molecule and level with each other
+    panel.mesh.position.x = PANEL.x - (BESIDE + skeletal.width) / 2;
+    skeletal.mesh.position.set(panel.mesh.position.x + PANEL_WIDTH / 2 + BESIDE + skeletal.width / 2, PANEL.y, PANEL.z);
+    skeletal.mesh.rotation.set(PANEL_TILT, SKELETAL_TURN, 0, 'YXZ');
+    stage.add(skeletal.mesh);
+    void skeletal.load(renderer);
+  }
   scene.add(stage);
 
   const extent = reachOf(steps, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
-  const halfWidth = widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * scale + 0.03; // m, over the whole lesson
+  const halfWidth = Math.max(widthOf(steps, lesson.elements, new Quaternion(...view)) / 2 * scale + 0.03, // m, over the whole lesson
+    skeletal ? skeletal.mesh.position.x + skeletal.width / 2 + 0.02 : 0, // and the panels below it
+    -panel.mesh.position.x + PANEL_WIDTH / 2 + 0.02);
   const top = HOLDER.y + topOf(steps, lesson.elements, new Quaternion(...view)) * scale; // m, over the whole lesson
   const tops = topsOf(steps, lesson.elements, new Quaternion(...view), scale); // each atom's highest point in every frame, m
   if (still) for (let k = 0; k < tops.length; k += 2) tops[k] += LABEL_ROOM * scale;
@@ -187,7 +202,34 @@ async function main(): Promise<void> {
   watch.observe(container);
   watch.observe(header); // the lesson links arrive after the first fit
   resize();
-  const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin }, onPanel);
+  // Pointing at an atom, in 3D or on the 2D panel, rings it in both (FR-U02): the mouse on the desktop, a
+  // hand's ray in the headset.
+  let hovered: number | null = null;
+  const halo = new Mesh(new SphereGeometry(1, 24, 16),
+    new MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false }));
+  halo.visible = false;
+  molecule.add(halo);
+  const hover = (ray: Raycaster | null): boolean => {
+    let atom: number | null = null;
+    if (ray && skeletal && !exercises.active && active >= 0) {
+      const hit = ray.intersectObject(skeletal.mesh, false)[0];
+      atom = hit?.uv ? skeletal.atomAt(hit.uv) : views[active].atoms.atomAt(ray);
+    }
+    hovered = atom;
+    skeletal?.highlight(atom);
+    halo.visible = atom !== null;
+    if (atom !== null) halo.scale.setScalar(atomRadius(lesson.elements[atom]) * 1.75);
+    return atom !== null;
+  };
+  const mouseRay = new Raycaster();
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (event.buttons || renderer.xr.isPresenting) return;
+    const box = renderer.domElement.getBoundingClientRect();
+    mouseRay.setFromCamera(new Vector2(((event.clientX - box.left) / box.width) * 2 - 1,
+      -((event.clientY - box.top) / box.height) * 2 + 1), camera);
+    hover(mouseRay);
+  });
+  const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
@@ -235,6 +277,8 @@ async function main(): Promise<void> {
     samplePositions(step, place.frame, positions);
     shown.atoms.update(positions, place.frame);
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
+    skeletal?.update(place.index, place.frame, timeline.time - timeline.starts[place.index]);
+    if (hovered !== null) halo.position.fromArray(positions, 3 * hovered);
     const energy = sampleSeries(step.energy, 1, 0, place.frame);
     views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
     const plot = panel as EnergyPanel;

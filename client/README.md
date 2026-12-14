@@ -61,6 +61,7 @@ Everything follows [03-visual-design.md](../docs/build/03-visual-design.md) and 
 - **Arrows.** Both arrows draw on with their bond's progress: first a faint ghost, then the arrow growing, then a trail. An x-ray pass shows any part hidden behind atoms. [`src/render/curves.ts`](src/render/curves.ts) follows the same rules as the pipeline's `orgoxr.animation.curves`, and a test checks that the two agree.
 - **Transition state.** ‡ brackets appear within 1 kcal/mol of the TS energy, or within a quarter of the barrier when that is less: Diels–Alder climbs only 1 kcal/mol at GFN2-xTB, and the brackets would otherwise show from its first frame.
 - **Steps.** A lesson of several steps plays them in turn and holds 1.5 s on each intermediate between them. The panel's caption names the step playing or the intermediate held, and ← and → step frames across the joins. Each step starts on the last frame of the one before, but bond styles are per step: a bond that changes in one step and not the next switches style at the join.
+- **2D panel.** Beside the energy panel, the skeletal formula of the lesson, in the pipeline's layout: every atom keeps its place. The bonds that change are drawn as in 3D (solid for the whole bond order, dashes filling for the fraction, leaning towards the arrow colour when they form or break), the arrows draw on with the 3D timing, and the wedges and formal charges are those of the step's start until its TS, then of its end. Point at an atom, in 3D or on the panel (the mouse, or a hand's ray), and it is ringed in both. The textures are drawn when the lesson loads; playback only swaps them and moves meshes. Stereochemistry lessons keep their isomer panel instead.
 - **Energy panel.** The whole lesson's profile, each step with an equal share of the axis, intermediates marked I, scanned steps shaded "scan · qualitative" and interpolated frames shaded "interpolated"; a dot that follows playback, and the buttons. A lesson about conformations names its ends and the conformers between steps instead (anti, gauche, twist-boat), and its caption says "Conformer". Its texture is drawn only when the play state, the speed or the caption changes, never during playback.
 
 ## Layout
@@ -70,7 +71,7 @@ src/
   main.ts           scene graph and frame loop
   lesson/           package loader; timeline (holds, speeds, Catmull–Rom sampling)
   render/           atoms and bonds, arrows and their curves, ‡ brackets, palette
-  ui/               the 3D energy and isomer panels; the desktop overlay
+  ui/               the 3D energy, isomer and 2D panels (skeletal.ts: the 2D panel's geometry); the desktop overlay
   exercise/         exercises: the flow, the panel, the validators, the scene controller and the attempt log
   xr/               the immersive-ar session and placement in front of the viewer
   interact/         controllers, hands and the mouse
@@ -80,7 +81,6 @@ scripts/lessons.mjs copies tests/fixtures/* to public/lessons/ before dev, quest
 
 ## Not yet
 
-- the 2D panel (W4);
 - charge halos and lone-pair lobes;
 - baked ambient occlusion;
 - placement on the desk by hit test;
