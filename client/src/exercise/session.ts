@@ -15,11 +15,15 @@ import type { ArrowSiteKey, ExerciseKey, Lesson, Step } from '../lesson/package'
 import type { Move, Verdict } from './validators';
 
 export type OrientKey = Extract<ExerciseKey, { validator: 'VAL-ORIENT' }>;
-export type LabelKey = Extract<ExerciseKey, { validator: 'VAL-CIP' }>;
+export type LabelKey = Extract<ExerciseKey, { validator: 'VAL-CIP'; centre: number }>;
+export type BothKey = Extract<ExerciseKey, { validator: 'VAL-CIP'; centres: [number, number] }>;
+export type SwapKey = LabelKey & { groups: number[][] };
+export type SuperposeKey = Extract<ExerciseKey, { validator: 'VAL-RMSD' }>;
 export type TwistKey = Extract<ExerciseKey, { validator: 'VAL-DIHEDRAL' }>;
 export type RankKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { centre: number; answer: number[] };
 export type OrderKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { items: Record<string, number>; answer: string[] };
 export type ChoiceKey = Extract<ExerciseKey, { validator: 'VAL-CHOICE' }>;
+export type RelationKey = ChoiceKey & { other: string; options: string[]; answer: string };
 export type ArrowKey = Extract<ExerciseKey, { validator: 'VAL-ARROW' }>;
 export type EzKey = Extract<ExerciseKey, { validator: 'VAL-EZ' }>;
 export type ProfileKey = Extract<ExerciseKey, { validator: 'VAL-PROFILE' }>;
@@ -28,7 +32,11 @@ export type ChairKey = Extract<ExerciseKey, { validator: 'VAL-AXEQ' }>;
 export type Task = { kind: 'orient'; key: OrientKey } | { kind: 'label'; key: LabelKey } | { kind: 'twist'; key: TwistKey }
   | { kind: 'rank'; key: RankKey } | { kind: 'choice'; key: ChoiceKey } | { kind: 'pick'; key: ChoiceKey }
   | { kind: 'arrows'; key: ArrowKey } | { kind: 'order'; key: OrderKey } | { kind: 'ez'; key: EzKey }
-  | { kind: 'profile'; key: ProfileKey } | { kind: 'approach'; key: ApproachKey } | { kind: 'chair'; key: ChairKey };
+  | { kind: 'profile'; key: ProfileKey } | { kind: 'approach'; key: ApproachKey } | { kind: 'chair'; key: ChairKey }
+  | { kind: 'both'; key: BothKey } | { kind: 'swap'; key: SwapKey } | { kind: 'superpose'; key: SuperposeKey }
+  | { kind: 'relation'; key: RelationKey };
+/** Types whose keys, one after another, make one exercise of several tasks, each on its own isomer or pair. */
+const JOINED = new Set(['EX-S04', 'EX-S05', 'EX-S06', 'EX-S07', 'EX-S09']);
 /** The tasks that move along the lesson's frames, by the dial, rather than show one frame. */
 export const ALONG = new Set<Task['kind']>(['profile', 'chair', 'order']);
 
@@ -43,7 +51,10 @@ export const ATTEMPTS = 3; // wrong answers before the answer is shown
 function taskOf(key: ExerciseKey): Task {
   switch (key.validator) {
     case 'VAL-ORIENT': return { kind: 'orient', key };
-    case 'VAL-CIP': return { kind: 'label', key };
+    case 'VAL-CIP':
+      if ('centres' in key) return { kind: 'both', key };
+      return key.groups ? { kind: 'swap', key: key as SwapKey } : { kind: 'label', key };
+    case 'VAL-RMSD': return { kind: 'superpose', key };
     case 'VAL-DIHEDRAL': return { kind: 'twist', key };
     case 'VAL-RANK': return key.items ? { kind: 'order', key: key as OrderKey } : { kind: 'rank', key: key as RankKey };
     case 'VAL-ARROW': return { kind: 'arrows', key };
@@ -52,6 +63,7 @@ function taskOf(key: ExerciseKey): Task {
     case 'VAL-APPROACH': return { kind: 'approach', key };
     case 'VAL-AXEQ': return { kind: 'chair', key };
     case 'VAL-CHOICE':
+      if (key.other) return { kind: 'relation', key: key as RelationKey };
       return key.options.every((option) => typeof option === 'number') ? { kind: 'pick', key } : { kind: 'choice', key };
   }
 }
@@ -81,14 +93,17 @@ function nucleophileName(elements: string[]): string {
 
 const kcal = (value: number) => value.toFixed(1);
 
-/** The exercises of a lesson, from its answer keys: an isomer's keys make one exercise; any other key makes
- * one of its own. */
+/** The exercises of a lesson, from its answer keys: an isomer's orient, rank and label keys make one exercise; the keys
+ * of one stereochemistry type in a row (EX-S04 to S09: each isomer, or pair) make another; any other key makes one of
+ * its own. */
 export function exercisesOf(lesson: Lesson): Exercise[] {
   const still = new Set(lesson.steps.filter((step) => step.manifest.kind === 'static').map((step) => step.manifest.id));
   const found: Exercise[] = [];
   for (const key of lesson.manifest.exercises ?? []) {
     const last = found[found.length - 1];
-    if (still.has(key.step) && last?.step === key.step) last.tasks.push(taskOf(key));
+    const before = last?.tasks[last.tasks.length - 1].key.id;
+    const isomer = still.has(key.step) && last?.step === key.step && !JOINED.has(key.id) && !JOINED.has(before ?? '');
+    if (isomer || (JOINED.has(key.id) && before === key.id)) last.tasks.push(taskOf(key));
     else found.push({ step: key.step, tasks: [taskOf(key)] });
   }
   return found;
@@ -159,6 +174,78 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       passed: `Right: 1 → 2 → 3 runs ${turn}, so it is ${task.key.answer}.`,
       failed: () => 'Not quite. Trace 1 → 2 → 3 again with the lowest priority pointing away.',
       shown: `It is ${task.key.answer}: 1 → 2 → 3 runs ${turn}.`,
+    };
+  }
+  if (task.kind === 'both') {
+    const [a, b] = task.key.centres.map(name);
+    const [la, lb] = task.key.answer.split(',');
+    const source = lesson.steps.find((step) => step.manifest.id === task.key.step)?.manifest.from ?? '';
+    const meso = lesson.manifest.stereo?.chiral[source] === false ? ' Each half mirrors the other: a meso compound.' : '';
+    return {
+      title: 'Label',
+      prompt: `Assign R or S to both stereocentres, ${a} and ${b}.`,
+      hints: ['Label each centre on its own: its lowest priority away from you, then follow 1 → 2 → 3.',
+        'Turn the molecule until the H on one centre points away, read it, then do the same for the other.'],
+      passed: `Right: ${a} is ${la} and ${b} is ${lb}.${meso}`,
+      failed: () => 'Not quite. Check each centre on its own.',
+      shown: `${a} is ${la} and ${b} is ${lb}.${meso}`,
+    };
+  }
+  if (task.kind === 'swap') {
+    const target = task.key.answer;
+    const now = target === 'R' ? 'S' : 'R';
+    return {
+      title: 'Modify',
+      prompt: `This centre is ${now}. Swap two of its groups to make it ${target}: pick one group, then another. Then check.`,
+      hints: ['Swapping any two groups on a stereocentre turns its configuration over.',
+        'Any two will do: pick two of the atoms bonded to the highlighted centre.'],
+      passed: `Right: it is ${target} now. Each swap of two groups turns R into S, or S into R.`,
+      failed: () => `Not yet: it is still ${now}. An even number of swaps leaves it as it was.`,
+      shown: `One swap does it: it is ${target} now.`,
+    };
+  }
+  if (task.kind === 'superpose') {
+    const can = task.key.answer === 'superimposable';
+    return {
+      title: 'Superimpose',
+      prompt: 'Turn the left molecule until it lies exactly on the right one, then check; or say that it cannot be done.',
+      hints: ['Match one group at a time: first the heaviest atom, then turn about that bond.',
+        'A chiral molecule never lies on its mirror image, however it is turned.'],
+      passed: can ? 'Right: they are the same molecule, turned.'
+        : `Right: they are mirror images, enantiomers. The closest they come is ${task.key.closest ?? '?'} Å.`,
+      failed: (measured) => (measured === null ? 'They can be superimposed: keep turning the left one.'
+        : `Not yet: the atoms are ${measured.toFixed(2)} Å apart on average (${task.key.tolerance} or less passes).`),
+      shown: can ? 'Like this: the same molecule, turned.'
+        : `They cannot: they are mirror images, enantiomers. The closest they come is ${task.key.closest ?? '?'} Å.`,
+    };
+  }
+  if (task.kind === 'relation') {
+    const why: Record<string, string> = {
+      identical: 'identical: it has stereocentres but is its own mirror image, a meso compound',
+      enantiomers: 'enantiomers: mirror images that do not superimpose',
+      diastereomers: 'diastereomers: stereoisomers that are not mirror images',
+    };
+    const said = why[task.key.answer] ?? task.key.answer;
+    return {
+      title: 'Compare',
+      prompt: task.key.mirror ? 'The right molecule is the mirror image of the left. Are they identical, enantiomers or diastereomers?'
+        : 'How are these two isomers related: identical, enantiomers or diastereomers?',
+      hints: ['Compare the configuration at each stereocentre, or double bond, one by one.',
+        'Every centre inverted: enantiomers. Some but not all: diastereomers. A molecule can be its own mirror image.'],
+      passed: `Right: ${said}.`,
+      failed: () => 'Not quite. Compare the centres one by one.',
+      shown: `They are ${said}.`,
+    };
+  }
+  if (task.kind === 'ez' && task.key.id === 'EX-S09') {
+    return {
+      title: 'Label',
+      prompt: 'Is this alkene E or Z?',
+      hints: ['On each carbon of the C=C, find the group of higher CIP priority.',
+        'Both higher groups on the same side: Z (zusammen). On opposite sides: E (entgegen).'],
+      passed: `Right: ${task.key.answer}.`,
+      failed: () => 'Not quite. Compare the higher-priority groups on the two carbons.',
+      shown: `It is ${task.key.answer}.`,
     };
   }
   if (task.kind === 'arrows') {

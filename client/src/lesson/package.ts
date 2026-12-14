@@ -71,14 +71,18 @@ export type ArrowSiteKey = ['lp', number] | ['bond', number, number];
  * is set on, and what the validator needs. Atoms are rows. */
 export type ExerciseKey = { id: string; template: string; step: string; then?: 'play' } & (
   | { validator: 'VAL-ORIENT'; centre: number; away: number; tolerance: number }
-  | { validator: 'VAL-CIP'; centre: number; priorities: [number, number, number, number]; answer: 'R' | 'S' }
+  | { validator: 'VAL-CIP'; centre: number; priorities: [number, number, number, number]; answer: 'R' | 'S';
+      groups?: number[][] } // groups: EX-S07's four groups, by priority, to swap
+  | { validator: 'VAL-CIP'; centres: [number, number]; priorities: [number[], number[]]; answer: string } // EX-S04: "R,S"
   | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
       turn: { axis: [number, number]; atoms: number[]; start: number }; absolute?: boolean }
   | { validator: 'VAL-RANK'; centre?: number; answer: (number | string)[]; items?: Record<string, number>;
       energies?: Record<string, number> } // atoms by CIP priority, or words (with the frame showing each) by energy
   | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][] } // the canonical set first
   | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
-      condition?: 'acid' | 'base' } // number options are atoms to pick
+      condition?: 'acid' | 'base'; other?: string; mirror?: boolean } // number options are atoms to pick; other: EX-S06's
+  | { validator: 'VAL-RMSD'; other: string; turn: [number, number, number, number]; tolerance: number;
+      answer: 'superimposable' | 'impossible'; closest?: number }
   | { validator: 'VAL-EZ'; atoms: [number, number]; answer: 'E' | 'Z' }
   | { validator: 'VAL-PROFILE'; targets: number[]; k: number } // frames counted through the lesson's steps
   | { validator: 'VAL-APPROACH'; nucleophile: number; centre: number; reference: number; low: number; high: number;

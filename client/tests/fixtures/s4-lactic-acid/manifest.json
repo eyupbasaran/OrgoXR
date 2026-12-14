@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB",
     "solvent": null,
-    "definition_sha256": "84ff897f3cf8d1bc67edad46a594a931a408841c0948b789bfb6178bc0322665",
+    "definition_sha256": "9b296d62e5e103f47722a0d3914eb10d94be322b06c3366b519268d9e8497fb0",
     "qualitative_energies": true
   },
   "binary": {
@@ -213,6 +213,56 @@
       "centre": 1,
       "priorities": [2, 3, 0, 9],
       "answer": "S"
+    },
+    {
+      "id": "EX-S07",
+      "template": "MOD",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 1,
+      "priorities": [2, 3, 0, 9],
+      "groups": [[2, 10], [3, 4, 5, 11], [0, 6, 7, 8], [9]],
+      "answer": "S"
+    },
+    {
+      "id": "EX-S07",
+      "template": "MOD",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 1,
+      "priorities": [2, 3, 0, 9],
+      "groups": [[2, 10], [3, 4, 5, 11], [0, 6, 7, 8], [9]],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s1",
+      "answer": "superimposable"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s2",
+      "answer": "impossible",
+      "closest": 1.2
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "other": "s2",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "enantiomers"
     }
   ]
 }

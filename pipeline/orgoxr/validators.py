@@ -138,6 +138,27 @@ def axeq(positions, ring, atom: int, substituent: int, answer: str, tolerance: f
     return Verdict(chair and (measured <= tolerance) == (answer == "axial"), measured)
 
 
+def rmsd(answer, key, tolerance: float = 0.5) -> Verdict:
+    """VAL-RMSD: the molecule the student turned (`answer`, positions) lies on the target (`key`), atom by atom:
+    the root-mean-square distance between corresponding atoms, each molecule centred on its own middle (the
+    student supplies the turn; the client holds the two apart), is at most `tolerance` Å. The measured value
+    is that RMSD."""
+    a, b = np.asarray(answer, float), np.asarray(key, float)
+    a, b = a - a.mean(axis=0), b - b.mean(axis=0)
+    measured = round(float(np.sqrt(((a - b) ** 2).sum(axis=1).mean())), DIGITS)
+    return Verdict(measured <= tolerance, measured)
+
+
+def configuration(positions, centre: int, priorities) -> str:
+    """R or S, from the 3D positions and the centre's neighbours in priority order: with the lowest priority
+    pointing away, 1 → 2 → 3 runs clockwise for R, which is when the triple product of the bonds to 1, 2 and 3
+    is negative. Not a validator, but VAL-CIP reads with it a structure the student changed (EX-S07), so the
+    golden vectors check it too."""
+    p = np.asarray(positions, float)
+    v1, v2, v3 = (p[i] - p[centre] for i in priorities[:3])
+    return "R" if float(np.cross(v1, v2) @ v3) < 0 else "S"
+
+
 def turn(positions, axis, atoms, degrees: float) -> np.ndarray:
     """`positions` with `atoms` turned rigidly by `degrees` about the axis from atom axis[0] to atom
     axis[1], right-handed: how a conformation exercise sets a dihedral. Not a validator, but the

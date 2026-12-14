@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB",
     "solvent": null,
-    "definition_sha256": "890928192dcc772f1e5ab10729c17afd7d0a9ee0de4d336ffe56adda29ea1c03",
+    "definition_sha256": "c063270802aa3215e0d9297ee85ae125b569dac940623249ea3f97ae45d0c2e7",
     "qualitative_energies": true
   },
   "binary": {
@@ -160,5 +160,32 @@
     "chiral": {"I0": false, "I1": false},
     "double_bonds": {"I0": [{"atoms": [1, 2], "label": "E"}], "I1": [{"atoms": [1, 2], "label": "Z"}]},
     "mirrors": []
-  }
+  },
+  "exercises": [
+    {
+      "id": "EX-S09",
+      "template": "LAB",
+      "validator": "VAL-EZ",
+      "step": "s1",
+      "atoms": [1, 2],
+      "answer": "E"
+    },
+    {
+      "id": "EX-S09",
+      "template": "LAB",
+      "validator": "VAL-EZ",
+      "step": "s2",
+      "atoms": [1, 2],
+      "answer": "Z"
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "other": "s2",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "diastereomers"
+    }
+  ]
 }
