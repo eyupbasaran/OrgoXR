@@ -40,7 +40,8 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r1aa-oxetane-closure", "r6n-imda", "r1ae-pyrrolidinium", "r6p-cyclopentadiene-ethylene",
            "r6q-cyclohexadiene-ethylene", "r6s-dimethylbutadiene", "r6t-furan-ethylene", "r6v-oxa-diels-alder",
            "r6w-benzoquinone", "r6x-butadiene-maleic", "r11i-diazomethane-acetylene", "r5e-hydroboration-propyne",
-           "r7c-epoxide-ammonia", "c1j-dmf", "r1ah-thiirane-closure"]
+           "r7c-epoxide-ammonia", "c1j-dmf", "r1ah-thiirane-closure",
+           "c1k-dichloroethane", "r11j-azide-ethylene"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -516,6 +517,7 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r11i-diazomethane-acetylene", [(1, 4), (3, 5)], [(1, 5), (3, 4)]),  # the 3H-pyrazole
     ("r5e-hydroboration-propyne", [(2, 6), (1, 5)], [(5, 6)]),  # boron on C1, H6 moved from boron to C2
     ("r7c-epoxide-ammonia", [(4, 1)], [(1, 3)]),  # the ring opened at C1
+    ("r11j-azide-ethylene", [(2, 5), (4, 6)], [(2, 6), (4, 5)]),  # the triazoline closed
     ("r1ah-thiirane-closure", [], [(2, 4)]),  # the bromide gone (C-S, 1.8 A, is past this test's 1.7 A)
     ("r3o-sulfoxide-elimination", [(5, 7)], [(2, 3)]),  # syn: the oxide's oxygen took H7 (1.96 A from C1 still), C-S broken
 ])

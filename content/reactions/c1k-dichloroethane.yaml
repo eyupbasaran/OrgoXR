@@ -1,0 +1,33 @@
+# C1 — rotation in 1,2-dichloroethane: anti (Cl–C–C–Cl 180°) to gauche (near 65°), through the eclipsed TS
+# near 120°. Two chlorines, large and polar, keep apart: anti is the more stable, by about 1 kcal/mol in the
+# gas phase, unlike the fluorines of 1,2-difluoroethane, which prefer gauche. At GFN2-xTB gauche lies 1.4
+# kcal/mol above anti and the TS 3.0. No bond changes. The conformers are named by the Cl3–C1–C2–Cl4 dihedral.
+# Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: c1k-dichloroethane-rotation
+module: C1
+title: "Rotation in 1,2-dichloroethane: anti and gauche"
+source: "CHEM 206 textbook, conformations of alkanes (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[Cl:3][CH2:1][CH2:2][Cl:4]"
+    name: "anti"
+    dihedrals: [[3, 1, 2, 4, 180]]
+  I1:
+    smiles: "[Cl:3][CH2:1][CH2:2][Cl:4]"
+    name: "gauche"
+    dihedrals: [[3, 1, 2, 4, 65]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [3, 1, 2, 4]
+
+exercises: []

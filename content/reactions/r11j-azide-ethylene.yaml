@@ -1,0 +1,38 @@
+# R11 — 1,3-dipolar cycloaddition of an azide to an alkene: methyl azide + ethylene gives
+# 1-methyl-4,5-dihydro- 1H-1,2,3-triazole (a triazoline) in one concerted step. Beside the alkyne lesson
+# (r11b) the barriers compare. At GFN2-xTB the barrier is 6.9 kcal/mol, against 9.9 with acetylene. The dipole
+# is N2=N3(+)=N4(−); N2 bonds to C5 and N4 to C6. Heavy atoms carry map numbers; hydrogens are numbered by the
+# pipeline. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r11j-azide-ethylene
+module: R11
+title: "1,3-Dipolar cycloaddition: methyl azide + ethylene"
+source: "CHEM 207 textbook, cycloadditions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][N:2]=[N+:3]=[N-:4].[CH2:5]=[CH2:6]"
+    name: "methyl azide + ethylene"
+  I1:
+    smiles: "[CH3:1][N:2]1[CH2:5][CH2:6][N:4]=[N:3]1"
+    name: "1-methyl-4,5-dihydro-1H-1,2,3-triazole"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[2, 5], [4, 6]]
+      breaking: []
+    arrows:
+      - { from: { lone_pair: 4 }, to: { bond: [4, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [2, 5] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []
