@@ -1,0 +1,40 @@
+# R8 — decarboxylation of a β-keto acid: acetoacetic acid, warmed, loses CO2 in one concerted step through a
+# six-membered ring, giving the enol of acetone (which tautomerizes, not shown). The ketone's oxygen O3 takes
+# the acid's proton H8 as the C4–C5 bond breaks: the last step of the acetoacetic ester synthesis. Heavy
+# atoms carry map numbers; H8 is the proton that moves. The acid is named in the ring-shaped conformation
+# that lets O3 reach H8. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r8c-decarboxylation
+module: R8
+title: "Decarboxylation of a β-keto acid: acetoacetic acid"
+source: "CHEM 207 textbook, enolates (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][C:2](=[O:3])[CH2:4][C:5](=[O:6])[O:7][H:8]"
+    name: "acetoacetic acid (3-oxobutanoic acid)"
+    dihedrals: [[3, 2, 4, 5, 30], [2, 4, 5, 7, -30], [4, 5, 7, 8, 0]]
+  I1:
+    smiles: "[CH3:1][C:2]([O:3][H:8])=[CH2:4].[O:6]=[C:5]=[O:7]"
+    name: "prop-1-en-2-ol (acetone's enol) + carbon dioxide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    hints:
+      forming: [[3, 8]]
+      breaking: [[7, 8], [4, 5]]
+      collinear: [3, 8, 7]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { atom: 8 } }
+      - { from: { bond: [7, 8] }, to: { bond: [5, 7] } }
+      - { from: { bond: [4, 5] }, to: { bond: [2, 4] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []

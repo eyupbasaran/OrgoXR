@@ -1,0 +1,43 @@
+# R9 — a [1,7]-sigmatropic hydrogen shift: (3Z,5Z)-hepta-1,3,5-triene moves a hydrogen from its methyl end
+# C7 to C1, over the top of a helical triene. With eight electrons a thermal shift goes antarafacial: the
+# hydrogen leaves one face of C7 and arrives on the other face of C1, which only a long, twisted chain allows
+# (a [1,5] shift, six electrons, is suprafacial: r9c). The product is the same triene, numbered the other
+# way. The TS was checked to be antarafacial: H8 sits on the same side of the two ends' planes, each read
+# inward along the chain, where the suprafacial [1,5] shift's hydrogen sits on opposite sides. The triene is
+# named in a helical conformation. Heavy atoms carry map numbers; H8 is the hydrogen that moves. Within one
+# molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9j-17-hydrogen-shift
+module: R9
+title: "[1,7]-Hydrogen shift: (3Z,5Z)-heptatriene"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: '[CH2:1]=[CH:2]/[CH:3]=[CH:4]\[CH:5]=[CH:6]/[CH2:7][H:8]'
+    name: "(3Z,5Z)-hepta-1,3,5-triene"
+    dihedrals: [[1, 2, 3, 4, 40], [3, 4, 5, 6, 30], [4, 5, 6, 7, 10]]
+  I1:
+    smiles: '[H:8][CH2:1]/[CH:2]=[CH:3]\[CH:4]=[CH:5]/[CH:6]=[CH2:7]'
+    name: "(3Z,5Z)-hepta-1,3,5-triene, numbered the other way"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 8]]
+      breaking: [[7, 8]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 8] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 5] } }
+      - { from: { bond: [7, 8] }, to: { bond: [6, 7] } }
+
+exercises: []

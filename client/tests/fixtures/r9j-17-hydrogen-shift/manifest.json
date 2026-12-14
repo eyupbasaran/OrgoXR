@@ -1,0 +1,177 @@
+{
+  "schema": "orgoxr.lesson/1.0.0-draft.2",
+  "id": "r9j-17-hydrogen-shift",
+  "title": "[1,7]-Hydrogen shift: (3Z,5Z)-heptatriene",
+  "module": "R9",
+  "provenance": {
+    "compiler": "orgoxr 0.1.0",
+    "method": "GFN2-xTB",
+    "solvent": null,
+    "definition_sha256": "4fd38257c9f575d57d1d227e5f8a6e42f3d7cbeac5ae84954a563d161e7aa547",
+    "qualitative_energies": true
+  },
+  "binary": {
+    "uri": "lesson.bin",
+    "byte_length": 42600,
+    "sha256": "0c57eefe7b90434f6fdca99a58508dc15ef158baa63c0ef2a483b75ef7e325fa"
+  },
+  "atoms": [
+    {"element": "C", "map": 1},
+    {"element": "C", "map": 2},
+    {"element": "C", "map": 3},
+    {"element": "C", "map": 4},
+    {"element": "C", "map": 5},
+    {"element": "C", "map": 6},
+    {"element": "C", "map": 7},
+    {"element": "H", "map": 8},
+    {"element": "H", "map": 9},
+    {"element": "H", "map": 10},
+    {"element": "H", "map": 11},
+    {"element": "H", "map": 12},
+    {"element": "H", "map": 13},
+    {"element": "H", "map": 14},
+    {"element": "H", "map": 15},
+    {"element": "H", "map": 16},
+    {"element": "H", "map": 17}
+  ],
+  "intermediates": [
+    {
+      "id": "I0",
+      "smiles": "[CH2:1]=[CH:2]/[CH:3]=[CH:4]\\[CH:5]=[CH:6]/[CH2:7][H:8]",
+      "name": "(3Z,5Z)-hepta-1,3,5-triene",
+      "formal_charges": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "cip": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "id": "I1",
+      "smiles": "[H:8][CH2:1]/[CH:2]=[CH:3]\\[CH:4]=[CH:5]/[CH:6]=[CH2:7]",
+      "name": "(3Z,5Z)-hepta-1,3,5-triene, numbered the other way",
+      "formal_charges": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "cip": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "from": "I0",
+      "to": "I1",
+      "kind": "irc",
+      "qualitative": false,
+      "ts_frame": 75,
+      "frames": {
+        "count": 150,
+        "positions": {"offset": 0, "dtype": "f32", "shape": [150, 17, 3]},
+        "energy": {"offset": 30600, "dtype": "f32", "shape": [150]},
+        "s": {"offset": 31200, "dtype": "f32", "shape": [150]},
+        "t": {"offset": 31800, "dtype": "f32", "shape": [150]},
+        "bond_orders": {"offset": 32400, "dtype": "f16", "shape": [150, 17]},
+        "charges": {"offset": 37500, "dtype": "f16", "shape": [150, 17]}
+      },
+      "segments": [{"kind": "path", "start": 0, "end": 149, "interpolated": false}],
+      "bonds": [
+        {"atoms": [0, 1], "role": "changing", "order_start": 2, "order_end": 1},
+        {"atoms": [0, 7], "role": "forming", "order_start": 0, "order_end": 1},
+        {"atoms": [0, 8], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 9], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 2], "role": "changing", "order_start": 1, "order_end": 2},
+        {"atoms": [1, 10], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 3], "role": "changing", "order_start": 2, "order_end": 1},
+        {"atoms": [2, 11], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [3, 4], "role": "changing", "order_start": 1, "order_end": 2},
+        {"atoms": [3, 12], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [4, 5], "role": "changing", "order_start": 2, "order_end": 1},
+        {"atoms": [4, 13], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [5, 6], "role": "changing", "order_start": 1, "order_end": 2},
+        {"atoms": [5, 14], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [6, 7], "role": "breaking", "order_start": 1, "order_end": 0},
+        {"atoms": [6, 15], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [6, 16], "role": "spectator", "order_start": 1, "order_end": 1}
+      ],
+      "arrows": [
+        {
+          "from": {"bond": [0, 1]},
+          "to": {"bond": [0, 7]},
+          "anchor_bond": 1,
+          "bulge": {"frame_atoms": [0, 7, 1], "direction": [-0.2905, -0.3588, -0.887]},
+          "group": 0,
+          "number": 1
+        },
+        {
+          "from": {"bond": [2, 3]},
+          "to": {"bond": [1, 2]},
+          "anchor_bond": 4,
+          "bulge": {"frame_atoms": [1, 2, 0], "direction": [0.3002, -0.5739, -0.7619]},
+          "group": 0,
+          "number": 2
+        },
+        {
+          "from": {"bond": [4, 5]},
+          "to": {"bond": [3, 4]},
+          "anchor_bond": 8,
+          "bulge": {"frame_atoms": [3, 4, 5], "direction": [0.2975, -0.6411, 0.7075]},
+          "group": 0,
+          "number": 3
+        },
+        {
+          "from": {"bond": [6, 7]},
+          "to": {"bond": [5, 6]},
+          "anchor_bond": 12,
+          "bulge": {"frame_atoms": [5, 6, 4], "direction": [0.2746, -0.9616, -0.0013]},
+          "group": 0,
+          "number": 4
+        }
+      ],
+      "focus": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+      "view": {"quaternion": [0.472215, -0.822085, -0.021831, 0.317354], "pivot": [0.0, 0.0, 0.0]}
+    }
+  ],
+  "depiction_2d": {
+    "size": [152.0, 156.0],
+    "coords": {
+      "I0": [
+        [19.89, 77.52],
+        [36.24, 38.06],
+        [75.7, 21.72],
+        [115.16, 38.06],
+        [131.51, 77.52],
+        [115.16, 116.98],
+        [75.7, 133.33],
+        [36.24, 116.98],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "I1": [
+        [19.89, 77.52],
+        [36.24, 38.06],
+        [75.7, 21.72],
+        [115.16, 38.06],
+        [131.51, 77.52],
+        [115.16, 116.98],
+        [75.7, 133.33],
+        [36.24, 116.98],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "stereo": {"I0": [], "I1": []},
+    "base_svg": {
+      "s1": "<?xml version='1.0' encoding='iso-8859-1'?>\n<svg version='1.1' baseProfile='full'\n              xmlns='http://www.w3.org/2000/svg'\n                      xmlns:rdkit='http://www.rdkit.org/xml'\n                      xmlns:xlink='http://www.w3.org/1999/xlink'\n                  xml:space='preserve'\nwidth='152px' height='156px' viewBox='0 0 152 156'>\n<!-- END OF HEADER -->\n<path class='atom-0' d='M 15.2 77.6\nQ 15.2 74.6, 16.6 73.0\nQ 18.0 71.4, 20.7 71.4\nQ 23.2 71.4, 24.6 73.2\nL 23.4 74.1\nQ 22.5 72.8, 20.7 72.8\nQ 18.9 72.8, 17.9 74.0\nQ 17.0 75.3, 17.0 77.6\nQ 17.0 80.0, 18.0 81.2\nQ 19.0 82.4, 20.9 82.4\nQ 22.3 82.4, 23.8 81.6\nL 24.3 82.9\nQ 23.7 83.3, 22.7 83.6\nQ 21.7 83.8, 20.7 83.8\nQ 18.0 83.8, 16.6 82.2\nQ 15.2 80.6, 15.2 77.6\n' fill='#000000'/>\n<path class='atom-1' d='M 31.6 38.1\nQ 31.6 35.1, 33.0 33.5\nQ 34.4 31.9, 37.1 31.9\nQ 39.6 31.9, 40.9 33.7\nL 39.8 34.6\nQ 38.8 33.3, 37.1 33.3\nQ 35.2 33.3, 34.3 34.6\nQ 33.3 35.8, 33.3 38.1\nQ 33.3 40.5, 34.3 41.7\nQ 35.3 43.0, 37.3 43.0\nQ 38.6 43.0, 40.2 42.2\nL 40.6 43.4\nQ 40.0 43.9, 39.0 44.1\nQ 38.1 44.3, 37.0 44.3\nQ 34.4 44.3, 33.0 42.7\nQ 31.6 41.1, 31.6 38.1\n' fill='#000000'/>\n<path class='atom-2' d='M 71.0 21.8\nQ 71.0 18.8, 72.4 17.2\nQ 73.9 15.6, 76.5 15.6\nQ 79.0 15.6, 80.4 17.4\nL 79.2 18.3\nQ 78.3 17.0, 76.5 17.0\nQ 74.7 17.0, 73.7 18.2\nQ 72.8 19.4, 72.8 21.8\nQ 72.8 24.2, 73.8 25.4\nQ 74.8 26.6, 76.7 26.6\nQ 78.1 26.6, 79.6 25.8\nL 80.1 27.1\nQ 79.5 27.5, 78.5 27.7\nQ 77.5 28.0, 76.5 28.0\nQ 73.9 28.0, 72.4 26.4\nQ 71.0 24.8, 71.0 21.8\n' fill='#000000'/>\n<path class='atom-3' d='M 110.5 38.1\nQ 110.5 35.1, 111.9 33.5\nQ 113.3 31.9, 116.0 31.9\nQ 118.5 31.9, 119.8 33.7\nL 118.7 34.6\nQ 117.7 33.3, 116.0 33.3\nQ 114.2 33.3, 113.2 34.6\nQ 112.2 35.8, 112.2 38.1\nQ 112.2 40.5, 113.2 41.7\nQ 114.2 43.0, 116.2 43.0\nQ 117.5 43.0, 119.1 42.2\nL 119.6 43.4\nQ 118.9 43.9, 118.0 44.1\nQ 117.0 44.3, 115.9 44.3\nQ 113.3 44.3, 111.9 42.7\nQ 110.5 41.1, 110.5 38.1\n' fill='#000000'/>\n<path class='atom-4' d='M 126.8 77.6\nQ 126.8 74.6, 128.2 73.0\nQ 129.7 71.4, 132.3 71.4\nQ 134.8 71.4, 136.2 73.2\nL 135.0 74.1\nQ 134.1 72.8, 132.3 72.8\nQ 130.5 72.8, 129.5 74.0\nQ 128.6 75.3, 128.6 77.6\nQ 128.6 80.0, 129.6 81.2\nQ 130.6 82.4, 132.5 82.4\nQ 133.9 82.4, 135.4 81.6\nL 135.9 82.9\nQ 135.3 83.3, 134.3 83.6\nQ 133.4 83.8, 132.3 83.8\nQ 129.7 83.8, 128.2 82.2\nQ 126.8 80.6, 126.8 77.6\n' fill='#000000'/>\n<path class='atom-5' d='M 110.5 117.0\nQ 110.5 114.0, 111.9 112.5\nQ 113.3 110.9, 116.0 110.9\nQ 118.5 110.9, 119.8 112.6\nL 118.7 113.6\nQ 117.7 112.3, 116.0 112.3\nQ 114.2 112.3, 113.2 113.5\nQ 112.2 114.7, 112.2 117.0\nQ 112.2 119.4, 113.2 120.7\nQ 114.2 121.9, 116.2 121.9\nQ 117.5 121.9, 119.1 121.1\nL 119.6 122.4\nQ 118.9 122.8, 118.0 123.0\nQ 117.0 123.3, 115.9 123.3\nQ 113.3 123.3, 111.9 121.6\nQ 110.5 120.0, 110.5 117.0\n' fill='#000000'/>\n<path class='atom-6' d='M 71.0 133.4\nQ 71.0 130.4, 72.4 128.8\nQ 73.9 127.2, 76.5 127.2\nQ 79.0 127.2, 80.4 129.0\nL 79.2 129.9\nQ 78.3 128.6, 76.5 128.6\nQ 74.7 128.6, 73.7 129.8\nQ 72.8 131.1, 72.8 133.4\nQ 72.8 135.8, 73.8 137.0\nQ 74.8 138.2, 76.7 138.2\nQ 78.1 138.2, 79.6 137.4\nL 80.1 138.7\nQ 79.5 139.1, 78.5 139.4\nQ 77.5 139.6, 76.5 139.6\nQ 73.9 139.6, 72.4 138.0\nQ 71.0 136.4, 71.0 133.4\n' fill='#000000'/>\n<path class='atom-7' d='M 31.5 110.9\nL 33.1 110.9\nL 33.1 116.1\nL 39.3 116.1\nL 39.3 110.9\nL 41.0 110.9\nL 41.0 123.0\nL 39.3 123.0\nL 39.3 117.4\nL 33.1 117.4\nL 33.1 123.0\nL 31.5 123.0\nL 31.5 110.9\n' fill='#000000'/>\n</svg>\n"
+    }
+  }
+}
