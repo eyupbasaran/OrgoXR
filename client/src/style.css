@@ -166,3 +166,20 @@ button.active {
     padding: 6px 7px;
   }
 }
+
+/* ?storyboard: each step's contact sheet, for the chemistry review (src/storyboard.ts) */
+.storyboard {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 24px 32px 48px;
+  background: #101216;
+  color: #f0efec;
+  font: 15px system-ui, sans-serif;
+  z-index: 10;
+}
+.storyboard h1 { font-size: 24px; margin: 0 0 6px; }
+.storyboard h2 { font-size: 18px; margin: 28px 0 4px; }
+.storyboard p { color: #b9b8b2; margin: 0 0 10px; max-width: 900px; }
+.storyboard canvas { display: block; max-width: 100%; border-radius: 10px; }
+.storyboard a { color: #e69f00; display: inline-block; margin-top: 6px; }

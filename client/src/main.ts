@@ -25,6 +25,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ExerciseController } from './exercise/controller';
+import { storyboard } from './storyboard';
 import { Annotations } from './render/annotations';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
@@ -79,6 +80,12 @@ async function main(): Promise<void> {
 
   const id = lessonId();
   const lesson = await load(`lessons/${id}`);
+  if (new URLSearchParams(window.location.search).has('storyboard')) { // the chemistry reviewer's contact sheets
+    renderer.domElement.remove();
+    document.querySelector<HTMLElement>('.controls')?.setAttribute('hidden', '');
+    await storyboard(lesson, document.body);
+    return;
+  }
   const steps = lesson.steps;
   const still = steps.every((step) => step.manifest.kind === 'static'); // stereoisomers, shown at once
   const timeline = new LessonTimeline(still ? [] : steps);
