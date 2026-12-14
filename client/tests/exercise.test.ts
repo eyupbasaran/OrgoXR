@@ -16,17 +16,49 @@ function fixture(name: string): Lesson {
 }
 
 describe('exercises of a lesson', () => {
-  it('gives each isomer an exercise: orient then label, for every stereocentre', () => {
+  it('gives each isomer an exercise: orient, rank, then label, for every stereocentre', () => {
     const found = exercisesOf(fixture('s6-dibromobutane'));
     expect(found.map((exercise) => exercise.step)).toEqual(['s1', 's2', 's3']);
     for (const exercise of found) {
-      expect(exercise.tasks.map((task) => task.kind)).toEqual(['orient', 'label', 'orient', 'label']);
+      expect(exercise.tasks.map((task) => task.kind)).toEqual(['orient', 'rank', 'label', 'orient', 'rank', 'label']);
     }
   });
 
-  it('gives an E2 lesson the anti-periplanar exercise, and a lesson without keys none', () => {
-    expect(exercisesOf(fixture('r3-e2')).map((exercise) => exercise.tasks.map((task) => task.key.id))).toEqual([['EX-R3-ANTI']]);
-    expect(exercisesOf(fixture('r1-sn2'))).toEqual([]);
+  it('gives a reaction lesson one exercise per key, and a lesson without keys none', () => {
+    expect(exercisesOf(fixture('r3-e2')).map((exercise) => exercise.tasks.map((task) => [task.key.id, task.kind])))
+      .toEqual([[['EX-R3-ANTI', 'twist']], [['EX-R3-PRODUCT', 'choice']]]);
+    expect(exercisesOf(fixture('r1-sn2')).map((exercise) => exercise.tasks[0].kind)).toEqual(['label']);
+    expect(exercisesOf(fixture('r7a-epoxide-base')).map((exercise) => exercise.tasks[0].kind)).toEqual(['pick']);
+    expect(exercisesOf(fixture('r6-diels-alder'))).toEqual([]);
+  });
+
+  it('turns butane from syn to anti, and from anti to gauche either way round', () => {
+    const lesson = fixture('c1-butane');
+    const base = lesson.steps[0].positions.slice(0, lesson.steps[0].atoms * 3);
+    const [c01, c02] = exercisesOf(lesson).map((exercise) => exercise.tasks[0]);
+    for (const [task, from] of [[c01, 0], [c02, 180]] as const) {
+      if (task.kind !== 'twist') throw new Error('expected a conformation task');
+      const { dihedral: quad, target, tolerance, absolute, turn: { axis, atoms, start } } = task.key;
+      const begun = dihedral(turn(base, axis, atoms, start), quad, target, tolerance, absolute);
+      expect(begun.passed).toBe(false);
+      expect(off(begun.measured!, from)).toBeLessThan(0.5);
+    }
+    if (c02.kind !== 'twist') throw new Error('expected a conformation task');
+    const { dihedral: quad, target, tolerance, turn: { axis, atoms, start } } = c02.key;
+    const either = [120, -120].map((by) => dihedral(turn(base, axis, atoms, start + by), quad, target, tolerance, true));
+    expect(either.map((verdict) => verdict.passed)).toEqual([true, true]); // +60 and −60 both pass
+  });
+
+  it('asks which carbon the nucleophile attacks, under base and under acid', () => {
+    const base = fixture('r7a-epoxide-base');
+    const acid = fixture('r7b-epoxide-acid');
+    const [onBase] = exercisesOf(base);
+    const [onAcid] = exercisesOf(acid);
+    expect(new Run(onBase, base).words.prompt).toContain('Under base');
+    expect(new Run(onAcid, acid).words.prompt).toContain('Under acid');
+    const atom = (lesson: Lesson, task: Task) => lesson.manifest.atoms[(task.key as { answer: number }).answer];
+    expect(atom(base, onBase.tasks[0]).map).toBe(3); // the CH2
+    expect(atom(acid, onAcid.tasks[0]).map).toBe(2); // the tertiary carbon
   });
 
   it('starts the E2 conformation gauche, and the step\'s first frame passes', () => {
@@ -52,8 +84,10 @@ describe('the feedback loop', () => {
     run.check({ passed: true, measured: 12 });
     expect([run.outcome, run.tone]).toEqual(['passed', 'good']);
     expect(run.next()).toBe(true);
-    expect(run.task.kind).toBe('label');
+    expect(run.task.kind).toBe('rank');
     expect([run.outcome, run.attempts, run.feedback]).toEqual(['open', 0, '']);
+    expect(run.next()).toBe(true);
+    expect(run.task.kind).toBe('label');
     expect(run.next()).toBe(false);
   });
 
@@ -81,6 +115,7 @@ describe('the feedback loop', () => {
     const [twist] = exercisesOf(e2);
     expect(new Run(twist, e2).words.prompt).toContain('C–Br');
     const run = new Run(exercise, lesson);
+    run.next();
     run.next();
     const label = run.task as Extract<Task, { kind: 'label' }>;
     run.check({ passed: true, measured: null });

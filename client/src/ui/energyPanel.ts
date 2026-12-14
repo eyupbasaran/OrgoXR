@@ -17,7 +17,7 @@ export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 
   | { kind: 'ex'; name: ExerciseButton } // a button of the exercise panel
   | { kind: 'turn'; value: number }; // the exercise panel's dial, 0–1
 
-export type ExerciseButton = 'check' | 'hint' | 'R' | 'S' | 'newman' | 'next' | 'exit';
+export type ExerciseButton = string; // check, hint, newman, next, clear, exit, or an answer (R, S, E, Z)
 
 /** Whether an action continues while the press is held and dragged: scrubbing, or turning the dial. */
 export const dragging = (action: PanelAction | null): boolean => action?.kind === 'scrub' || action?.kind === 'turn';

@@ -237,14 +237,24 @@ async function main(): Promise<void> {
     return atom !== null;
   };
   const mouseRay = new Raycaster();
-  renderer.domElement.addEventListener('pointermove', (event) => {
-    if (event.buttons || renderer.xr.isPresenting) return;
+  const aim = (event: PointerEvent) => {
     const box = renderer.domElement.getBoundingClientRect();
     mouseRay.setFromCamera(new Vector2(((event.clientX - box.left) / box.width) * 2 - 1,
       -((event.clientY - box.top) / box.height) * 2 + 1), camera);
-    hover(mouseRay);
+    return mouseRay;
+  };
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (!event.buttons && !renderer.xr.isPresenting) hover(aim(event));
   });
-  const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover }, onPanel);
+  // a click without a drag picks an atom, when an exercise asks for one
+  let down: Vector2 | null = null;
+  renderer.domElement.addEventListener('pointerdown', (event) => (down = new Vector2(event.clientX, event.clientY)));
+  renderer.domElement.addEventListener('pointerup', (event) => {
+    if (down && down.distanceTo(new Vector2(event.clientX, event.clientY)) < 5) exercises.pick(aim(event));
+    down = null;
+  });
+  const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
+    pick: (ray) => exercises.pick(ray) }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
@@ -254,6 +264,7 @@ async function main(): Promise<void> {
       controls.enablePan = !exercise;
     },
     footer: still ? null : document.querySelector<HTMLElement>('.controls'),
+    buzz: (intensity, milliseconds) => pointers.buzz(intensity, milliseconds),
   });
   panels.push(exercises.panel);
 

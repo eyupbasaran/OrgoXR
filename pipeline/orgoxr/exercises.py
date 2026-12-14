@@ -14,10 +14,26 @@ the client shows.
   They are kept only if, with the isomer's 3D structure, they give the label the new labeler gives
   (the label gate 3 checked); a centre that needs the later rules, or where the two disagree, stops
   the build instead of reaching a student.
+- **EX-S03** (rank, VAL-RANK), between those two: the same four neighbours, which the student picks
+  from the highest priority to the lowest.
 - **EX-R3-ANTI** (set a conformation, VAL-DIHEDRAL), for an E2 step whose definition names the
   anti-periplanar H–Cβ–Cα–LG: the atoms on the Cα side of the Cα–Cβ bond, which the student turns,
   and the turn that starts them gauche (±60°) on the side where they keep farther from the other
   atoms. The step plays once the dihedral is within 20° of 180°.
+- **EX-C01 and EX-C02** (set a conformation, VAL-DIHEDRAL), for a lesson that turns a dihedral a–b–c–d:
+  the atoms on b's side, turned about b–c from syn (0°) to anti (180° ± 15°), or from anti to gauche
+  (60° ± 15°, either way round).
+- **EX-R1-PRODUCT** (label, VAL-CIP): the configuration of an SN2 product, at the centre of the step's
+  collinear hint, from the product's label (which gate 3 reads back from the frames) and its priorities.
+- **EX-R3-PRODUCT** (predict, VAL-CHOICE): E or Z, the label of the double bond an E2 forms between Cα
+  and Cβ of its anti-periplanar hint.
+- **EX-R5-REGIO and EX-R7-REGIO** (predict, VAL-CHOICE): which atom the reagent bonds to, picked among
+  candidates: the two carbons of the alkene that boron adds across, or the two ring carbons of the
+  epoxide the nucleophile opens (under acid when the ring oxygen carries a positive charge).
+
+The keys of a stereochemistry lesson come isomer by isomer and centre by centre (orient, rank, label); the
+others in the order the definition lists them. Keys of a reaction lesson say when the step plays: once
+answered (`"then": "play"`).
 """
 
 from __future__ import annotations
@@ -27,10 +43,12 @@ from rdkit import Chem
 
 from . import definitions, structures, validators
 
-BUILT = ("EX-S02", "EX-S01", "EX-R3-ANTI")  # the types with keys so far
+BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-PRODUCT", "EX-R3-PRODUCT",
+         "EX-R5-REGIO", "EX-R7-REGIO")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
+BUTANE_TOLERANCE = 15.0  # degrees, for EX-C01 and EX-C02 (the catalog's anti 180 ± 15, gauche 45–75)
 DEPTH = 8  # spheres that CIP rule 1a reads before it calls two branches equal
 
 
@@ -44,39 +62,52 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
     wanted = set(defn.exercises)
     row = {number: i for i, number in enumerate(maps)}
     found: list[dict] = []
-    if wanted & {"EX-S01", "EX-S02"}:
+    if wanted & {"EX-S01", "EX-S02", "EX-S03"}:
         for step in defn.steps:
             if step.kind == "static":
                 found += _stereocentres(defn, step, arrays[step.id]["positions"][0], row, wanted)
-    if "EX-R3-ANTI" in wanted:
-        found += _anti(defn, arrays, row)
+    makers = {"EX-R3-ANTI": _anti, "EX-C01": _butane, "EX-C02": _butane, "EX-R1-PRODUCT": _sn2_product,
+              "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio, "EX-R7-REGIO": _regio}
+    for name in defn.exercises:
+        if name in makers:
+            found += makers[name](defn, arrays, row, name)
     return found
 
 
 def _stereocentres(defn, step, positions: np.ndarray, row: dict[int, int], wanted: set[str]) -> list[dict]:
-    """EX-S02 and EX-S01 for each stereocentre of the isomer of the static step `step`."""
+    """EX-S02, EX-S03 and EX-S01 for each stereocentre of the isomer of the static step `step`."""
     labels = structures.cip_labels(defn.intermediates[step.source].mol)
-    mol = Chem.Mol(definitions.numbered(defn, step.source))
-    Chem.Kekulize(mol, clearAromaticFlags=True)
-    index = {atom.GetAtomMapNum(): atom.GetIdx() for atom in mol.GetAtoms()}
-    p = np.asarray(positions, float)
     found = []
     for centre, label in sorted(labels.items()):
-        neighbours = [n.GetIdx() for n in mol.GetAtomWithIdx(index[centre]).GetNeighbors()]
-        spheres = {n: _spheres(mol, index[centre], n) for n in neighbours}
-        ranked = sorted(neighbours, key=lambda n: spheres[n], reverse=True)
-        if len(ranked) != 4 or any(spheres[a] == spheres[b] for a, b in zip(ranked, ranked[1:])):
-            raise ExerciseError(f"{step.id}: atom {centre} needs four neighbours that rule 1a ranks apart")
-        rows = [row[mol.GetAtomWithIdx(n).GetAtomMapNum()] for n in ranked]
-        if handedness(p, row[centre], rows) != label:
-            raise ExerciseError(f"{step.id}: the priorities around atom {centre} do not give its label {label}")
+        rows = priorities(defn, step.source, centre, positions, row, label, step.id)
         if "EX-S02" in wanted:
             found.append({"id": "EX-S02", "template": "ORI", "validator": "VAL-ORIENT", "step": step.id,
                           "centre": row[centre], "away": rows[3], "tolerance": ORIENT_TOLERANCE})
+        if "EX-S03" in wanted:
+            found.append({"id": "EX-S03", "template": "RNK", "validator": "VAL-RANK", "step": step.id,
+                          "centre": row[centre], "answer": rows})
         if "EX-S01" in wanted:
             found.append({"id": "EX-S01", "template": "LAB", "validator": "VAL-CIP", "step": step.id,
                           "centre": row[centre], "priorities": rows, "answer": label})
     return found
+
+
+def priorities(defn, key: str, centre: int, positions: np.ndarray | None, row: dict[int, int], label: str,
+               where: str) -> list[int]:
+    """The rows of stereocentre `centre`'s four neighbours in intermediate `key`, highest CIP priority first
+    (rule 1a), checked to give `label` with the atoms at `positions` (unless None)."""
+    mol = Chem.Mol(definitions.numbered(defn, key))
+    Chem.Kekulize(mol, clearAromaticFlags=True)
+    index = {atom.GetAtomMapNum(): atom.GetIdx() for atom in mol.GetAtoms()}
+    neighbours = [n.GetIdx() for n in mol.GetAtomWithIdx(index[centre]).GetNeighbors()]
+    spheres = {n: _spheres(mol, index[centre], n) for n in neighbours}
+    ranked = sorted(neighbours, key=lambda n: spheres[n], reverse=True)
+    if len(ranked) != 4 or any(spheres[a] == spheres[b] for a, b in zip(ranked, ranked[1:])):
+        raise ExerciseError(f"{where}: atom {centre} needs four neighbours that rule 1a ranks apart")
+    rows = [row[mol.GetAtomWithIdx(n).GetAtomMapNum()] for n in ranked]
+    if positions is not None and handedness(np.asarray(positions, float), row[centre], rows) != label:
+        raise ExerciseError(f"{where}: the priorities around atom {centre} do not give its label {label}")
+    return rows
 
 
 def _spheres(mol: Chem.Mol, centre: int, start: int, depth: int = DEPTH) -> list[list[tuple[int, ...]]]:
@@ -127,7 +158,7 @@ def handedness(positions: np.ndarray, centre: int, priorities: list[int]) -> str
     return "R" if float(np.cross(v1, v2) @ v3) < 0 else "S"
 
 
-def _anti(defn, arrays, row: dict[int, int]) -> list[dict]:
+def _anti(defn, arrays, row: dict[int, int], name: str = "EX-R3-ANTI") -> list[dict]:
     """EX-R3-ANTI for the first step, if it names an anti-periplanar H–Cβ–Cα–LG."""
     step = defn.steps[0]
     if step.kind != "irc" or len(step.anti_periplanar) != 4:
@@ -152,7 +183,98 @@ def _anti(defn, arrays, row: dict[int, int]) -> list[dict]:
             best = (clearance, start)
     return [{"id": "EX-R3-ANTI", "template": "CON", "validator": "VAL-DIHEDRAL", "step": step.id,
              "dihedral": quad, "target": ANTI, "tolerance": ANTI_TOLERANCE,
-             "turn": {"axis": axis, "atoms": atoms, "start": best[1]}}]
+             "turn": {"axis": axis, "atoms": atoms, "start": best[1]}, "then": "play"}]
+
+
+def _turn_to(p: np.ndarray, quad: list[int], axis: list[int], atoms: list[int], target: float) -> float:
+    """The turn about `axis` that takes the dihedral `quad` to `target` degrees."""
+    now = validators.dihedral_angle(p, *quad)
+    sense = np.sign(_short(validators.dihedral_angle(validators.turn(p, axis, atoms, 1.0), *quad) - now))
+    return round(_short((target - now) * sense), 1) + 0.0
+
+
+def _butane(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-C01 (syn to anti) or EX-C02 (anti to gauche) on the first step's dihedral a–b–c–d."""
+    step = defn.steps[0]
+    if len(step.dihedral) != 4:
+        raise ExerciseError(f"{defn.id}: {name} needs a first step that turns a dihedral")
+    a, b, c, d = step.dihedral
+    side = _side(structures.bonds(definitions.numbered(defn, step.source)), b, c)
+    if c in side:
+        raise ExerciseError(f"{defn.id}: the b–c bond is in a ring, so its sides cannot turn rigidly")
+    p = np.asarray(arrays[step.id]["positions"][0], float)
+    quad, axis = [row[a], row[b], row[c], row[d]], [row[b], row[c]]
+    atoms = sorted(row[n] for n in side if n != b)
+    start = _turn_to(p, quad, axis, atoms, 0.0 if name == "EX-C01" else 180.0)
+    key = {"id": name, "template": "CON", "validator": "VAL-DIHEDRAL", "step": step.id, "dihedral": quad,
+           "target": 180.0 if name == "EX-C01" else 60.0, "tolerance": BUTANE_TOLERANCE,
+           "turn": {"axis": axis, "atoms": atoms, "start": start}}
+    if name == "EX-C02":
+        key["absolute"] = True  # gauche either way round
+    return [key]
+
+
+def _sn2_product(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R1-PRODUCT: R or S at the centre of the first step's collinear hint, in its product."""
+    step = defn.steps[0]
+    if len(step.collinear) != 3:
+        raise ExerciseError(f"{defn.id}: {name} needs a collinear hint")
+    centre = step.collinear[1]
+    label = structures.cip_labels(defn.intermediates[step.target].mol).get(centre)
+    if label is None:
+        raise ExerciseError(f"{defn.id}: the product has no stereocentre at atom {centre}")
+    # the label is the definition's, which gate 3 reads back from the 3D frames; the priorities only number
+    # the product's groups, so they are not checked against a frame here
+    rows = priorities(defn, step.target, centre, None, row, label, step.id)
+    return [{"id": name, "template": "LAB", "validator": "VAL-CIP", "step": step.id, "centre": row[centre],
+             "priorities": rows, "answer": label, "then": "play"}]
+
+
+def _e2_product(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R3-PRODUCT: E or Z, the double bond Cα=Cβ of the first step's anti-periplanar hint."""
+    step = defn.steps[0]
+    if len(step.anti_periplanar) != 4:
+        raise ExerciseError(f"{defn.id}: {name} needs an anti_periplanar hint")
+    _, beta, alpha, _ = step.anti_periplanar
+    label = structures.bond_labels(defn.intermediates[step.target].mol).get((min(alpha, beta), max(alpha, beta)))
+    if label is None:
+        raise ExerciseError(f"{defn.id}: the product's Cα=Cβ bond has no E/Z label")
+    return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id, "options": ["E", "Z"],
+             "answer": label, "atoms": [row[beta], row[alpha]], "then": "play"}]
+
+
+def _regio(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R5-REGIO or EX-R7-REGIO: the candidate atom that a forming bond reaches, in the first step
+    where one does. Hydroboration: the two carbons of the alkene boron adds across. Epoxide opening:
+    the two carbons of the ring whose oxygen loses one of them."""
+    for step in defn.steps:
+        before = definitions.numbered(defn, step.source)
+        atoms = {atom.GetAtomMapNum(): atom for atom in before.GetAtoms()}
+        orders = structures.bond_orders(before)
+        if name == "EX-R5-REGIO":
+            boron = [n for pair in step.forming for n in pair if atoms[n].GetSymbol() == "B"]
+            alkene = [sorted(pair) for pair, order in orders.items() if order == 2
+                      and all(atoms[n].GetSymbol() == "C" for n in pair)]
+            if not boron or len(alkene) != 1:
+                continue
+            candidates = alkene[0]
+            answer = next(n for pair in step.forming if boron[0] in pair for n in pair if n != boron[0])
+            extra = {}
+        else:
+            ring = [atom for atom in before.GetAtoms() if atom.GetSymbol() == "O" and atom.IsInRingSize(3)]
+            if not ring:
+                continue
+            candidates = sorted(n.GetAtomMapNum() for n in ring[0].GetNeighbors() if n.GetSymbol() == "C")
+            hit = [n for pair in step.forming for n in pair if n in candidates]
+            if len(hit) != 1:
+                continue
+            answer = hit[0]
+            extra = {"condition": "acid" if ring[0].GetFormalCharge() > 0 else "base"}
+        if answer not in candidates:
+            continue
+        return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id,
+                 "options": [row[n] for n in candidates], "answer": row[answer], **extra, "then": "play"}]
+    raise ExerciseError(f"{defn.id}: no step where {name}'s reagent bonds to one of two candidates")
 
 
 def _side(graph: set[frozenset[int]], start: int, cut: int) -> set[int]:

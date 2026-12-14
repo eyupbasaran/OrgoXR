@@ -64,11 +64,18 @@ def orient(positions, centre: int, away: int, view, tolerance: float = 25.0) -> 
     return Verdict(measured <= tolerance, measured)
 
 
-def dihedral(positions, quad, target: float, tolerance: float) -> Verdict:
-    """VAL-DIHEDRAL: the dihedral `quad` (a, b, c, d) lies within `tolerance` degrees of `target`.
-    The measured value is the dihedral itself, in (−180, 180]."""
+def dihedral(positions, quad, target: float, tolerance: float, absolute: bool = False) -> Verdict:
+    """VAL-DIHEDRAL: the dihedral `quad` (a, b, c, d) lies within `tolerance` degrees of `target`, or, when
+    `absolute`, of ±`target` (gauche either way round). The measured value is the dihedral itself, in
+    (−180, 180]."""
     measured = round(dihedral_angle(positions, *quad), DIGITS)
-    return Verdict(off(measured, target) <= tolerance, measured)
+    return Verdict(off(abs(measured) if absolute else measured, target) <= tolerance, measured)
+
+
+def rank(answer, key) -> Verdict:
+    """VAL-RANK: the items in the key's order. The measured value is how many sit in their place."""
+    placed = sum(a == k for a, k in zip(answer, key))
+    return Verdict(list(answer) == list(key), float(placed))
 
 
 def turn(positions, axis, atoms, degrees: float) -> np.ndarray:

@@ -267,7 +267,8 @@
       "properties": {
         "id": { "type": "string", "pattern": "^EX-" },
         "template": { "enum": ["ORI", "LAB", "SUP", "MOD", "CON", "ARR", "APP", "PRD", "RNK", "PRO"] },
-        "step": { "type": "string" }
+        "step": { "type": "string" },
+        "then": { "const": "play", "description": "Play the step once the exercise is answered" }
       },
       "oneOf": [
         {
@@ -304,9 +305,28 @@
                 "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 1 },
                 "start": { "type": "number" }
               }
-            }
+            },
+            "absolute": { "type": "boolean", "description": "The target holds either way round (±target)" }
           },
           "required": ["dihedral", "target", "tolerance", "turn"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-RANK" },
+            "centre": { "$ref": "#/$defs/index" },
+            "answer": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 2, "description": "The items in order, highest first" }
+          },
+          "required": ["answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-CHOICE" },
+            "options": { "type": "array", "minItems": 2, "items": { "type": ["string", "integer"] }, "description": "Words, or atom rows to pick among" },
+            "answer": { "type": ["string", "integer"] },
+            "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+            "condition": { "enum": ["acid", "base"] }
+          },
+          "required": ["options", "answer"]
         }
       ]
     }

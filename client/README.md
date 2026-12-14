@@ -42,6 +42,9 @@ npm --prefix client run typecheck
 **Exercises.** A lesson with exercises has an **Exercise** button on its panel; the exercise panel then takes the panel's place until **Exit** or **Done**. Each task follows one loop: commit an answer and press **Check** (or R/S), ask for a **Hint** (two levels), retry; after the third wrong answer the answer is shown.
 
 - **Stereochemistry (EX-S02, EX-S01).** One isomer at a time, turning about the highlighted stereocentre: turn it so the lowest-priority group points away from you (by hand, or by dragging on the desktop), then call the centre R or S. The priorities are numbered afterwards, or with the second hint. **Next** goes on to the next stereocentre, then the next isomer.
+- **Rank (EX-S03).** Between the two, pick the four groups from the highest priority to the lowest; the molecule turns so all four are in sight.
+- **Butane (EX-C01, EX-C02).** Turn the front carbon to anti, or to gauche, with the dial.
+- **Predictions (EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO, EX-R7-REGIO).** R or S for the SN2 product, E or Z for the alkene, or pick the carbon the reagent bonds to (click it, or press on it with the trigger or a pinch); then the step plays.
 - **E2 (EX-R3-ANTI).** The front carbon starts gauche: turn it with the dial (or ← and → on the desktop) until the C–Br bond is anti-periplanar to the C–H the base pulls on. **Newman view** looks down the C–C bond. Once it passes, the atoms turn on to the computed start and the elimination plays.
 - Every check, hint and shown answer is kept in the browser's local storage, with no personal data.
 

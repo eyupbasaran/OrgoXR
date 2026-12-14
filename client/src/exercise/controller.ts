@@ -5,11 +5,14 @@
 // - Orient (EX-S02): the molecule turns about its stereocentre, by hand or by mouse; the check measures the
 //   angle between the bond to the lowest priority and the direction the student looks in.
 // - Label (EX-S01): R and S buttons; afterwards the priorities are numbered by the atoms, with the label.
-// - Set the conformation (EX-R3-ANTI): the dial (or ← →) turns the front carbon's atoms about the C–C bond,
-//   from the gauche start the compiler chose; Newman view looks down that bond. Once the dihedral passes,
-//   the atoms turn on to the step's first frame and the elimination plays from there.
+// - Rank (EX-S03): pick the four groups on the stereocentre in priority order, by hand or by mouse.
+// - Set the conformation (EX-R3-ANTI, EX-C01, EX-C02): the dial (or ← →) turns the front carbon's atoms about
+//   the C–C bond, from the start the compiler chose; Newman view looks down that bond. Once the E2's dihedral
+//   passes, the atoms turn on to the step's first frame and the elimination plays from there.
+// - Predict (EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO, EX-R7-REGIO): R/S or E/Z buttons, or pick one of the
+//   highlighted atoms; then the step plays, so the prediction meets the computed path.
 import {
-  Group, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Camera, type Object3D,
+  Group, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Camera, type Object3D, type Raycaster,
 } from 'three';
 import type { Lesson, Step } from '../lesson/package';
 import type { LessonTimeline } from '../lesson/timeline';
@@ -20,7 +23,7 @@ import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
 import { ExercisePanel, type ExerciseView } from './panel';
 import { Run, exercisesOf, type Exercise, type Outcome, type Task } from './session';
-import { cip, dihedral, orient, turn } from './validators';
+import { choice, cip, dihedral, dihedralAngle, orient, rank, turn, type Verdict } from './validators';
 
 export interface ExerciseScene {
   lesson: Lesson;
@@ -35,16 +38,19 @@ export interface ExerciseScene {
   scale: number; // m per Å for an exercise
   setMouse: (exercise: boolean) => void; // the desktop's mouse: turn the molecule (true) or orbit (false)
   footer: HTMLElement | null; // the desktop's playback controls
+  buzz?: (intensity: number, milliseconds: number) => void; // a haptic pulse, for a right answer
 }
 
 const SPIN_TIME = 0.6; // s, for the molecule to turn to a view
 const TWIST_TIME = 0.6; // s, for the atoms to turn to the step's first frame
-const PAUSE = 1.2; // s on the solved conformation before the elimination plays
+const PAUSE = 1.2; // s on the answer before the step plays
 const STEP = 5; // degrees per arrow key
 // Where an orient task turns the bond to the lowest priority at the start, in the camera's frame (+z towards
 // the student): towards them and to one side, so it must be turned away. One per exercise, in turn.
 const STARTS = [new Vector3(-0.55, 0.45, 0.7), new Vector3(0.6, -0.35, 0.7), new Vector3(0.25, 0.75, 0.6)];
 const FAR_ENOUGH = 70; // degrees: a bond already this far from pointing away is left where it is
+const SIDEWAYS = new Vector3(0.85, 0.35, 0.25); // in the camera's frame: where a rank task turns the lowest priority
+const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
 type Animation = { kind: 'spin'; from: Quaternion; to: Quaternion; t: number }
   | { kind: 'twist'; from: number; to: number; t: number; then: Animation | null }
@@ -91,6 +97,30 @@ export class ExerciseController {
     }
     if (action.kind === 'ex' && !held) this.press(action.name);
     return action.kind === 'ex';
+  }
+
+  /** Pick an atom (a pick or rank task) where the ray meets the molecule; false when nothing was to pick, so
+   * the press goes on to grab the molecule. */
+  pick(ray: Raycaster): boolean {
+    const run = this.run;
+    if (!run || run.outcome !== 'open' || this.animation) return false;
+    const task = run.task;
+    if (task.kind !== 'pick' && task.kind !== 'rank') return false;
+    const atom = this.scene.views[this.step].atoms.atomAt(ray);
+    if (atom === null) return false;
+    if (task.kind === 'pick') {
+      if (task.key.options.includes(atom)) this.answer(choice(atom, task.key.answer));
+      return true;
+    }
+    if (!task.key.answer.includes(atom) || run.picked.includes(atom)) return true;
+    run.picked.push(atom);
+    if (run.picked.length === task.key.answer.length) {
+      this.answer(rank(run.picked, task.key.answer));
+      if (run.outcome === 'open') run.picked = [];
+    }
+    this.marksFor();
+    this.refresh();
+    return true;
   }
 
   /** Per frame; false when no exercise runs. */
@@ -181,6 +211,15 @@ export class ExerciseController {
     if (task.kind === 'twist') this.setTwist(0);
     this.pivot(task);
     if (task.kind === 'orient' && this.awayAngle(task) < FAR_ENOUGH) this.spinTo(this.bond(task), this.startDirection(), true);
+    if (task.kind === 'rank') { // every group in sight, the lowest priority off to one side
+      const lowest = this.towards(task.key.centre, task.key.answer[task.key.answer.length - 1]);
+      const angle = degrees(lowest.angleTo(this.look(task.key.centre)));
+      if (angle < 60 || angle > 150) this.spinTo(lowest, SIDEWAYS.clone().normalize().applyQuaternion(this.cameraTurn()));
+    }
+    if (task.kind === 'label' && this.scene.timeline === null) { // read with the lowest priority away, as the orient task left it
+      const lowest = this.towards(task.key.centre, task.key.priorities[3]);
+      if (degrees(lowest.angleTo(this.look(task.key.centre))) > 25) this.spinTo(lowest, this.look(task.key.centre));
+    }
     this.marksFor();
     this.refresh();
   }
@@ -206,21 +245,49 @@ export class ExerciseController {
       else this.begin((this.current + 1) % this.exercises.length);
       return;
     }
+    if (name === 'clear' && task.kind === 'rank') {
+      run.picked = [];
+      this.marksFor();
+      return this.refresh();
+    }
     if (this.animation || run.outcome !== 'open') return;
-    if (task.kind === 'label' ? name !== 'R' && name !== 'S' : name !== 'check') return;
-    const verdict = task.kind === 'orient' ? this.measureOrient(task)
-      : task.kind === 'label' ? cip(name, task.key.answer)
-        : dihedral(this.positions, task.key.dihedral, task.key.target, task.key.tolerance);
+    if (task.kind === 'label' && (name === 'R' || name === 'S')) return this.answer(cip(name, task.key.answer));
+    if (task.kind === 'choice' && task.key.options.includes(name)) return this.answer(choice(name, task.key.answer));
+    if (task.kind === 'orient' && name === 'check') return this.answer(this.measureOrient(task));
+    if (task.kind === 'twist' && name === 'check') {
+      return this.answer(dihedral(this.positions, task.key.dihedral, task.key.target, task.key.tolerance, task.key.absolute));
+    }
+  }
+
+  /** Record a checked answer, and show or play what follows it. */
+  private answer(verdict: Verdict): void {
+    const run = this.run!;
+    const task = run.task;
     run.check(verdict);
     this.log('check', verdict.passed, verdict.measured);
+    if (verdict.passed) this.scene.buzz?.(0.6, 80);
     const outcome = run.outcome as Outcome; // check() has moved it on from open
     if (outcome === 'shown') {
       this.log('shown', null, null);
       if (task.kind === 'orient') this.spinTo(this.bond(task), this.viewDirection(task));
+      if (task.kind === 'twist' && task.key.then !== 'play') this.twistTo(task);
     }
-    if (outcome !== 'open' && task.kind === 'twist') this.solveTwist();
+    if (outcome !== 'open' && task.key.then === 'play') {
+      if (task.kind === 'twist') this.solveTwist();
+      else this.animation = { kind: 'pause', t: 0, then: () => this.end(true) };
+    }
     this.marksFor();
     this.refresh();
+  }
+
+  /** Turn the atoms until the dihedral meets the task's target (the nearest ± target when either way round). */
+  private twistTo(task: Extract<Task, { kind: 'twist' }>): void {
+    const { dihedral: quad, target, absolute, turn: { axis, atoms, start } } = task.key;
+    const now = dihedralAngle(this.positions, ...quad);
+    const ahead = dihedralAngle(turn(this.base, axis, atoms, start + this.twist + 1), ...quad);
+    const sense = Math.sign(shortest(0, ahead - now)) || 1;
+    const goal = absolute && now < 0 ? -target : target;
+    this.animation = { kind: 'twist', from: this.twist, to: this.twist + shortest(0, goal - now) * sense, t: 0, then: null };
   }
 
   /** Turn on to the step's first frame, hold a moment, then play the step. */
@@ -241,10 +308,13 @@ export class ExerciseController {
     const buttons: ExerciseView['buttons'] = [];
     if (run.outcome === 'open') {
       if (task.kind === 'label') buttons.push({ name: 'R', label: 'R' }, { name: 'S', label: 'S' });
-      else buttons.push({ name: 'check', label: 'Check' });
+      else if (task.kind === 'choice') buttons.push(...task.key.options.map((option) => ({ name: String(option), label: String(option) })));
+      else if (task.kind === 'rank') {
+        if (run.picked.length) buttons.push({ name: 'clear', label: 'Start again' });
+      } else if (task.kind !== 'pick') buttons.push({ name: 'check', label: 'Check' });
       if (run.hints < 2) buttons.push({ name: 'hint', label: run.hints ? 'Another hint' : 'Hint' });
       if (task.kind === 'twist') buttons.push({ name: 'newman', label: 'Newman view' });
-    } else if (task.kind !== 'twist') {
+    } else if (task.key.then !== 'play') {
       const more = !run.last || this.exercises.length > 1;
       if (more) buttons.push({ name: 'next', label: run.last ? 'Next exercise' : 'Next' });
     }
@@ -274,11 +344,14 @@ export class ExerciseController {
     this.panel.setDial(0.5 + shortest(0, this.twist) / 360);
   }
 
-  /** The atom an exercise turns about sits at the spin's centre: the stereocentre, or the middle of the bond. */
+  /** What an exercise turns about sits at the spin's centre: the stereocentre, the middle of the bond, or the
+   * middle of the atoms to pick among. */
   private pivot(task: Task): void {
-    const local = task.kind === 'twist'
-      ? this.local(task.key.turn.axis[0]).add(this.local(task.key.turn.axis[1])).multiplyScalar(0.5)
-      : this.local(task.key.centre);
+    const middle = (rows: number[]) => rows.reduce((sum, row) => sum.add(this.local(row)), new Vector3())
+      .multiplyScalar(1 / rows.length);
+    const local = task.kind === 'twist' ? middle(task.key.turn.axis)
+      : task.kind === 'pick' ? middle(task.key.options as number[])
+        : task.kind === 'choice' ? middle(task.key.atoms ?? [0]) : this.local(task.key.centre);
     this.scene.molecule.position.copy(local.applyQuaternion(this.scene.molecule.quaternion).negate());
   }
 
@@ -297,15 +370,27 @@ export class ExerciseController {
 
   /** The bond to the lowest priority, in the world, from the centre. */
   private bond(task: Task): Vector3 {
-    if (task.kind === 'twist') throw new Error('no bond to turn');
-    const key = task.key;
-    const away = key.validator === 'VAL-ORIENT' ? key.away : key.validator === 'VAL-CIP' ? key.priorities[3] : 0;
-    return this.world(away).sub(this.world(key.centre));
+    if (task.kind !== 'orient') throw new Error('only an orient task turns a bond away');
+    return this.world(task.key.away).sub(this.world(task.key.centre));
   }
 
   private viewDirection(task: Task): Vector3 {
-    const centre = task.kind === 'twist' ? this.world(task.key.turn.axis[0]) : this.world(task.key.centre);
-    return centre.sub(this.eye());
+    if (task.kind !== 'orient') throw new Error('only an orient task looks along a bond');
+    return this.look(task.key.centre);
+  }
+
+  /** The direction from the eye to atom `row`, in the world. */
+  private look(row: number): Vector3 {
+    return this.world(row).sub(this.eye());
+  }
+
+  /** The bond from atom `from` to atom `to`, in the world. */
+  private towards(from: number, to: number): Vector3 {
+    return this.world(to).sub(this.world(from));
+  }
+
+  private cameraTurn(): Quaternion {
+    return this.scene.camera().getWorldQuaternion(new Quaternion());
   }
 
   private awayAngle(task: Task): number {
@@ -377,16 +462,26 @@ export class ExerciseController {
       this.marks.add(sprite);
       return sprite;
     };
+    const still = this.scene.timeline === null; // a stereochemistry lesson: the priorities are of what is shown
     if (task.kind === 'twist') {
       halo(task.key.dihedral[0]);
       halo(task.key.dihedral[3]);
+    } else if (task.kind === 'pick') {
+      for (const option of task.key.options as number[]) halo(option);
+      if (run.outcome !== 'open') tag(task.key.answer as number, '✓', 0.5);
+    } else if (task.kind === 'choice') {
+      for (const atom of task.key.atoms ?? []) halo(atom);
     } else {
       halo(task.key.centre);
       if (task.kind === 'orient' && run.hints >= 2) halo(task.key.away);
-      if (task.kind === 'label' && (run.hints >= 2 || run.outcome !== 'open')) {
+      if (task.kind === 'rank') {
+        const shown = run.outcome !== 'open' ? task.key.answer : run.picked;
+        shown.forEach((row, k) => tag(row, String(k + 1), 0.46));
+      }
+      if (task.kind === 'label' && still && (run.hints >= 2 || run.outcome !== 'open')) {
         task.key.priorities.forEach((row, k) => tag(row, String(k + 1), 0.46));
       }
-      if (task.kind === 'label' && run.outcome !== 'open') {
+      if (task.kind === 'label' && still && run.outcome !== 'open') {
         tag(task.key.centre, task.key.answer, 0.62).center.set(1.15, -0.15); // up and to the left, clear of 4
       }
     }

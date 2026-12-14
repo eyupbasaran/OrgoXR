@@ -197,7 +197,18 @@
       "dihedral": [5, 2, 1, 4],
       "target": 180.0,
       "tolerance": 20.0,
-      "turn": {"axis": [1, 2], "atoms": [0, 4, 9, 10, 11, 12], "start": -123.1}
+      "turn": {"axis": [1, 2], "atoms": [0, 4, 9, 10, 11, 12], "start": -123.1},
+      "then": "play"
+    },
+    {
+      "id": "EX-R3-PRODUCT",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "options": ["E", "Z"],
+      "answer": "Z",
+      "atoms": [2, 1],
+      "then": "play"
     }
   ]
 }
