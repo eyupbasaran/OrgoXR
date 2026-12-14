@@ -318,6 +318,12 @@ Each built at the first try, with no pipeline change:
   - Synchronous (both 2.29 Å, −397.9 cm⁻¹), 8.3 kcal/mol above the complex. Butadiene's is 6.7 from its s-cis complex, 8.8 with the 2.1 it costs to turn s-cis (`c1g`): GFN2-xTB puts the locked diene ahead by only 0.5, where experiment has it several kcal/mol faster.
 - **R6, cyclohexa-1,3-diene + ethylene** (`r6q-cyclohexadiene-ethylene.yaml`) → bicyclo[2.2.2]oct-2-ene, gas phase.
   - Also locked s-cis, but its ends sit farther apart and the CH₂CH₂ bridge must swing aside: 10.9 kcal/mol above the complex against cyclopentadiene's 8.3 (−386.9 cm⁻¹, both C···C 2.33 Å). It reacts far more slowly, as measured.
+- **R6, the diene series** (`r6s-dimethylbutadiene.yaml`, `r6t-furan-ethylene.yaml`), each + ethylene, gas phase, beside butadiene (`r6c`), cyclopentadiene (`r6p`) and cyclohexadiene (`r6q`).
+  - 2,3-Dimethylbutadiene: 6.5 kcal/mol from the complex against butadiene's 6.7, a small step the right way for an electron-rich diene. TS −394.8 cm⁻¹.
+  - Furan: 11.9 against cyclopentadiene's 8.3, and its adduct lies only 25 below the reactants where norbornene lies 50: the aromaticity furan gives up. TS −494.6 cm⁻¹.
+  - Thiophene was tried too; RDKit cannot embed its adduct.
+- **R6, a hetero-Diels–Alder with the oxygen in the diene** (`r6v-oxa-diels-alder.yaml`): acrolein + ethylene → 3,4-dihydro-2H-pyran, gas phase.
+  - The carbonyl oxygen becomes the ring oxygen. TS −328.0 cm⁻¹ (O···C and C···C both 2.24 Å), 5.2 kcal/mol above the complex.
 - **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
   - The reference for the 2-methoxybutadiene lesson: 5.7 kcal/mol from the complex here, 5.0 with the methoxy, a small step the right way. Asynchronous: C···C 2.15 and 2.62 Å, −358.3 cm⁻¹.
 - **R1, neighbouring-group participation** (`r1y-episulfonium.yaml`, `r1z-aziridinium.yaml`): a sulfur and a nitrogen mustard, water.
@@ -374,6 +380,9 @@ Each built at the first try, with no pipeline change:
   - *Strain-promoted click* (methyl azide + cyclooctyne). RDKit cannot embed cyclooctyne.
   - *The parent Cope, chair against boat* (hexa-1,5-diene, from named folds). The boat fold gives a boat TS that passes every gate (18.6 kcal/mol), but the chair fold's scan has no maximum, so the pair cannot be shown, and a boat alone would teach the wrong TS.
   - *Anthracene + ethylene* (the central ring as the diene). The definitions' Kekulé structures are RDKit's, and for the benzo ring the reaction does not touch it picks different double bonds in anthracene and in the adduct, so the arrows cannot account for every bond order. Building it needs the arrow check to accept a Kekulé change in a ring that stays aromatic.
+  - *SN2 on a sulfonate ester* (iodide + methyl mesylate, acetone). It passes every gate, but GFN2-xTB gives a barrier of 22.9 kcal/mol and products 4.2 above the reactants, far worse than bromide (8.9, and 3.9 below, in the Finkelstein lesson), where a mesylate leaves about as well as a bromide. A lesson would teach the wrong thing, so it is not built.
+  - *SN2 with an acetylide* (+ bromomethane, THF). The scan of the forming C–C bond has no maximum.
+  - *Aza-Claisen* (N-allylethenamine → pent-4-enimine). The first build found a TS 20.3 kcal/mol up (Claisen: 18.4) leading to the E imine. Named with its N–H mapped, it found a different TS, 34.9 up, leading to Z. Two inconsistent paths, so it is not built.
   - *SN2 on a protonated alcohol and a protonated ether* (bromide + methyloxonium, iodide + dimethyloxonium, water). Neither scan of the forming bond has a maximum.
   - *[2,3]-Rearrangement of a sulfonium ylide* and *SN2 at a benzylic carbon* (benzyl bromide + hydroxide). In both the IRC from the TS found does not run between the two intermediates.
   - *Corey–Chaykovsky epoxidation* (dimethylsulfonium methylide + formaldehyde, DMSO). The addition scan passes, but the IRC of the ring closure from the betaine does not run between the two intermediates.

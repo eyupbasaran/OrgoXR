@@ -38,7 +38,7 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "c1e-dimethylbiphenyl", "r1w-enolate-c-alkylation", "r1x-enolate-o-alkylation",
            "r1y-episulfonium", "r1z-aziridinium", "c1g-butadiene", "c1h-ester", "r3o-sulfoxide-elimination",
            "r1aa-oxetane-closure", "r6n-imda", "r1ae-pyrrolidinium", "r6p-cyclopentadiene-ethylene",
-           "r6q-cyclohexadiene-ethylene"]
+           "r6q-cyclohexadiene-ethylene", "r6s-dimethylbutadiene", "r6t-furan-ethylene", "r6v-oxa-diels-alder"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -506,6 +506,9 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1ae-pyrrolidinium", [(5, 4)], [(4, 6)]),  # the five-membered ring closed, the bromide gone
     ("r6p-cyclopentadiene-ethylene", [(1, 6), (4, 7)], [(1, 7), (4, 6)]),  # norbornene
     ("r6q-cyclohexadiene-ethylene", [(1, 7), (4, 8)], [(1, 8), (4, 7)]),  # bicyclo[2.2.2]octene
+    ("r6s-dimethylbutadiene", [(1, 5), (4, 6)], [(1, 6), (4, 5)]),
+    ("r6t-furan-ethylene", [(1, 6), (4, 7)], [(1, 7), (4, 6)]),  # the oxanorbornene
+    ("r6v-oxa-diels-alder", [(1, 5), (4, 6)], [(1, 6), (4, 5)]),  # the dihydropyran: O1-C5 and C4-C6
     ("r3o-sulfoxide-elimination", [(5, 7)], [(2, 3)]),  # syn: the oxide's oxygen took H7 (1.96 A from C1 still), C-S broken
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
