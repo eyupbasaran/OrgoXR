@@ -306,6 +306,8 @@ Each built at the first try, with no pipeline change:
 - **R1, ring size in an SN2 within one molecule** (`r1s-thf-closure.yaml`): 4-bromobutan-1-olate → tetrahydrofuran + bromide, water.
   - Five-membered (5-exo-tet), beside the epoxide closure (three-membered). The chain is named folded so the oxygen reaches the back of the C–Br bond; two different folds gave the same TS.
   - TS −404.3 cm⁻¹ (O···C 2.25, C···Br 2.18 Å), 4.8 kcal/mol above the folded chain, against 6.2 for the epoxide: the five-membered ring closes faster, as the textbook says.
+- **R1, a four-membered ring closure** (`r1aa-oxetane-closure.yaml`): 3-bromopropan-1-olate → oxetane + bromide, water.
+  - TS −525.6 cm⁻¹ (O···C 2.07, C···Br 2.22 Å), 10.6 kcal/mol above the folded chain; two folds gave the same TS. With the others, the barriers run 4.8 (five), 6.2 (three), 6.6 (six), 10.6 (four): the textbook's order of ring-closure rates, 5 > 3 > 6 > 4.
 - **R1, a six-membered ring closure** (`r1t-thp-closure.yaml`): 5-bromopentan-1-olate → tetrahydropyran + bromide, water.
   - It completes the ring-size series with the epoxide and tetrahydrofuran closures. Barriers from the folded chains: 4.8 (five), 6.2 (three), 6.6 kcal/mol (six), so five closes fastest. Two folds gave the same TS, −384.9 cm⁻¹.
 - **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
@@ -329,6 +331,9 @@ Each built at the first try, with no pipeline change:
 - **R8, keto–enol tautomerization with one water** (`r8d-enolization.yaml`): acetaldehyde + water → vinyl alcohol + water, gas phase.
   - Two protons move at once through a six-membered ring: H from C1 to the water, the water's H to the carbonyl O. TS −1828.1 cm⁻¹, 37.1 kcal/mol above the complex, which is why the textbook calls on acid or base catalysis.
   - The product complex could not be placed and is left out of the report (the build's rule from #64).
+- **R3, a sulfoxide elimination** (`r3o-sulfoxide-elimination.yaml`): ethyl methyl sulfoxide → ethylene + methanesulfenic acid, gas phase.
+  - Syn through a five-membered ring, like the Cope elimination. TS −809.5 cm⁻¹, 32.3 kcal/mol, against the amine oxide's 22.3: sulfoxides need more heat, as measured. The sulfur is a stereocentre; the lesson follows (S).
+  - A selenoxide was computed too (25.4 kcal/mol, TS −1127.7 cm⁻¹). It eliminates at room temperature, below the amine oxide, but GFN2-xTB puts it 3 kcal/mol above, so it is not shown.
 - **R3, the Hofmann elimination** (`r3i-hofmann-elimination.yaml`): ethyltrimethylammonium + hydroxide → ethylene + trimethylamine + water.
   - An E2 with a neutral leaving group, anti-periplanar. TS −1191.8 cm⁻¹ (after the refinement of a soft methyl rotation), 16.7 kcal/mol above the complex.
 - **R3, the Hofmann rule: the leaving group turns the regiochemistry** (`r3j-ammonium-zaitsev.yaml`, `r3k-ammonium-hofmann.yaml`): (2-methylbutan-2-yl)trimethylammonium + ethoxide, ethanol.
@@ -359,6 +364,9 @@ Each built at the first try, with no pipeline change:
   - *Cheletropic addition of SO₂ to butadiene* (to 3-sulfolene). The TS is found once SO₂'s sulfur is stacked over the diene's ends, but its mode overlaps the two forming bonds at 0.462, under gate 2's 0.5. It is also only 1.35 kcal/mol above the complex, which experiment does not support (the addition needs heating). Not built, and the stacking for a shared atom was not kept.
   - *E2 with a bulky base* (2-bromo-2-methylbutane + tert-butoxide, as a Zaitsev/Hofmann pair beside the ethoxide pair). The Hofmann TS comes out 0.39 kcal/mol above the Zaitsev TS, about as with ethoxide (0.36), so GFN2-xTB does not reproduce the bulky base's Hofmann preference. A pair that showed no change would teach the wrong thing, so it is not built.
   - *Strain-promoted click* (methyl azide + cyclooctyne). RDKit cannot embed cyclooctyne.
+  - *The parent Cope, chair against boat* (hexa-1,5-diene, from named folds). The boat fold gives a boat TS that passes every gate (18.6 kcal/mol), but the chair fold's scan has no maximum, so the pair cannot be shown, and a boat alone would teach the wrong TS.
+  - *[2,3]-Rearrangement of a sulfonium ylide* and *SN2 at a benzylic carbon* (benzyl bromide + hydroxide). In both the IRC from the TS found does not run between the two intermediates.
+  - *Corey–Chaykovsky epoxidation* (dimethylsulfonium methylide + formaldehyde, DMSO). The addition scan passes, but the IRC of the ring closure from the betaine does not run between the two intermediates.
   - *Torquoselectivity* (3-methylcyclobutene, the methyl turned outward or inward). From either definition the search finds the same TS (−667.9 cm⁻¹, 41.2 kcal/mol), which turns the methyl outward to the E diene; the inward TS is not found, so there is no comparison to show and nothing beyond the trans lesson.
   - *SN2 next to a carbonyl* (chloroacetone + iodide, acetone, against 1-chloropropane). The chloroacetone scan has no maximum, so the pair could not be built; 1-chloropropane alone passes (17.7 kcal/mol) but repeats the Finkelstein lesson.
   - *[2,3]-Wittig rearrangement* (the carbanion of allyl methyl ether, THF). The IRC from the TS found does not end at both intermediates.
@@ -405,6 +413,9 @@ Each built at the first try, with no pipeline change:
   - *An amide C–N bond* (`c1c-amide.yaml`): N-methylacetamide, trans → cis. The lone pair's overlap with C=O makes the barrier 19.9 kcal/mol (experiment 18–21), against ethane's 2.6. Cis lies only 0.6 above trans at GFN2-xTB (experiment about 2.5). The TS (−194.5 cm⁻¹) has the nitrogen pyramidal; the scan to it snaps once, 15 kcal/mol down, which is why the path is the IRC.
   - *Biphenyl* (`c1d-biphenyl.yaml`): twisted +42° → planar → −42°. TS −88.6 cm⁻¹, 2.7 kcal/mol (experiment about 1.5–2; the twist about 44°).
   - *2,2'-Dimethylbiphenyl* (`c1e-dimethylbiphenyl.yaml`): twisted 96° → planar, methyls passing hydrogens → −96°. TS −105.5 cm⁻¹, 19.8 kcal/mol (experiment about 18): the hindered rotation behind atropisomers.
+  - *Butadiene* (`c1g-butadiene.yaml`): s-trans → s-cis, the shape a Diels–Alder diene must take. s-cis lies 2.1 kcal/mol up, twisted only 18° (about 35° measured); the TS at 96° lies 5.4 up (experiment: about 3 and 6). TS −161.3 cm⁻¹.
+  - *An ester C–O bond* (`c1h-ester.yaml`): methyl formate, Z → E. E lies 5.3 kcal/mol up and the TS 16.1 (experiment: about 4.8 and 13). TS −308.8 cm⁻¹. Why lactones, forced E, react faster.
+  - *Tried, not built:* the gauche effect in 1,2-difluoroethane. GFN2-xTB puts gauche 0.94 kcal/mol above anti, where it lies about 0.8 below.
   - *Tried, not built:* ammonia's inversion. The definitions name conformers by dihedrals along bonds, and an inversion is no rotation about a bond.
 - **Both.** The conformers are named in the definition by dihedrals. The build takes, of 30 ETKDG embeddings, the one closest to those values and minimizes it. When none comes within 30°, as for a cis amide (ETKDG embeds every amide trans), the closest is first turned rigidly to the named values about each b–c bond not in a ring. (A reaction step's named conformer is not turned: one that is no minimum is held, as for the 6π closure.) Each IRC must end, minimized, at the conformers the step joins, or the build fails. The energy panel names the conformers instead of reactants, I and products. Exercises are not built yet.
 - **Exercises.** EX-C01 to EX-C05 ([exercise catalog](07-exercise-catalog.md)).

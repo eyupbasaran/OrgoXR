@@ -36,7 +36,8 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r1t-thp-closure", "r6m-da-acrylonitrile", "r10f-8pi", "r9l-carbonyl-ene",
            "r9m-meisenheimer", "c1b-ethane", "c1c-amide", "c1d-biphenyl",
            "c1e-dimethylbiphenyl", "r1w-enolate-c-alkylation", "r1x-enolate-o-alkylation",
-           "r1y-episulfonium", "r1z-aziridinium"]
+           "r1y-episulfonium", "r1z-aziridinium", "c1g-butadiene", "c1h-ester", "r3o-sulfoxide-elimination",
+           "r1aa-oxetane-closure"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -498,6 +499,8 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1x-enolate-o-alkylation", [(3, 4)], [(1, 4)]),  # the methyl on oxygen
     ("r1y-episulfonium", [], [(2, 1)]),  # the chloride gone (S-C, 1.8 A, is past this test's 1.7 A)
     ("r1z-aziridinium", [(4, 2)], [(2, 1)]),  # the three-membered ring closed, the chloride gone
+    ("r1aa-oxetane-closure", [(5, 3)], [(3, 6)]),  # the four-membered ring closed, the bromide gone
+    ("r3o-sulfoxide-elimination", [(5, 7)], [(2, 3)]),  # syn: the oxide's oxygen took H7 (1.96 A from C1 still), C-S broken
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)
