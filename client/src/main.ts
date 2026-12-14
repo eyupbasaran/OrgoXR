@@ -44,6 +44,7 @@ import { IsomerPanel } from './ui/isomerPanel';
 import { SkeletalPanel } from './ui/skeletalPanel';
 import { Overlay } from './ui/overlay';
 import { arSupported, placeInFront, startAR } from './xr/session';
+import { DeskFinder } from './xr/desk';
 
 const LESSON = 'r1-sn2'; // the lesson shown without ?lesson=<id> in the address
 const SCALE = 0.042; // m per Å: SN2 is then about 40 cm across
@@ -200,6 +201,7 @@ async function main(): Promise<void> {
   const tops = topsOf(steps, lesson.elements, new Quaternion(...view), scale); // each atom's highest point in every frame, m
   if (still) for (let k = 0; k < tops.length; k += 2) tops[k] += LABEL_ROOM * scale;
 
+  let desk: DeskFinder | null = null; // finds the real desk in the headset, to set the stage on (FR-I04)
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
     holder.position.copy(HOLDER);
@@ -379,6 +381,7 @@ async function main(): Promise<void> {
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
     pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray),
+    place: (source) => !!desk && desk.place(source, stage, renderer.xr.getCamera().getWorldPosition(new Vector3())),
     twist: { hold: (ray, degrees) => exercises.holdTwist(ray, degrees), to: (degrees) => exercises.turnHeld(degrees),
       release: () => exercises.releaseTwist() }, movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
@@ -405,11 +408,13 @@ async function main(): Promise<void> {
   if (await arSupported()) {
     overlay.offerXR(async () => {
       if (renderer.xr.isPresenting) return;
-      await startAR(renderer, () => {
+      const session = await startAR(renderer, () => {
+        desk = null;
         stage.position.set(0, 0, 0);
         stage.quaternion.identity();
         recenter();
       });
+      desk = new DeskFinder(session, scene);
       placed = false;
     });
   }
@@ -423,6 +428,7 @@ async function main(): Promise<void> {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
+    if (frame && desk) desk.update(frame, renderer.xr.getReferenceSpace()!);
     const exercising = exercises.update(seconds); // an exercise shows its own step, so playback waits
     advanceDisplay(seconds);
     if (annotations) annotations.group.visible = !exercising;

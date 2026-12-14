@@ -28,6 +28,7 @@ export interface Targets {
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
   drop?: (raycaster: Raycaster) => void; // the release of a press pick took (an arrow ends where it is let go)
   aim?: (raycaster: Raycaster) => void; // each frame while that press is held
+  place?: (source: XRInputSource | null) => boolean; // a press nothing else took: set the stage down where it points
   twist?: { // a dihedral task's bond, held by a press on it and turned by rolling the hand about its ray
     hold: (raycaster: Raycaster, degrees: number) => boolean;
     to: (degrees: number) => void;
@@ -176,6 +177,7 @@ export class Pointers {
       return;
     }
     if (raycaster.ray.intersectsSphere(this.targets.reach())) this.startGrab(hand);
+    else if (this.targets.place?.(hand.source)) pulse(hand.source, 0.4, 30); // on the desk (FR-I04)
   }
 
   /** Take up the panel under `hand`'s ray (the raycaster is set from it), if there is one; true if it did. */

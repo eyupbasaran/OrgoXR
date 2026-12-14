@@ -19,7 +19,7 @@ export async function arSupported(): Promise<boolean> {
 export async function startAR(renderer: WebGLRenderer, onEnd: () => void): Promise<XRSession> {
   const session = await navigator.xr!.requestSession('immersive-ar', {
     requiredFeatures: ['local-floor'],
-    optionalFeatures: ['hand-tracking'],
+    optionalFeatures: ['hand-tracking', 'hit-test'], // hit testing sets the stage on the desk (xr/desk.ts)
   });
   renderer.xr.setReferenceSpaceType('local-floor');
   renderer.xr.setFoveation(0.4); // three.js defaults to the maximum, which blurs the panel
