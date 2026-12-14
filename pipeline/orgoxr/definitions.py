@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -92,7 +92,7 @@ def load(path: str | Path) -> ReactionDefinition:
     if errors:
         lines = [f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errors]
         raise DefinitionError(f"{path} does not match the reaction schema:\n  " + "\n  ".join(lines))
-    return _build(raw)
+    return _with_derived_arrows(_build(raw))
 
 
 def sha256(path: str | Path) -> str:
@@ -132,6 +132,34 @@ def _build(raw: dict) -> ReactionDefinition:
         charge=raw["charge"], multiplicity=raw["multiplicity"], intermediates=intermediates,
         steps=tuple(steps), exercises=tuple(raw.get("exercises") or ()),
     )
+
+
+def _with_derived_arrows(defn: ReactionDefinition) -> ReactionDefinition:
+    """A step that changes bonds and writes no arrows gets the arrows its two intermediates imply, when they
+    imply one set (FR-P08, `analysis.arrows.derive`). When they allow several, as a cyclic step does (either
+    way round), the definition must write one; `check` says so."""
+    steps = []
+    for step in defn.steps:
+        if (step.arrows or step.kind not in ("irc", "scan") or step.dihedral
+                or not {step.source, step.target} <= defn.intermediates.keys()):
+            steps.append(step)
+            continue
+        found, orders = _derived(defn, step)
+        if len(found) == 1 and found[0]:
+            step = replace(step, arrows=tuple(arrows.as_arrows(found[0], orders)))
+        steps.append(step)
+    return replace(defn, steps=tuple(steps))
+
+
+def _derived(defn: ReactionDefinition, step: Step) -> tuple[list[frozenset], dict]:
+    """The arrow sets the step's intermediates allow, and the first one's bond orders."""
+    try:
+        before, after = numbered(defn, step.source), numbered(defn, step.target)
+    except Exception:  # a structure check reports what is wrong with the intermediates
+        return [], {}
+    orders = structures.bond_orders(before)
+    return arrows.derive(orders, structures.lone_pairs(before), structures.bond_orders(after),
+                         structures.lone_pairs(after)), orders
 
 
 def _first_h_map(defn: ReactionDefinition) -> int:
@@ -224,6 +252,11 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
                         ("attack_angle", step.attack_angle[:3]), ("dihedral", step.dihedral)):
         if unknown := [n for n in atoms if n not in known]:
             problems.append(f"{where}: hints.{name} uses unknown atoms {unknown}")
+    if not step.arrows and step.kind in ("irc", "scan") and not step.dihedral and before != after and not problems:
+        found, _ = _derived(defn, step)
+        problems.append(f"{where}: writes no arrows, and the intermediates allow "
+                        + (f"{len(found)} sets of them (a cyclic step runs either way round): write one" if found
+                           else "none (an odd number of electrons moves, or a pair would jump between atoms)"))
     sites = [f"{where}, arrow {index}: {p}" for index, arrow in enumerate(step.arrows, 1)
              for p in _check_arrow(arrow, known, before, after)]
     problems.extend(sites)

@@ -125,6 +125,7 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
   [B1.1](../docs/build/spikes/b11-frames.md) turns the S02 path into SN2 frames, and [B2.1](../docs/build/spikes/b21-smoothing.md) smooths them.
 - **2D depiction** (`orgoxr.depiction`): one layout for the whole lesson, the wedges of each intermediate and a base SVG per step ([B2.3](../docs/build/spikes/b23-arrows-depiction.md)).
 - **Exercises** (`orgoxr.exercises`, `orgoxr.validators`): the answer keys of the exercise types a definition lists, written into the manifest: EX-S02 and EX-S01 (orient, then R/S, with the CIP priorities from rule 1a, checked against the 3D label) and EX-R3-ANTI (the anti-periplanar conformation, starting gauche). The validators are the reference for the client's; both pass the golden vectors in [`validators/vectors/`](../validators/vectors/).
+- **Arrows from the structures** (`orgoxr arrows FILE…`, `analysis.arrows.derive`): every arrow set that turns a step's first intermediate into its second, one electron pair per arrow; a definition may leave out arrows its intermediates imply uniquely. Every hand-written set in `content/reactions/` is among the derived ones.
 - **Lesson packages** (`orgoxr.lesson`, `orgoxr.package`, schema v1 draft):
   - `orgoxr package FILE --frames FRAMES.npz` writes `manifest.json` and `lesson.bin` from a step's frames;
   - `orgoxr validate` also checks packages (folders), against the schema and for internal consistency.
