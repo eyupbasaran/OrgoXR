@@ -157,7 +157,7 @@ export class ExerciseController {
     const task = run.task;
     if (task.kind === 'arrows') return this.startArrow(ray);
     if (task.kind !== 'pick' && task.kind !== 'rank' && task.kind !== 'swap') return false;
-    const atom = this.scene.views[this.step].atoms.atomAt(ray);
+    const atom = this.scene.views[this.step].atoms.atomNear(ray);
     if (atom === null) return false;
     if (task.kind === 'swap') {
       const { groups, centre } = task.key;
@@ -249,7 +249,7 @@ export class ExerciseController {
   private siteAt(ray: Raycaster): ArrowSiteKey | null {
     const view = this.scene.views[this.step].atoms;
     const bond = view.bondAt(ray);
-    const atom = bond ? null : view.atomAt(ray);
+    const atom = bond ? null : view.atomNear(ray);
     if (!bond && atom === null) return null;
     return bond ? ['bond', Math.min(...bond), Math.max(...bond)] : ['lp', atom!];
   }

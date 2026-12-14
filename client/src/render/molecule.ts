@@ -38,6 +38,8 @@ const Y = new Vector3(0, 1, 0);
 const UPRIGHT = new Quaternion();
 const matrix = new Matrix4();
 const hidden = new Matrix4().makeScale(0, 0, 0);
+const PICK_SLACK = 1.6; // an exercise's ray takes an atom it passes within this many radii of (FR-I07)
+const near = new Vector3(); // atomNear's own
 // Scratch vectors. cylinder() owns centre, axis, turn and size; update() never passes them in.
 const centre = new Vector3();
 const axis = new Vector3();
@@ -135,6 +137,29 @@ export class MoleculeView {
     if (!this.group.visible) return null;
     this.atoms.computeBoundingSphere(); // the atoms move, so the bounds from the last frame may miss
     return raycaster.intersectObject(this.atoms, false)[0]?.instanceId ?? null;
+  }
+
+  /** The atom an exercise's ray means: one it meets, or else the one whose sphere, grown PICK_SLACK times, it passes
+   * nearest the middle of, so a small hydrogen is as easy to take as a carbon, for a mouse or a hand's ray (FR-I07). */
+  atomNear(raycaster: Raycaster): number | null {
+    const met = this.atomAt(raycaster);
+    if (met !== null) return met;
+    const world = this.atoms.matrixWorld.getMaxScaleOnAxis();
+    let best: number | null = null;
+    let closest = 1; // of the grown radius
+    for (let i = 0; i < this.vdw.length; i++) {
+      this.atoms.getMatrixAt(i, matrix);
+      const e = matrix.elements;
+      const radius = Math.hypot(e[0], e[1], e[2]) * world;
+      if (radius < 1e-6) continue; // hidden
+      near.setFromMatrixPosition(matrix).applyMatrix4(this.atoms.matrixWorld);
+      const off = raycaster.ray.distanceToPoint(near) / (radius * PICK_SLACK);
+      if (off < closest) {
+        closest = off;
+        best = i;
+      }
+    }
+    return best;
   }
 
   update(positions: Float32Array, frame: number): void {
