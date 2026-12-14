@@ -54,7 +54,7 @@ npm --prefix client run typecheck
 
 **Storyboard.** Add `?storyboard` to a lesson's address (`?lesson=r1-sn2&storyboard`) for its contact sheets, the chemistry reviewer's view (FR-P12): for each step, the approach, 25 %, TS, 75 % and departure drawn by the app's renderer, with the frame, reaction coordinate and energy, and the step's energy profile with those frames marked and each arrow's window shaded. **Save image** keeps a PNG per step.
 
-**View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows, Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
+**View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows (with a lobe on each lone pair an arrow starts from, fading as the arrow draws on), Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
 
 **On the desktop.** Drag to orbit and use the wheel to zoom (during an exercise, dragging turns the molecule instead, and Shift-drag turns it in the screen's plane). Click the panel, or use the bar:
 
