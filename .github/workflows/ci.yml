@@ -47,5 +47,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Validate schemas and run the parity suite
-        run: echo "The pipeline job checks both schemas; golden-vector parity arrives with T4.1.1."
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Install the pipeline package and the client
+        run: |
+          pip install -e "./pipeline[dev]"
+          npm ci --prefix client
+      - name: Run the golden vectors in Python and in TypeScript (validator parity, ADR-08)
+        run: |
+          pytest pipeline/tests/test_validators.py
+          cd client && npx vitest run tests/validators.test.ts
