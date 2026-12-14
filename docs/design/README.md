@@ -137,20 +137,74 @@ The pipeline's modules, by the stage they serve ([reaction pipeline](../build/02
 ```mermaid
 classDiagram
   direction LR
-  class definitions { load(), check(), numbered() }
-  class structures { RDKit helpers: bonds, CIP, E/Z, embedding }
-  class build { build(definition, out) }
-  class paths { complexes, conformers, ts, irc, segments, engine }
-  class animation { align, smooth, timing, view, curves, segments }
-  class analysis_bonds { Wiberg graphs, mismatches }
-  class analysis_arrows { push(), derive(), role(), anchor() }
-  class gates { topology, TS, stereo, sanity, arrows }
-  class lesson { assemble() }
-  class depiction { depict(): 2D layout and SVGs }
-  class exercises { keys(): answer keys }
-  class validators { the reference validators }
-  class package { write(), read(), validate() }
-  class density { compute(), write() }
+  class definitions {
+    load()
+    check()
+    numbered()
+  }
+  class structures {
+    RDKit helpers: bonds
+    CIP
+    E/Z
+    embedding
+  }
+  class build {
+    build(definition, out)
+  }
+  class paths {
+    complexes
+    conformers
+    ts
+    irc
+    segments
+    engine
+  }
+  class animation {
+    align
+    smooth
+    timing
+    view
+    curves
+    segments
+  }
+  class analysis_bonds {
+    Wiberg graphs
+    mismatches
+  }
+  class analysis_arrows {
+    push()
+    derive()
+    role()
+    anchor()
+  }
+  class gates {
+    topology
+    TS
+    stereo
+    sanity
+    arrows
+  }
+  class lesson {
+    assemble()
+  }
+  class depiction {
+    depict(): 2D layout and SVGs
+  }
+  class exercises {
+    keys(): answer keys
+  }
+  class validators {
+    the reference validators
+  }
+  class package {
+    write()
+    read()
+    validate()
+  }
+  class density {
+    compute()
+    write()
+  }
   build --> definitions
   build --> paths
   build --> animation
@@ -181,7 +235,7 @@ sequenceDiagram
   participant Pkg as package
   actor Reviewer
   Author->>CLI: orgoxr validate r1-sn2.yaml
-  CLI->>Defs: load, check (arrows derived where missing; gate 5 bookkeeping)
+  CLI->>Defs: load, check (arrows derived where missing, gate 5 bookkeeping)
   Defs-->>CLI: problems or OK
   Author->>CLI: orgoxr build r1-sn2.yaml
   CLI->>Path: complex, TS search, frequencies, IRC, approach and departure scans
