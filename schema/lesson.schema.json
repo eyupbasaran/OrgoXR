@@ -355,6 +355,34 @@
         },
         {
           "properties": {
+            "validator": { "const": "VAL-POSE" },
+            "pose": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "The target: a quaternion (x, y, z, w) from the molecule's frame to the viewer's (x right, y up, z towards the viewer)" },
+            "tolerance": { "type": "number", "exclusiveMinimum": 0, "description": "Degrees" },
+            "conformation": {
+              "type": "object",
+              "description": "EX-C04: the dihedral to set as well, as a VAL-DIHEDRAL key",
+              "required": ["dihedral", "target", "tolerance", "turn"],
+              "properties": {
+                "dihedral": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4 },
+                "target": { "type": "number" },
+                "tolerance": { "type": "number", "exclusiveMinimum": 0 },
+                "turn": { "type": "object", "required": ["axis", "atoms", "start"], "properties": { "axis": { "$ref": "#/$defs/pair" }, "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" } }, "start": { "type": "number" } } }
+              }
+            },
+            "newman": {
+              "type": "object",
+              "description": "EX-C04's drawing: each group on the front and the back carbon, as [degrees on the page, anticlockwise from the right; label]",
+              "required": ["front", "back"],
+              "properties": {
+                "front": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 } },
+                "back": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 } }
+              }
+            }
+          },
+          "required": ["pose", "tolerance"]
+        },
+        {
+          "properties": {
             "validator": { "const": "VAL-RMSD" },
             "other": { "type": "string", "description": "The step whose isomer is the target, shown beside, turned by `turn`" },
             "turn": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "A quaternion (x, y, z, w), in the molecule's frame" },

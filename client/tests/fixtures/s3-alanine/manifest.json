@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB",
     "solvent": null,
-    "definition_sha256": "4a2559ac0bbca421f01a5ddcb50bf61cd3f135da559ea628efafa9e812329e4f",
+    "definition_sha256": "8403b52d6a2a0e9a259d27db904b44962fdbe95bc6960a24bbed4d04fb9563f4",
     "qualitative_energies": true
   },
   "binary": {
@@ -218,6 +218,22 @@
       "centre": 1,
       "priorities": [2, 3, 0, 9],
       "answer": "R"
+    },
+    {
+      "id": "EX-S08",
+      "template": "ORI",
+      "validator": "VAL-POSE",
+      "step": "s1",
+      "pose": [-0.256947, 0.943632, 0.113642, 0.174991],
+      "tolerance": 20.0
+    },
+    {
+      "id": "EX-S08",
+      "template": "ORI",
+      "validator": "VAL-POSE",
+      "step": "s2",
+      "pose": [-0.113642, 0.174991, 0.256947, 0.943632],
+      "tolerance": 20.0
     },
     {
       "id": "EX-S07",

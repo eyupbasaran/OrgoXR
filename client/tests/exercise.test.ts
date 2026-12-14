@@ -8,6 +8,7 @@ import {
   approach, arrow, axeq, configuration, dihedral, off, profile, rmsd, turn, type Move,
 } from '../src/exercise/validators';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
+import { Quaternion, Vector3 } from 'three';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
 
@@ -30,7 +31,7 @@ describe('exercises of a lesson', () => {
       ['EX-S06 relation s1', 'EX-S06 relation s1', 'EX-S06 relation s2', 'EX-S06 relation s3'],
     ]);
     expect(exercisesOf(fixture('s1-bromobutane')).map((exercise) => exercise.tasks[0].kind))
-      .toEqual(['orient', 'orient', 'swap', 'superpose', 'relation']);
+      .toEqual(['orient', 'orient', 'pose', 'swap', 'superpose', 'relation']);
     expect(exercisesOf(fixture('s9-butene')).map((exercise) => exercise.tasks.map((task) => task.kind)))
       .toEqual([['ez', 'ez'], ['relation']]);
   });
@@ -42,7 +43,7 @@ describe('exercises of a lesson', () => {
       .toEqual(['approach', 'arrows', 'label', 'profile']);
     expect(exercisesOf(fixture('r7a-epoxide-base')).map((exercise) => exercise.tasks[0].kind)).toEqual(['pick', 'arrows']);
     expect(exercisesOf(fixture('c1-butane')).map((exercise) => exercise.tasks[0].kind))
-      .toEqual(['twist', 'twist', 'order', 'profile']);
+      .toEqual(['twist', 'twist', 'order', 'profile', 'newman']);
     expect(exercisesOf(fixture('r9-claisen'))).toEqual([]);
   });
 
@@ -261,13 +262,55 @@ describe('stereochemistry types', () => {
   });
 });
 
+describe('matching a drawing', () => {
+  const seen = (q: number[], v: Vector3) => v.clone().applyQuaternion(new Quaternion(q[0], q[1], q[2], q[3]));
+
+  it('holds each isomer so its wedges point at the viewer and its dashes away', () => {
+    for (const name of ['s1-bromobutane', 's3-alanine', 's7-tartaric-acid', 's8-dimethylcyclohexane', 'v-rs-02']) {
+      const lesson = fixture(name);
+      const tasks = exercisesOf(lesson).flatMap((exercise) => exercise.tasks).filter((task) => task.kind === 'pose');
+      expect(tasks.length).toBe(lesson.steps.length);
+      for (const task of tasks) {
+        if (task.kind !== 'pose') continue;
+        const step = lesson.steps.find((s) => s.manifest.id === task.key.step)!;
+        const at = (row: number) => new Vector3().fromArray(step.positions, 3 * row);
+        for (const { atoms: [a, b], style } of lesson.manifest.depiction_2d!.stereo[step.manifest.from]) {
+          const out = seen(task.key.pose, at(b).sub(at(a))).z; // towards the viewer
+          expect(style === 'wedge' ? out : -out).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('draws butane\'s Newman projection as the key\'s view shows the gauche conformation', () => {
+    const lesson = fixture('c1-butane');
+    const { key } = taskOf(lesson, 'newman');
+    const { dihedral: quad, target, turn: { axis, atoms } } = key.conformation;
+    const base = lesson.steps[0].positions.slice(0, lesson.steps[0].atoms * 3);
+    // turn until the dihedral is the target, then look at it as the key's view holds it
+    const { start } = key.conformation.turn; // where the dihedral is anti; a turn changes it by as much, one way or the other
+    const p = [start + (target - 180), start - (target - 180)].map((by) => turn(base, axis, atoms, by))
+      .find((q) => off(dihedral(q, quad, target, 1).measured!, target) < 1)!;
+    expect(dihedral(p, quad, target, key.conformation.tolerance).passed).toBe(true);
+    const page = (centre: number, row: number) => {
+      const v = seen(key.pose, new Vector3().fromArray(p, 3 * row).sub(new Vector3().fromArray(p, 3 * centre)));
+      return (Math.atan2(v.y, v.x) * 180) / Math.PI;
+    };
+    const [front, back] = axis;
+    expect(off(page(front, quad[0]), key.newman.front.find(([, text]) => text === 'CH₃')![0])).toBeLessThan(1);
+    expect(off(page(back, quad[3]), key.newman.back.find(([, text]) => text === 'CH₃')![0])).toBeLessThan(1);
+    expect(key.newman.back.find(([, text]) => text === 'CH₃')![0]).toBe(-90); // the back methyl straight down
+    expect(seen(key.pose, new Vector3().fromArray(p, 3 * front).sub(new Vector3().fromArray(p, 3 * back))).z).toBeGreaterThan(0);
+  });
+});
+
 describe('practice variants', () => {
   it('gives every generated lesson the stereochemistry exercises of an authored one', () => {
     for (let k = 1; k <= 20; k++) {
       const lesson = fixture(`v-rs-${String(k).padStart(2, '0')}`);
       expect(lesson.manifest.module).toBe('P');
       expect(exercisesOf(lesson).map((exercise) => exercise.tasks.map((task) => task.kind).join(' '))).toEqual([
-        'orient rank label', 'orient rank label', 'swap swap', 'superpose superpose', 'relation',
+        'orient rank label', 'orient rank label', 'pose pose', 'swap swap', 'superpose superpose', 'relation',
       ]);
     }
   });

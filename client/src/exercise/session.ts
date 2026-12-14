@@ -19,6 +19,8 @@ export type LabelKey = Extract<ExerciseKey, { validator: 'VAL-CIP'; centre: numb
 export type BothKey = Extract<ExerciseKey, { validator: 'VAL-CIP'; centres: [number, number] }>;
 export type SwapKey = LabelKey & { groups: number[][] };
 export type SuperposeKey = Extract<ExerciseKey, { validator: 'VAL-RMSD' }>;
+export type PoseKey = Extract<ExerciseKey, { validator: 'VAL-POSE' }>;
+export type NewmanKey = PoseKey & Required<Pick<PoseKey, 'conformation' | 'newman'>>;
 export type TwistKey = Extract<ExerciseKey, { validator: 'VAL-DIHEDRAL' }>;
 export type RankKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { centre: number; answer: number[] };
 export type OrderKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }> & { items: Record<string, number>; answer: string[] };
@@ -34,9 +36,9 @@ export type Task = { kind: 'orient'; key: OrientKey } | { kind: 'label'; key: La
   | { kind: 'arrows'; key: ArrowKey } | { kind: 'order'; key: OrderKey } | { kind: 'ez'; key: EzKey }
   | { kind: 'profile'; key: ProfileKey } | { kind: 'approach'; key: ApproachKey } | { kind: 'chair'; key: ChairKey }
   | { kind: 'both'; key: BothKey } | { kind: 'swap'; key: SwapKey } | { kind: 'superpose'; key: SuperposeKey }
-  | { kind: 'relation'; key: RelationKey };
+  | { kind: 'relation'; key: RelationKey } | { kind: 'pose'; key: PoseKey } | { kind: 'newman'; key: NewmanKey };
 /** Types whose keys, one after another, make one exercise of several tasks, each on its own isomer or pair. */
-const JOINED = new Set(['EX-S04', 'EX-S05', 'EX-S06', 'EX-S07', 'EX-S09']);
+const JOINED = new Set(['EX-S04', 'EX-S05', 'EX-S06', 'EX-S07', 'EX-S08', 'EX-S09']);
 /** The tasks that move along the lesson's frames, by the dial, rather than show one frame. */
 export const ALONG = new Set<Task['kind']>(['profile', 'chair', 'order']);
 
@@ -55,6 +57,7 @@ function taskOf(key: ExerciseKey): Task {
       if ('centres' in key) return { kind: 'both', key };
       return key.groups ? { kind: 'swap', key: key as SwapKey } : { kind: 'label', key };
     case 'VAL-RMSD': return { kind: 'superpose', key };
+    case 'VAL-POSE': return key.conformation && key.newman ? { kind: 'newman', key: key as NewmanKey } : { kind: 'pose', key };
     case 'VAL-DIHEDRAL': return { kind: 'twist', key };
     case 'VAL-RANK': return key.items ? { kind: 'order', key: key as OrderKey } : { kind: 'rank', key: key as RankKey };
     case 'VAL-ARROW': return { kind: 'arrows', key };
@@ -235,6 +238,28 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       passed: `Right: ${said}.`,
       failed: () => 'Not quite. Compare the centres one by one.',
       shown: `They are ${said}.`,
+    };
+  }
+  if (task.kind === 'pose') {
+    return {
+      title: 'Orient',
+      prompt: 'Turn the molecule until it looks like the drawing beside it: wedges towards you, dashes away, plain bonds flat.',
+      hints: ['A wedge points towards you, a dashed wedge away from you; the plain bonds lie in the plane of the page.',
+        'First turn the wedged group towards you, then turn the molecule in the screen\'s plane until the flat bonds match.'],
+      passed: 'Right: this is the view the drawing shows.',
+      failed: (measured) => `Not yet: ${Math.round(measured ?? 0)}° from the drawing's view (${task.key.tolerance}° or less passes).`,
+      shown: 'This is the view the drawing shows.',
+    };
+  }
+  if (task.kind === 'newman') {
+    return {
+      title: 'Set the conformation',
+      prompt: 'Make the 3D model match the Newman projection: turn the front carbon, then look down the C–C bond as drawn.',
+      hints: ['In the projection the front carbon is the point where three bonds meet; the back carbon is the circle.',
+        'Set the angle between the two methyls first, then Newman view, then turn in the screen\'s plane until the back methyl points down.'],
+      passed: 'Right: the conformation and the view both match the drawing.',
+      failed: () => 'Not yet.',
+      shown: 'This is the conformation and the view the drawing shows.',
     };
   }
   if (task.kind === 'ez' && task.key.id === 'EX-S09') {

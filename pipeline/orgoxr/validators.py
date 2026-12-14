@@ -149,6 +149,16 @@ def rmsd(answer, key, tolerance: float = 0.5) -> Verdict:
     return Verdict(measured <= tolerance, measured)
 
 
+def pose(answer, key, tolerance: float = 20.0) -> Verdict:
+    """VAL-POSE: the way the student holds the molecule (`answer`, a quaternion x, y, z, w that takes the molecule's
+    frame to the viewer's: x right, y up, z towards the viewer) lies within `tolerance` degrees of the target
+    (`key`). The measured value is the angle of the turn between them, in [0, 180]; q and −q are the same turn."""
+    a, b = np.asarray(answer, float), np.asarray(key, float)
+    cos = abs(float(a @ b)) / (float(np.linalg.norm(a)) * float(np.linalg.norm(b)))
+    measured = round(float(np.degrees(2.0 * np.arccos(min(1.0, cos)))), DIGITS)
+    return Verdict(measured <= tolerance, measured)
+
+
 def configuration(positions, centre: int, priorities) -> str:
     """R or S, from the 3D positions and the centre's neighbours in priority order: with the lowest priority
     pointing away, 1 → 2 → 3 runs clockwise for R, which is when the triple product of the bonds to 1, 2 and 3

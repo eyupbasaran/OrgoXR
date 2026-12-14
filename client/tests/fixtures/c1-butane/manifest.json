@@ -297,6 +297,24 @@
       "step": "s1",
       "targets": [229],
       "k": 3
+    },
+    {
+      "id": "EX-C04",
+      "template": "CON",
+      "validator": "VAL-POSE",
+      "step": "s1",
+      "pose": [-0.427755, 0.831113, 0.082858, 0.345559],
+      "tolerance": 20.0,
+      "conformation": {
+        "dihedral": [0, 1, 2, 3],
+        "target": 60.0,
+        "tolerance": 15.0,
+        "turn": {"axis": [1, 2], "atoms": [0, 4, 5, 6, 7, 8], "start": -2.4}
+      },
+      "newman": {
+        "front": [[-151.2, "H"], [-30.0, "CH₃"], [91.4, "H"]],
+        "back": [[-90.0, "CH₃"], [31.2, "H"], [148.6, "H"]]
+      }
     }
   ]
 }

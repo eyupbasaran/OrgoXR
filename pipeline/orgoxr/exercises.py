@@ -28,6 +28,15 @@ the client shows.
   through the centre): the centre, its priorities, each group's atoms (by priority), and the label the student
   must make by swapping groups: the other one. One swap, made as the client makes it, must give it.
 - **EX-S09** (label, VAL-EZ): E or Z, for each double bond of each isomer with a label.
+- **EX-S08** (orient, VAL-POSE), for each isomer the lesson's 2D drawing gives wedges: the turn (a quaternion) that
+  takes the molecule's frame to the drawing's (x right, y up, z towards the viewer). It is the best fit (Kabsch,
+  no mirror) of the stereocentres and the drawn atoms bonded to them to the drawing, each wedged atom lifted towards the viewer and each hashed one
+  pushed away. An isomer is left out when a wedge or hash then points the wrong way: its conformer is not the one
+  the drawing shows, so no turn alone matches it (2,3-dibromobutane's chiral pair). A lesson with none stops the build.
+- **EX-C04** (set a conformation, VAL-DIHEDRAL and VAL-POSE), for a lesson that turns a dihedral a–b–c–d: the
+  Newman projection of gauche (+60°) looking down b→c, b in front, d's group straight down; the turn as for
+  EX-C01, from anti; the view (a quaternion) that the drawing shows; and the drawing itself, each group's angle on
+  the page and its label.
 - **EX-R3-ANTI** (set a conformation, VAL-DIHEDRAL), for an E2 step whose definition names the
   anti-periplanar H–Cβ–Cα–LG: the atoms on the Cα side of the Cα–Cβ bond, which the student turns,
   and the turn that starts them gauche (±60°) on the side where they keep farther from the other
@@ -82,7 +91,7 @@ BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-
          "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS", "EX-R2-ARROWS", "EX-R5-ARROWS",
          "EX-R7-ARROWS", "EX-R8-ARROWS", "EX-C03", "EX-C05", "EX-C06", "EX-C07", "EX-R1-PROFILE", "EX-R6-SCIS",
          "EX-R1-APPROACH", "EX-R8-APPROACH", "EX-R6-ENDO", "EX-R2-FACES", "EX-S04", "EX-S05", "EX-S06", "EX-S07",
-         "EX-S09")  # the types with keys so far
+         "EX-S09", "EX-S08", "EX-C04")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
@@ -101,6 +110,9 @@ ENDO_MARGIN = 0.3  # Å: how far to one side the substituents must lie for endo 
 RMSD_TOLERANCE = 0.5  # Å, the catalog's VAL-RMSD default
 SUPERPOSE_TURN = [0.5, 0.5, 0.5, 0.5]  # the quaternion (x, y, z, w) of 120° about (1, 1, 1): how EX-S05 turns its target
 RELATIONS = ["identical", "enantiomers", "diastereomers"]  # EX-S06's options
+POSE_TOLERANCE = 20.0  # degrees, the catalog's VAL-POSE default
+LIFT = 0.8  # of a wedged bond's length: how far its far atom stands out of the page in the fitted drawing
+NEWMAN = 60.0  # degrees: the gauche conformation EX-C04 draws
 DEPTH = 8  # spheres that CIP rule 1a reads before it calls two branches equal
 
 
@@ -124,7 +136,8 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
               "EX-R1-PRODUCT": _sn2_product, "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio,
               "EX-R7-REGIO": _regio, "EX-C05": _chair, "EX-C07": _energy_order, "EX-R1-APPROACH": _approach,
               "EX-R8-APPROACH": _approach, "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces, "EX-S04": _both_centres,
-              "EX-S05": _superimpose, "EX-S06": _relations, "EX-S07": _swaps, "EX-S09": _alkenes}
+              "EX-S05": _superimpose, "EX-S06": _relations, "EX-S07": _swaps, "EX-S09": _alkenes, "EX-S08": _drawn_views,
+              "EX-C04": _newman}
     for name in defn.exercises:
         if name in makers:
             found += makers[name](defn, arrays, row, name)
@@ -471,6 +484,89 @@ def _alkenes(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
              "answer": label}
             for step, key, _ in _isomers(defn, arrays)
             for (a, b), label in sorted(structures.bond_labels(defn.intermediates[key].mol).items())]
+
+
+def _quaternion(turn: np.ndarray) -> list[float]:
+    """A rotation matrix as a quaternion (x, y, z, w), w ≥ 0, rounded to 6 places."""
+    from scipy.spatial.transform import Rotation
+
+    q = Rotation.from_matrix(turn).as_quat()
+    return [round(float(v), 6) + 0.0 for v in (q if q[3] >= 0 else -q)]
+
+
+def _drawn_views(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S08: for each isomer with wedges in the lesson's drawing, the turn from the molecule to the drawing."""
+    from . import depiction
+
+    drawing = depiction.depict(defn)
+    every = [i for i, c in enumerate(drawing.coords) if c is not None]
+    whole = np.array([[drawing.coords[i][0], -drawing.coords[i][1]] for i in every])
+    near = np.linalg.norm(whole[:, None] - whole[None], axis=-1) + np.eye(len(every)) * 1e9
+    bond = float(np.median(near.min(axis=1)))  # the drawing's bond length, in its units
+    number = {r: n for n, r in row.items()}
+    found = []
+    for step, key, positions in _isomers(defn, arrays):
+        wedges = drawing.stereo.get(key, [])
+        if not wedges:
+            continue
+        # the stereocentres and the drawn atoms bonded to them: what a wedge-dash drawing is about
+        graph = structures.bonds(definitions.numbered(defn, key))
+        centres = {w["atoms"][0] for w in wedges}
+        drawn = sorted(centres | {row[n] for pair in graph for n in pair if any(row[m] in centres for m in pair)
+                                  and drawing.coords[row[n]] is not None})
+        flat = np.array([[drawing.coords[i][0], -drawing.coords[i][1], 0.0] for i in drawn])  # y up
+        p = positions[drawn]
+        page = flat * (1.5 / bond)  # Å
+        for wedge in wedges:
+            a, b = (drawn.index(i) for i in wedge["atoms"])
+            page[b, 2] = page[a, 2] + (1 if wedge["style"] == "wedge" else -1) * LIFT * float(np.linalg.norm(p[b] - p[a]))
+        centred = p - p.mean(axis=0)
+        u, _, vt = np.linalg.svd(centred.T @ (page - page.mean(axis=0)))
+        turn = vt.T @ np.diag([1.0, 1.0, np.sign(np.linalg.det(vt.T @ u.T)) or 1.0]) @ u.T
+        seen = centred @ turn.T
+        signs = [(seen[b, 2] - seen[a, 2]) * (1 if w["style"] == "wedge" else -1)
+                 for w in wedges for a, b in [tuple(drawn.index(i) for i in w["atoms"])]]
+        if min(signs) <= 0:  # the conformer is not the one the drawing shows: no turn alone matches it
+            continue
+        found.append({"id": name, "template": "ORI", "validator": "VAL-POSE", "step": step.id, "pose": _quaternion(turn),
+                      "tolerance": POSE_TOLERANCE})
+    if not found:
+        raise ExerciseError(f"{defn.id}: no isomer can be turned to match its drawing")
+    return found
+
+
+def _newman(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-C04: gauche as a Newman projection down b→c of the first step's dihedral a–b–c–d."""
+    key = _conformation(defn, arrays, row, "EX-C01")[0]  # for its dihedral, axis and turning atoms
+    quad, axis, atoms = key["dihedral"], key["turn"]["axis"], key["turn"]["atoms"]
+    p = np.asarray(arrays[defn.steps[0].id]["positions"][0], float)
+    front, back = axis
+    towards = (p[front] - p[back]) / np.linalg.norm(p[front] - p[back])
+    down = p[quad[3]] - p[back]
+    down -= (down @ towards) * towards
+    up = -down / np.linalg.norm(down)
+    turn = np.array([np.cross(up, towards), up, towards])  # rows: the viewer's x, y, z in the molecule's frame
+    gauche = validators.turn(p, axis, atoms, _turn_to(p, quad, axis, atoms, NEWMAN))
+    mol = definitions.numbered(defn, defn.steps[0].source)
+    number = {r: n for n, r in row.items()}
+    index = {atom.GetAtomMapNum(): atom for atom in mol.GetAtoms()}
+
+    def groups(centre: int, other: int) -> list[list]:
+        found = []
+        for neighbour in index[number[centre]].GetNeighbors():
+            if row[neighbour.GetAtomMapNum()] == other:
+                continue
+            seen = turn @ (gauche[row[neighbour.GetAtomMapNum()]] - gauche[centre])
+            hydrogens = sum(other.GetSymbol() == "H" for other in neighbour.GetNeighbors())
+            label = "H" if neighbour.GetSymbol() == "H" else ("CH₃" if hydrogens == 3 else neighbour.GetSymbol())
+            found.append([round(float(np.degrees(np.arctan2(seen[1], seen[0]))), 1) + 0.0, label])
+        return sorted(found)
+
+    return [{"id": name, "template": "CON", "validator": "VAL-POSE", "step": defn.steps[0].id, "pose": _quaternion(turn),
+             "tolerance": POSE_TOLERANCE,
+             "conformation": {"dihedral": quad, "target": NEWMAN, "tolerance": BUTANE_TOLERANCE,
+                              "turn": {"axis": axis, "atoms": atoms, "start": _turn_to(p, quad, axis, atoms, 180.0)}},
+             "newman": {"front": groups(front, back), "back": groups(back, front)}}]
 
 
 def _through(defn, arrays) -> tuple[list[int], np.ndarray, np.ndarray]:

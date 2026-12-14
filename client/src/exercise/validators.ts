@@ -165,6 +165,15 @@ export function rmsd(answer: ArrayLike<number>, key: ArrayLike<number>, toleranc
   return { passed: measured <= tolerance, measured };
 }
 
+/** VAL-POSE: the way the student holds the molecule (a quaternion x, y, z, w from the molecule's frame to the viewer's)
+ * lies within `tolerance` degrees of the target. It measures the angle of the turn between them; q and −q agree. */
+export function pose(answer: readonly number[], key: readonly number[], tolerance = 20): Verdict {
+  const length = (q: readonly number[]) => Math.hypot(...q);
+  const cos = Math.abs(answer.reduce((sum, x, i) => sum + x * key[i], 0)) / (length(answer) * length(key));
+  const measured = rounded(degrees(2 * Math.acos(Math.min(1, cos))));
+  return { passed: measured <= tolerance, measured };
+}
+
 /** R or S, from the positions and the centre's neighbours in priority order: R when the triple product of the bonds to
  * priorities 1, 2 and 3 is negative (1 → 2 → 3 clockwise, the lowest away). */
 export function configuration(positions: ArrayLike<number>, centre: number, priorities: readonly number[]): 'R' | 'S' {

@@ -44,4 +44,6 @@ steps:
     to: I2
     kind: static
 
+# No EX-S08: every isomer's minimized conformer has the bromines anti, not the zigzag the drawing shows, so no turn
+# alone brings it onto the drawing.
 exercises: [EX-S01, EX-S02, EX-S03, EX-S04, EX-S05, EX-S06]

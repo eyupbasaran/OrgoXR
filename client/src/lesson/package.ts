@@ -81,6 +81,10 @@ export type ExerciseKey = { id: string; template: string; step: string; then?: '
   | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][] } // the canonical set first
   | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
       condition?: 'acid' | 'base'; other?: string; mirror?: boolean } // number options are atoms to pick; other: EX-S06's
+  | { validator: 'VAL-POSE'; pose: [number, number, number, number]; tolerance: number; // to the viewer's frame
+      conformation?: { dihedral: [number, number, number, number]; target: number; tolerance: number;
+        turn: { axis: [number, number]; atoms: number[]; start: number } }; // EX-C04: the dihedral as well
+      newman?: { front: [number, string][]; back: [number, string][] } } // EX-C04's drawing: degrees on the page, label
   | { validator: 'VAL-RMSD'; other: string; turn: [number, number, number, number]; tolerance: number;
       answer: 'superimposable' | 'impossible'; closest?: number }
   | { validator: 'VAL-EZ'; atoms: [number, number]; answer: 'E' | 'Z' }
