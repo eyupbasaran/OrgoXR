@@ -95,6 +95,7 @@ export class ExerciseController {
   readonly exercises: Exercise[];
   private run: Run | null = null;
   private dragFrom: ArrowSiteKey | null = null; // the site an arrow press started on, until its release
+  private target: ArrowSiteKey | null = null; // while an arrow press is held, the site it would end on now
   private current = -1; // the exercise, in `exercises`
   private step = 0; // its step, in the lesson
   private base = new Float32Array(0); // the step's first frame
@@ -213,6 +214,7 @@ export class ExerciseController {
     const run = this.run;
     const from = this.dragFrom;
     this.dragFrom = null;
+    this.target = null;
     if (!run || run.outcome !== 'open' || run.task.kind !== 'arrows' || !run.pending) return;
     const site = this.siteAt(ray);
     const start = run.pending;
@@ -225,6 +227,17 @@ export class ExerciseController {
     else return;
     this.marksFor();
     this.refresh();
+  }
+
+  /** While an arrow press is held, the ray moving: the site it would end on snaps a faint arrow there (FR-I06). */
+  aim(ray: Raycaster): void {
+    const run = this.run;
+    if (!run || run.outcome !== 'open' || run.task.kind !== 'arrows' || !run.pending) return;
+    const site = this.siteAt(ray);
+    const at = site && JSON.stringify(site) !== JSON.stringify(run.pending) ? site : null;
+    if (JSON.stringify(at) === JSON.stringify(this.target)) return; // the marks are redrawn only on a change
+    this.target = at;
+    this.marksFor();
   }
 
   /** Whether an arrow exercise is open for drawing. */
@@ -1099,6 +1112,17 @@ export class ExerciseController {
       }
       const shown = run.outcome === 'shown' ? (task.key.sets[0] as Move[]) : run.drawn;
       for (const move of shown) this.marks.add(this.curvedArrow(move));
+      if (run.pending && this.target && run.outcome === 'open') { // the arrow a release here would draw, faint
+        const target = this.target;
+        if (target[0] === 'lp') halo(target[1]);
+        else this.bondMark(target[1], target[2]);
+        const preview = this.curvedArrow([run.pending, this.sink(run.pending, target)]);
+        preview.traverse((item) => {
+          const material = (item as Mesh).material as MeshStandardMaterial | undefined;
+          if (material) material.opacity = 0.45;
+        });
+        this.marks.add(preview);
+      }
     } else {
       halo(task.key.centre);
       if (task.kind === 'orient' && run.hints >= 2) halo(task.key.away);
