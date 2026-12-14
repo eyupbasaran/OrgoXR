@@ -45,6 +45,7 @@ npm --prefix client run typecheck
 - **Rank (EX-S03).** Between the two, pick the four groups from the highest priority to the lowest; the molecule turns so all four are in sight.
 - **Butane (EX-C01, EX-C02).** Turn the front carbon to anti, or to gauche, with the dial.
 - **Predictions (EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO, EX-R7-REGIO).** R or S for the SN2 product, E or Z for the alkene, or pick the carbon the reagent bonds to (click it, or press on it with the trigger or a pinch); then the step plays.
+- **Draw the arrows (EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS).** Pick where an electron pair starts (an atom, for its lone pair, or a bond), then where it goes (an atom or a bond): a curved arrow appears. Undo and Clear fix mistakes; Check compares the set with the textbook one and its accepted alternatives, and names the error when it is neither. Then the step plays.
 - **E2 (EX-R3-ANTI).** The front carbon starts gauche: turn it with the dial (or ← and → on the desktop) until the C–Br bond is anti-periplanar to the C–H the base pulls on. **Newman view** looks down the C–C bond. Once it passes, the atoms turn on to the computed start and the elimination plays.
 - Every check, hint and shown answer is kept in the browser's local storage, with no personal data.
 

@@ -98,6 +98,19 @@ export class MoleculeView {
     }
   }
 
+  /** The bond (its two atoms) whose stick the ray meets first, if any and nearer than any atom it meets. */
+  bondAt(raycaster: Raycaster): [number, number] | null {
+    if (!this.group.visible) return null;
+    this.sticks.computeBoundingSphere();
+    this.atoms.computeBoundingSphere();
+    const stick = raycaster.intersectObject(this.sticks, false)[0];
+    const atom = raycaster.intersectObject(this.atoms, false)[0];
+    if (stick?.instanceId === undefined || (atom && atom.distance < stick.distance)) return null;
+    let bond = 0;
+    while (bond + 1 < this.slots.length && this.slots[bond + 1] <= stick.instanceId) bond++;
+    return this.step.manifest.bonds[bond].atoms;
+  }
+
   /** The atom the ray meets first, if any. */
   atomAt(raycaster: Raycaster): number | null {
     if (!this.group.visible) return null;

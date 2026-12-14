@@ -6,7 +6,7 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** ten types, with VAL-CIP, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL and VAL-RANK.
+**Built (14 Dec 2026):** thirteen types, with VAL-CIP, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-RANK and VAL-ARROW.
 
 | Types | On |
 |---|---|
@@ -16,6 +16,7 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 | EX-R3-ANTI, EX-R3-PRODUCT | Both E2 conformers |
 | EX-R5-REGIO | Both hydroborations |
 | EX-R7-REGIO | Both epoxide openings |
+| EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS | SN2, E2, Diels–Alder |
 
 - The compiler writes each lesson's answer keys into its manifest (`exercises[]`, `pipeline/orgoxr/exercises.py`), for the types its definition lists that are built.
 - The validators are pure functions in Python (`pipeline/orgoxr/validators.py`) and TypeScript (`client/src/exercise/validators.ts`). Both pass the golden vectors in `validators/vectors/v1.json`.
@@ -27,6 +28,10 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 - **EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO and EX-R7-REGIO** ask for a prediction on the step's first frame: R/S, E/Z, or the atom picked among the highlighted ones. Then the step plays, so the prediction meets the computed path.
 - **The keys** come from the definition: the product's label, the double bond's E/Z label, the carbon a forming bond reaches, and acid or base from the ring oxygen's charge.
 - **Atoms are picked** by clicking on the desktop, or with the trigger or a pinch on the headset.
+- **The arrow types** have the student draw a step's arrows: pick where each pair starts (an atom, for its lone pair, or a bond), then where it goes (an atom or a bond).
+  - VAL-ARROW compares the set, in any order, with every set the intermediates allow (`analysis.arrows.derive`). The definition's own set counts as canonical, and a cyclic step drawn the other way round as an accepted alternative.
+  - A wrong set is told its error: an arrow from no electrons, electrons sent to atoms that are not neighbours, arrows missing, or too many.
+  - Then the step plays.
 - Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
 
 ## 1. Templates (proposal §2.1)

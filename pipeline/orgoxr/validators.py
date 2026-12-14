@@ -72,6 +72,17 @@ def dihedral(positions, quad, target: float, tolerance: float, absolute: bool = 
     return Verdict(off(abs(measured) if absolute else measured, target) <= tolerance, measured)
 
 
+def arrow(answer, sets) -> Verdict:
+    """VAL-ARROW: the arrows drawn, as moves [source, sink] (["lp", atom] or ["bond", a, b] with a < b), are one
+    of the accepted sets, in any order. The measured value is which set: 0 for the canonical (textbook) set, 1 or
+    more for an accepted alternative (a cyclic step the other way round); None when it is none of them."""
+    def key(moves):
+        return sorted((tuple(source), tuple(sink)) for source, sink in moves)
+    drawn = key(answer)
+    match = next((k for k, moves in enumerate(sets) if key(moves) == drawn), None)
+    return Verdict(match is not None, None if match is None else float(match))
+
+
 def rank(answer, key) -> Verdict:
     """VAL-RANK: the items in the key's order. The measured value is how many sit in their place."""
     placed = sum(a == k for a, k in zip(answer, key))

@@ -57,12 +57,15 @@ export interface Manifest {
   module: string;
   provenance: { compiler: string; method: string; solvent: string | null; qualitative_energies: boolean };
   atoms: { element: string; map: number }[];
-  intermediates: { id: string; name: string; formal_charges: number[]; cip: ('R' | 'S' | null)[] }[];
+  intermediates: { id: string; name: string; formal_charges: number[]; lone_pairs?: number[]; cip: ('R' | 'S' | null)[] }[];
   steps: StepManifest[];
   stereo?: Stereo; // a stereochemistry lesson: its static steps are stereoisomers, laid out in one row
   depiction_2d?: Depiction;
   exercises?: ExerciseKey[]; // answer keys, in the order a student meets them (pipeline/orgoxr/exercises.py)
 }
+
+/** A site an arrow starts or ends at, by atom row: a lone pair, or a bond (a < b). */
+export type ArrowSiteKey = ['lp', number] | ['bond', number, number];
 
 /** An exercise's answer key (docs/plan/07-exercise-catalog.md): its type, template and validator, the step it
  * is set on, and what the validator needs. Atoms are rows. */
@@ -72,6 +75,7 @@ export type ExerciseKey = { id: string; template: string; step: string; then?: '
   | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
       turn: { axis: [number, number]; atoms: number[]; start: number }; absolute?: boolean }
   | { validator: 'VAL-RANK'; centre: number; answer: number[] }
+  | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][] } // the canonical set first
   | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
       condition?: 'acid' | 'base' } // number options are atoms to pick
 );

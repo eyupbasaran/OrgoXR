@@ -26,6 +26,8 @@ def _verdict(case: dict) -> validators.Verdict:
                                    given.get("absolute", False))
     if case["validator"] == "VAL-RANK":
         return validators.rank(given["answer"], given["key"])
+    if case["validator"] == "VAL-ARROW":
+        return validators.arrow(given["answer"], given["key"])
     raise AssertionError(f"no validator {case['validator']}")
 
 

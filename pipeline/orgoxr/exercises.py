@@ -27,6 +27,9 @@ the client shows.
   collinear hint, from the product's label (which gate 3 reads back from the frames) and its priorities.
 - **EX-R3-PRODUCT** (predict, VAL-CHOICE): E or Z, the label of the double bond an E2 forms between Cα
   and Cβ of its anti-periplanar hint.
+- **EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS** (draw arrows, VAL-ARROW), on the first step that has arrows:
+  every arrow set its intermediates allow (`analysis.arrows.derive`), the definition's own set first as the
+  canonical one, the others (a cyclic step the other way round) as accepted alternatives.
 - **EX-R5-REGIO and EX-R7-REGIO** (predict, VAL-CHOICE): which atom the reagent bonds to, picked among
   candidates: the two carbons of the alkene that boron adds across, or the two ring carbons of the
   epoxide the nucleophile opens (under acid when the ring oxygen carries a positive charge).
@@ -44,7 +47,7 @@ from rdkit import Chem
 from . import definitions, structures, validators
 
 BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-PRODUCT", "EX-R3-PRODUCT",
-         "EX-R5-REGIO", "EX-R7-REGIO")  # the types with keys so far
+         "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
@@ -71,6 +74,8 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
     for name in defn.exercises:
         if name in makers:
             found += makers[name](defn, arrays, row, name)
+        elif name.startswith("EX-R") and name.endswith("-ARROWS"):
+            found += _arrows(defn, arrays, row, name)
     return found
 
 
@@ -241,6 +246,30 @@ def _e2_product(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
         raise ExerciseError(f"{defn.id}: the product's Cα=Cβ bond has no E/Z label")
     return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id, "options": ["E", "Z"],
              "answer": label, "atoms": [row[beta], row[alpha]], "then": "play"}]
+
+
+def _arrows(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-…-ARROWS: the arrow sets of the first step with arrows, as moves between sites by row, the
+    definition's own set first."""
+    from .analysis import arrows
+
+    step = next((step for step in defn.steps if step.arrows and step.kind in ("irc", "scan")), None)
+    if step is None:
+        raise ExerciseError(f"{defn.id}: {name} needs a step with arrows")
+    found, orders = definitions._derived(defn, step)
+    written = arrows.moves_of(step.arrows, orders, structures.bond_orders(definitions.numbered(defn, step.target)))
+    if written not in found:
+        raise ExerciseError(f"{defn.id}: the written arrows are not among the derived sets")
+
+    def site(site):
+        return ["lp", row[site[1]]] if site[0] == "lp" else ["bond", *sorted((row[site[1]], row[site[2]]))]
+
+    def moves(found_set):
+        return sorted(([site(source), site(sink)] for source, sink, n in found_set for _ in range(n)), key=str)
+
+    ordered = [written] + [other for other in found if other != written]
+    return [{"id": name, "template": "ARR", "validator": "VAL-ARROW", "step": step.id,
+             "sets": [moves(found_set) for found_set in ordered], "then": "play"}]
 
 
 def _regio(defn, arrays, row: dict[int, int], name: str) -> list[dict]:

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, record } from '../src/exercise/log';
-import { ATTEMPTS, Run, exercisesOf, type Task } from '../src/exercise/session';
-import { dihedral, off, turn } from '../src/exercise/validators';
+import { ATTEMPTS, Run, arrowError, exercisesOf, type Task } from '../src/exercise/session';
+import { arrow, dihedral, off, turn, type Move } from '../src/exercise/validators';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -26,10 +26,10 @@ describe('exercises of a lesson', () => {
 
   it('gives a reaction lesson one exercise per key, and a lesson without keys none', () => {
     expect(exercisesOf(fixture('r3-e2')).map((exercise) => exercise.tasks.map((task) => [task.key.id, task.kind])))
-      .toEqual([[['EX-R3-ANTI', 'twist']], [['EX-R3-PRODUCT', 'choice']]]);
-    expect(exercisesOf(fixture('r1-sn2')).map((exercise) => exercise.tasks[0].kind)).toEqual(['label']);
+      .toEqual([[['EX-R3-ANTI', 'twist']], [['EX-R3-PRODUCT', 'choice']], [['EX-R3-ARROWS', 'arrows']]]);
+    expect(exercisesOf(fixture('r1-sn2')).map((exercise) => exercise.tasks[0].kind)).toEqual(['arrows', 'label']);
     expect(exercisesOf(fixture('r7a-epoxide-base')).map((exercise) => exercise.tasks[0].kind)).toEqual(['pick']);
-    expect(exercisesOf(fixture('r6-diels-alder'))).toEqual([]);
+    expect(exercisesOf(fixture('r9-claisen'))).toEqual([]);
   });
 
   it('turns butane from syn to anti, and from anti to gauche either way round', () => {
@@ -130,5 +130,34 @@ describe('attempt log', () => {
     record({ lesson: 's1', exercise: 'EX-S02', step: 's1', event: 'check', attempt: 1, passed: false, measured: 40, hints: 0, seconds: 3.2 }, storage);
     const [entry] = read(storage);
     expect(Object.keys(entry).sort()).toEqual(['at', 'attempt', 'event', 'exercise', 'hints', 'lesson', 'measured', 'passed', 'seconds', 'step']);
+  });
+});
+
+describe('drawing arrows', () => {
+  const lesson = fixture('r1-sn2');
+  const [{ tasks: [task] }] = exercisesOf(lesson);
+  if (task.kind !== 'arrows') throw new Error('expected the arrow task first');
+  const step = lesson.steps[0];
+  const pairs = lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from)!.lone_pairs!;
+  const textbook = task.key.sets[0] as Move[];
+
+  it('takes the textbook arrows in any order', () => {
+    expect(arrow([...textbook].reverse(), task.key.sets as Move[][])).toEqual({ passed: true, measured: 0 });
+  });
+
+  it('names the error a wrong set makes', () => {
+    const carbon = lesson.manifest.atoms.findIndex((atom) => atom.element === 'C' && pairs[lesson.manifest.atoms.indexOf(atom)] === 0);
+    expect(arrowError([[['lp', carbon], ['bond', 1, 5]]], task.key, step, pairs)).toContain('no lone pair');
+    expect(arrowError([[['bond', 1, 2], ['bond', 0, 3]]], task.key, step, pairs)).toContain('neighbouring');
+    expect(arrowError([textbook[0]], task.key, step, pairs)).toContain('missing');
+    expect(arrowError([[['bond', 1, 2], ['lp', 1]], textbook[1]], task.key, step, pairs)).toContain('do not turn');
+  });
+
+  it('accepts a Diels-Alder drawn either way round the ring, the other way as an alternative', () => {
+    const da = fixture('r6-diels-alder');
+    const [{ tasks: [ring] }] = exercisesOf(da);
+    if (ring.kind !== 'arrows') throw new Error('expected an arrow task');
+    expect(ring.key.sets).toHaveLength(2);
+    expect(arrow(ring.key.sets[1] as Move[], ring.key.sets as Move[][]).measured).toBe(1);
   });
 });

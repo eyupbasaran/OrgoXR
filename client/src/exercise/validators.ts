@@ -77,6 +77,19 @@ export function dihedral(positions: ArrayLike<number>, quad: [number, number, nu
   return { passed: off(absolute ? Math.abs(measured) : measured, target) <= tolerance, measured };
 }
 
+/** A site an arrow starts or ends at: a lone pair on an atom, or the bond between two atoms (a < b). */
+export type ArrowSite = ['lp', number] | ['bond', number, number];
+export type Move = [ArrowSite, ArrowSite];
+
+/** VAL-ARROW: the arrows drawn are one of the accepted sets, in any order. It measures which: 0 for the canonical
+ * set, 1 or more for an accepted alternative, null for none. */
+export function arrow(answer: readonly Move[], sets: readonly (readonly Move[])[]): Verdict {
+  const key = (moves: readonly Move[]) => moves.map((move) => JSON.stringify(move)).sort().join('|');
+  const drawn = key(answer);
+  const match = sets.findIndex((moves) => key(moves) === drawn);
+  return { passed: match >= 0, measured: match >= 0 ? match : null };
+}
+
 /** VAL-RANK: the items in the key's order; it measures how many sit in their place. */
 export function rank(answer: readonly unknown[], key: readonly unknown[]): Verdict {
   const placed = key.filter((item, k) => answer[k] === item).length;

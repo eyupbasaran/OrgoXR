@@ -24,7 +24,7 @@ flowchart LR
     turn[Grab, turn and scale the molecule]
     link[Point at an atom in 3D or in the 2D drawing]
     density[Show the electron density]
-    exercise[Solve an exercise: orient, rank, label, set a conformation, predict]
+    exercise[Solve an exercise: orient, rank, label, set a conformation, predict, draw arrows]
   end
   subgraph Pipeline["Mechanism compiler: orgoxr, offline"]
     define[Write a reaction definition]
@@ -105,7 +105,7 @@ classDiagram
     hit(uv) PanelAction
   }
   class validators {
-    cip, choice, orient, dihedral, rank, turn
+    cip, choice, orient, dihedral, rank, arrow, turn
   }
   class Pointers {
     hands and controllers
@@ -268,7 +268,7 @@ sequenceDiagram
   Input->>EC: twist / pick / spin
   Student->>Input: presses Check (or R/S, E/Z)
   Input->>EC: onAction(check)
-  EC->>V: orient / dihedral / cip / choice / rank (geometry on screen, answer key)
+  EC->>V: orient / dihedral / cip / choice / rank / arrow (geometry on screen, answer key)
   V-->>EC: verdict (passed, measured)
   EC->>Run: check(verdict)
   EC->>Log: record(attempt, measured, hints, seconds)
@@ -282,7 +282,7 @@ sequenceDiagram
   end
 ```
 
-The arrow-drawing exercise of the proposal's sequence diagram is not built. Its validator would be `analysis.arrows.push` against the derived sets.
+Drawing arrows, the proposal's own example, follows the same sequence. The student picks a start and an end for each arrow, and the check is VAL-ARROW against every set the intermediates allow (`analysis.arrows.derive`).
 
 ## 5. States
 

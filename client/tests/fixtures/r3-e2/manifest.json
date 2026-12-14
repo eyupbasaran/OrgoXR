@@ -209,6 +209,14 @@
       "answer": "E",
       "atoms": [2, 1],
       "then": "play"
+    },
+    {
+      "id": "EX-R3-ARROWS",
+      "template": "ARR",
+      "validator": "VAL-ARROW",
+      "step": "s1",
+      "sets": [[[["bond", 1, 4], ["lp", 4]], [["bond", 2, 5], ["bond", 1, 2]], [["lp", 6], ["bond", 5, 6]]]],
+      "then": "play"
     }
   ]
 }
