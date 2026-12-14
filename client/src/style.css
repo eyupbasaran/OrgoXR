@@ -209,3 +209,48 @@ body.recording,
 body.recording canvas {
   cursor: none;
 }
+
+/* first-run hints (src/ui/onboarding.ts) */
+.hints {
+  position: fixed;
+  right: 18px;
+  top: 64px; /* under the mixed-reality note, clear of the panels and the playback bar */
+  max-width: 260px;
+  padding: 12px 14px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  font-size: 13px;
+  transition: opacity 0.8s;
+  z-index: 5;
+}
+.hints ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.hints li {
+  margin: 3px 0;
+  transition: opacity 0.8s;
+}
+.hints li.done {
+  opacity: 0.25;
+  text-decoration: line-through;
+}
+.hints.gone {
+  opacity: 0;
+}
+.hints button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(240, 239, 236, 0.1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+body.recording .hints {
+  display: none;
+}

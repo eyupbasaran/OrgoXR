@@ -200,7 +200,7 @@ Each elementary step is one of three kinds:
 | FR-I05 | Feedback: a hover highlight on whatever would be grabbed; held atoms brighten; with controllers, a haptic pulse on grab and snap and when the handle passes the TS or an intermediate | Must | O2(e); [interaction §4](../build/05-interaction-and-ui.md#4-feedback) | Partly (14 Dec): a haptic pulse on grab, on a panel press and on an exercise answered right, with Touch controllers. Hover highlight and the pulses at the TS and intermediates: not yet. Not felt on the Quest yet |
 | FR-I06 | Draw arrows by pinch-dragging from an electron source to a sink, snapping to lone pairs, bonds and atoms | Must | O2(e) | Partly (14 Dec): arrows are drawn by picking a start (an atom for its lone pair, or a bond) and an end (an atom or a bond), by click, trigger or pinch; each pair of picks draws a curved arrow. Not by pinch-dragging, and with no snapping animation |
 | FR-I07 | Exercise interactions: orient the molecule, set a dihedral by grabbing a bond and twisting, bring a reagent in along a direction. Targets get enlarged invisible colliders and commit on release | Must | O3 | W7–W8 |
-| FR-I08 | First-run onboarding: "tap your desk", then ghost hands show grabbing and scrubbing. Each hint disappears once the user has done the action | Should | [Interaction §6](../build/05-interaction-and-ui.md#6-onboarding-first-run) | W8, before demo day |
+| FR-I08 | First-run onboarding: "tap your desk", then ghost hands show grabbing and scrubbing. Each hint disappears once the user has done the action | Should | [Interaction §6](../build/05-interaction-and-ui.md#6-onboarding-first-run) | Partly (14 Dec), on the desktop: a card of first-run hints (look around, zoom, move along the profile, View, Exercise), each ticked off and gone once done, remembered in the browser; Got it closes them all. The headset's desk tap and ghost hands: not yet |
 
 ### 5.4 Panels (FR-U, owner K)
 
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: first-run hints on the desktop (FR-I08, partly). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: a recording mode (FR-L12). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: lone-pair lobes (FR-L07). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: Newman practice variants (FR-X05), 20 generated conformation lessons. No requirement changed |

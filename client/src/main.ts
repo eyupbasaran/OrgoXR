@@ -27,6 +27,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ExerciseController } from './exercise/controller';
 import { storyboard } from './storyboard';
 import { Annotations } from './render/annotations';
+import { Onboarding } from './ui/onboarding';
 import { LonePairs } from './render/lonepairs';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
@@ -148,6 +149,7 @@ async function main(): Promise<void> {
     const target = event.target as HTMLElement | null;
     if (keys[event.code] && !event.ctrlKey && !event.metaKey && target?.tagName !== 'SELECT' && target?.tagName !== 'INPUT') {
       toggle(keys[event.code]);
+      hints.mark('view');
     }
   });
   const panels: Panel[] = [panel]; // those the pointers can press; the exercise panel joins them
@@ -202,7 +204,11 @@ async function main(): Promise<void> {
     if (renderer.xr.isPresenting) placed = false;
     else controls.reset();
   };
+  // first-run hints on the desktop, each gone once done (FR-I08)
+  const hints = new Onboarding(['orbit', 'zoom', ...(still ? [] : ['scrub', 'view'] as const),
+    ...(exercisable ? ['exercise'] as const : [])]);
   const onPanel = (action: PanelAction, held: boolean) => {
+    if (action.kind === 'scrub' || action.kind === 'view' || action.kind === 'exercise') hints.mark(action.kind);
     if (exercises.onAction(action, held)) return;
     if (action.kind === 'play') timeline.playing = !timeline.playing;
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
@@ -322,7 +328,9 @@ async function main(): Promise<void> {
   // a click without a drag picks an atom, when an exercise asks for one
   let down: Vector2 | null = null;
   renderer.domElement.addEventListener('pointerdown', (event) => (down = new Vector2(event.clientX, event.clientY)));
+  renderer.domElement.addEventListener('wheel', () => hints.mark('zoom'), { passive: true });
   renderer.domElement.addEventListener('pointerup', (event) => {
+    if (down && down.distanceTo(new Vector2(event.clientX, event.clientY)) >= 5) hints.mark('orbit');
     if (down && down.distanceTo(new Vector2(event.clientX, event.clientY)) < 5) exercises.pick(aim(event));
     down = null;
   });
