@@ -160,5 +160,43 @@
     "chiral": {"I0": true, "I1": true},
     "double_bonds": {},
     "mirrors": [{"between": ["I0", "I1"], "x": 0.0}]
-  }
+  },
+  "exercises": [
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s1",
+      "centre": 1,
+      "away": 9,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 1,
+      "priorities": [2, 3, 0, 9],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s2",
+      "centre": 1,
+      "away": 9,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 1,
+      "priorities": [2, 3, 0, 9],
+      "answer": "S"
+    }
+  ]
 }

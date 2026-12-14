@@ -1,0 +1,78 @@
+"""The exercises' answer keys (orgoxr.exercises), checked on the committed lessons: no path is
+computed, so these run wherever RDKit does."""
+
+from pathlib import Path
+
+import pytest
+
+from orgoxr import definitions, exercises, package, validators
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "client" / "tests" / "fixtures"
+REACTIONS = ROOT / "content" / "reactions"
+WITH_EXERCISES = sorted(folder.name for folder in FIXTURES.iterdir()
+                        if (REACTIONS / f"{folder.name}.yaml").exists()
+                        and set(definitions.load(REACTIONS / f"{folder.name}.yaml").exercises) & set(exercises.BUILT))
+
+
+def _lesson(name: str):
+    defn = definitions.load(REACTIONS / f"{name}.yaml")
+    stored = package.read(FIXTURES / name)
+    return defn, stored, [atom["map"] for atom in stored.manifest["atoms"]]
+
+
+def test_every_stereochemistry_lesson_with_a_centre_and_both_e2_conformers_have_keys():
+    assert WITH_EXERCISES == ["r3-e2", "r3b-e2-z", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
+                              "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane"]
+
+
+@pytest.mark.parametrize("name", WITH_EXERCISES)
+def test_the_committed_keys_are_the_ones_the_compiler_works_out(name):
+    defn, stored, maps = _lesson(name)
+    assert stored.manifest["exercises"] == exercises.keys(defn, stored.arrays, maps)
+
+
+@pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith("s")])
+def test_the_priorities_give_each_label_and_the_lowest_one_points_away(name):
+    _, stored, _ = _lesson(name)
+    elements = [atom["element"] for atom in stored.manifest["atoms"]]
+    labels = [key for key in stored.manifest["exercises"] if key["id"] == "EX-S01"]
+    orient = {(key["step"], key["centre"]): key["away"] for key in stored.manifest["exercises"] if key["id"] == "EX-S02"}
+    assert labels
+    for key in labels:
+        positions = stored.arrays[key["step"]]["positions"][0].astype(float)
+        assert exercises.handedness(positions, key["centre"], key["priorities"]) == key["answer"]
+        assert orient[(key["step"], key["centre"])] == key["priorities"][3]
+        assert elements[key["priorities"][3]] == "H"  # every centre in these lessons carries a hydrogen
+
+
+def test_rule_1a_puts_the_other_bromine_carbon_above_the_methyl():
+    # RDKit's legacy ranks put C4 above C2 around C3 of 2,3-dibromobutane
+    _, stored, maps = _lesson("s6-dibromobutane")
+    row = {number: i for i, number in enumerate(maps)}
+    key = next(k for k in stored.manifest["exercises"] if k["id"] == "EX-S01" and k["centre"] == row[3])
+    assert key["priorities"][:3] == [row[6], row[2], row[4]]  # Br, then C2 (Br, C, H), then C4 (H, H, H)
+
+
+@pytest.mark.parametrize("name", ["r3-e2", "r3b-e2-z"])
+def test_the_anti_exercise_starts_gauche_and_the_first_frame_passes(name):
+    _, stored, _ = _lesson(name)
+    (key,) = stored.manifest["exercises"]
+    positions = stored.arrays[key["step"]]["positions"][0].astype(float)
+    start = validators.turn(positions, key["turn"]["axis"], key["turn"]["atoms"], key["turn"]["start"])
+    begun = validators.dihedral(start, key["dihedral"], key["target"], key["tolerance"])
+    assert not begun.passed
+    assert min(validators.off(begun.measured, 60.0), validators.off(begun.measured, -60.0)) < 0.1
+    assert validators.dihedral(positions, key["dihedral"], key["target"], key["tolerance"]).passed
+    assert key["dihedral"][2] == key["turn"]["axis"][0] and key["dihedral"][1] == key["turn"]["axis"][1]
+    assert key["dihedral"][3] in key["turn"]["atoms"] and key["dihedral"][0] not in key["turn"]["atoms"]
+
+
+def test_only_listed_types_get_keys(tmp_path):
+    source = (REACTIONS / "s1-bromobutane.yaml").read_text(encoding="utf-8")
+    only = tmp_path / "s1.yaml"
+    only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S05, EX-S06]", "exercises: [EX-S01]"), encoding="utf-8")
+    defn = definitions.load(only)
+    stored = package.read(FIXTURES / "s1-bromobutane")
+    found = exercises.keys(defn, stored.arrays, [atom["map"] for atom in stored.manifest["atoms"]])
+    assert {key["id"] for key in found} == {"EX-S01"}

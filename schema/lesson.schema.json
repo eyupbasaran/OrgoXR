@@ -38,7 +38,7 @@
     "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
     "depiction_2d": { "$ref": "#/$defs/depiction" },
     "stereo": { "$ref": "#/$defs/stereo" },
-    "exercises": { "type": "array", "items": { "type": "object" } }
+    "exercises": { "type": "array", "items": { "$ref": "#/$defs/exercise" }, "description": "Answer keys of the exercises the lesson offers, in the order a student meets them (orgoxr.exercises)" }
   },
   "$defs": {
     "index": { "type": "integer", "minimum": 0 },
@@ -259,6 +259,56 @@
           "additionalProperties": { "type": "string" }
         }
       }
+    },
+    "exercise": {
+      "type": "object",
+      "description": "An exercise's answer key (docs/plan/07-exercise-catalog.md): its type id, template and validator, the step it is set on, and what the validator needs. Atoms are rows",
+      "required": ["id", "template", "validator", "step"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^EX-" },
+        "template": { "enum": ["ORI", "LAB", "SUP", "MOD", "CON", "ARR", "APP", "PRD", "RNK", "PRO"] },
+        "step": { "type": "string" }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "validator": { "const": "VAL-ORIENT" },
+            "centre": { "$ref": "#/$defs/index" },
+            "away": { "$ref": "#/$defs/index", "description": "The neighbour that must point away from the viewer" },
+            "tolerance": { "type": "number", "exclusiveMinimum": 0, "description": "Degrees" }
+          },
+          "required": ["centre", "away", "tolerance"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-CIP" },
+            "centre": { "$ref": "#/$defs/index" },
+            "priorities": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4, "description": "The centre's neighbours, highest CIP priority first" },
+            "answer": { "enum": ["R", "S"] }
+          },
+          "required": ["centre", "priorities", "answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-DIHEDRAL" },
+            "dihedral": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4 },
+            "target": { "type": "number", "description": "Degrees" },
+            "tolerance": { "type": "number", "exclusiveMinimum": 0, "description": "Degrees" },
+            "turn": {
+              "type": "object",
+              "description": "The atoms the student turns, rigidly about the axis from axis[0] to axis[1], and the turn from the step's first frame they start at, degrees",
+              "required": ["axis", "atoms", "start"],
+              "additionalProperties": false,
+              "properties": {
+                "axis": { "$ref": "#/$defs/pair" },
+                "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 1 },
+                "start": { "type": "number" }
+              }
+            }
+          },
+          "required": ["dihedral", "target", "tolerance", "turn"]
+        }
+      ]
     }
   }
 }

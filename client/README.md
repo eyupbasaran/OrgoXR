@@ -39,7 +39,13 @@ npm --prefix client run typecheck
 
 **Lessons.** The menu under the title switches between the lessons, grouped as conformations, stereochemistry and reactions (the camera stands back so no atom goes under the header), before or after entering mixed reality; `#r3-e2` (or `?lesson=r3-e2`) in the address opens one directly. `npm run lessons` copies the committed packages into `public/lessons/` and lists every package there in `public/lessons/index.json`, so a lesson that `orgoxr build` has just written appears too.
 
-**On the desktop.** Drag to orbit and use the wheel to zoom. Click the panel, or use the bar:
+**Exercises.** A lesson with exercises has an **Exercise** button on its panel; the exercise panel then takes the panel's place until **Exit** or **Done**. Each task follows one loop: commit an answer and press **Check** (or R/S), ask for a **Hint** (two levels), retry; after the third wrong answer the answer is shown.
+
+- **Stereochemistry (EX-S02, EX-S01).** One isomer at a time, turning about the highlighted stereocentre: turn it so the lowest-priority group points away from you (by hand, or by dragging on the desktop), then call the centre R or S. The priorities are numbered afterwards, or with the second hint. **Next** goes on to the next stereocentre, then the next isomer.
+- **E2 (EX-R3-ANTI).** The front carbon starts gauche: turn it with the dial (or ← and → on the desktop) until the C–Br bond is anti-periplanar to the C–H the base pulls on. **Newman view** looks down the C–C bond. Once it passes, the atoms turn on to the computed start and the elimination plays.
+- Every check, hint and shown answer is kept in the browser's local storage, with no personal data.
+
+**On the desktop.** Drag to orbit and use the wheel to zoom (during an exercise, dragging turns the molecule instead). Click the panel, or use the bar:
 
 - Space plays and pauses;
 - ← and → step a frame;
@@ -64,7 +70,8 @@ src/
   main.ts           scene graph and frame loop
   lesson/           package loader; timeline (holds, speeds, Catmull–Rom sampling)
   render/           atoms and bonds, arrows and their curves, ‡ brackets, palette
-  ui/               the 3D energy panel; the desktop overlay
+  ui/               the 3D energy and isomer panels; the desktop overlay
+  exercise/         exercises: the flow, the panel, the validators, the scene controller and the attempt log
   xr/               the immersive-ar session and placement in front of the viewer
   interact/         controllers, hands and the mouse
 tests/              vitest; fixtures/ holds the committed lesson packages
