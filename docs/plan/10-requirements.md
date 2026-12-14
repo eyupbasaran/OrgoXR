@@ -178,15 +178,15 @@ Each elementary step is one of three kinds:
 |---|---|---|---|---|
 | FR-L01 | Load every lesson package of schema v1, and refuse one with an unsupported major version | Must | O2(a) | Built |
 | FR-L02 | Play and pause; scrub forward and backward at any speed; step one frame; play at 0.25×, 0.5×, 1× and 2×. Motion follows the package's time map | Must | O2(b) | Built |
-| FR-L03 | Draw molecules ball-and-stick, stick and space-filling, in one palette, with outlines and depth cues: lighting and baked ambient occlusion | Must | Build plan §4; ADR-13 | Partly: ball-and-stick with outlines. The other representations and baked AO: W3 |
+| FR-L03 | Draw molecules ball-and-stick, stick and space-filling, in one palette, with outlines and depth cues: lighting and baked ambient occlusion | Must | Build plan §4; ADR-13 | Partly (14 Dec): ball-and-stick, sticks and space-filling, with outlines (`render/display.ts`, the View options or S). Baked AO: not yet |
 | FR-L04 | Draw changing bonds as dashed partial bonds whose dashes follow the bond order, so that a breaking bond fades out and a forming bond fades in, while staying opaque. No bond pops in or out | Must | O2(d); [04-animation §4](../build/04-animation.md#bonds) | Built |
 | FR-L05 | Draw each curved arrow on during its window. No arrow is hidden in the default view; at most five show at a time | Must | O2; [04-animation §5](../build/04-animation.md#5-curved-arrows) | Built |
 | FR-L06 | Mark the transition state with gold brackets and ‡ around the molecule and at the peak of the energy curve, with no glow | Must | 04-animation §4 | Built |
-| FR-L07 | Show charges as δ−/δ+ halos with a glyph, and lone-pair lobes on the lone pairs that take part (at most 8) | Must | Build plan §4; [visual design §6](../build/03-visual-design.md#6-partial-bonds-arrows-lone-pairs-charges) | W4 |
+| FR-L07 | Show charges as δ−/δ+ halos with a glyph, and lone-pair lobes on the lone pairs that take part (at most 8) | Must | Build plan §4; [visual design §6](../build/03-visual-design.md#6-partial-bonds-arrows-lone-pairs-charges) | Partly (14 Dec): the step's per-frame GFN2-xTB charges as glyphs that follow the atoms, δ+ or δ− from 0.25 e (fading in) and a whole + or − from 0.7 e, red and blue as the density draws them (`render/annotations.ts`). Lone-pair lobes: not yet |
 | FR-L08 | Play multi-step lessons: previous and next step, holds at intermediates, captions, seamless joins | Must | Roadmap W5 | Partly: the client plays the steps in turn, holds 1.5 s on each intermediate with its name in the caption, and steps frames across the joins. The geometry joins exactly; the bond styles switch at the join (a bond can change in one step and not the next). Previous/next step buttons: not yet |
-| FR-L09 | Toggle hydrogens, labels, charges, arrows, density and focus | Must | [Interaction §3](../build/05-interaction-and-ui.md#3-actions) | W4–W5 |
-| FR-L10 | Focus mode: dim the spectator atoms and hide spectator hydrogens | Should | Build plan §4 | Partly: the package carries the focus values. Client: W5 |
-| FR-L11 | Animate the change between representations | Should | Build plan §4 | W5 |
+| FR-L09 | Toggle hydrogens, labels, charges, arrows, density and focus | Must | [Interaction §3](../build/05-interaction-and-ui.md#3-actions) | Built (14 Dec): a View button on the energy panel shows the options in the plot's place, for the headset and the desktop; on the desktop H, A, L, C, F, S (and D for the density) do the same, on every lesson |
+| FR-L10 | Focus mode: dim the spectator atoms and hide spectator hydrogens | Should | Build plan §4 | Built (14 Dec): focus dims the atoms that take no part (by the package's focus values) and draws them smaller; the Hydrogens option hides the hydrogens that take no part |
+| FR-L11 | Animate the change between representations | Should | Build plan §4 | Built (14 Dec): the atoms and bonds ease to the new style's radii over 0.45 s |
 | FR-L12 | A recording mode for the demo videos | Should | Build plan §4 | W8 |
 
 ### 5.3 Interaction (FR-I, owner K)
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: view options (FR-L09): hydrogens, arrows, labels, charges (FR-L07, partly), focus (FR-L10) and three drawing styles (FR-L03, partly), changing smoothly (FR-L11). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: matching a drawing (FR-X01, X02): EX-S08, the molecule turned to its wedge-dash drawing, and EX-C04, butane set to a Newman projection; VAL-POSE. 34 types. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the variant generator (FR-X05) for the R/S types, 20 generated practice lessons. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: five stereochemistry types (FR-X01), to 32: both centres at once, superimposing a molecule on a copy or its enantiomer, how two isomers relate (and a meso isomer to its mirror image), swapping two groups to turn R into S, and E/Z; VAL-RMSD (FR-X02, X03). No requirement changed |

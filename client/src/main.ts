@@ -25,6 +25,8 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ExerciseController } from './exercise/controller';
+import { Annotations } from './render/annotations';
+import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
@@ -100,6 +102,8 @@ async function main(): Promise<void> {
   }));
   for (const shown of views) molecule.add(shown.atoms.group, shown.arrows.group);
   const labels = still ? stereoLabels(lesson) : null;
+  const annotations = still ? null : new Annotations(lesson); // names and charges on the step playing
+  if (annotations) molecule.add(annotations.group);
   if (labels) {
     views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
     molecule.add(labels);
@@ -110,7 +114,7 @@ async function main(): Promise<void> {
   const activate = (index: number) => {
     views.forEach((shown, k) => {
       shown.atoms.group.visible = k === index;
-      shown.arrows.group.visible = k === index;
+      shown.arrows.group.visible = k === index && display.arrows;
     });
     active = index;
   };
@@ -128,6 +132,13 @@ async function main(): Promise<void> {
   };
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyD' && densityView) toggleDensity();
+    // the view options (FR-L09): hydrogens, arrows, labels, charges, focus, and the drawing style
+    const keys: Record<string, Toggle> = { KeyH: 'hydrogens', KeyA: 'arrows', KeyL: 'labels', KeyC: 'charges', KeyF: 'focus',
+      KeyS: 'style' };
+    const target = event.target as HTMLElement | null;
+    if (keys[event.code] && !event.ctrlKey && !event.metaKey && target?.tagName !== 'SELECT' && target?.tagName !== 'INPUT') {
+      toggle(keys[event.code]);
+    }
   });
   const panels: Panel[] = [panel]; // those the pointers can press; the exercise panel joins them
   panel.mesh.position.copy(PANEL);
@@ -187,6 +198,8 @@ async function main(): Promise<void> {
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
     else if (action.kind === 'recenter') recenter();
     else if (action.kind === 'density') toggleDensity();
+    else if (action.kind === 'view') (panel as EnergyPanel).toggleView();
+    else if (action.kind === 'show') toggle(action.name);
     else if (action.kind === 'scrub') {
       timeline.playing = !held && timeline.playing;
       timeline.seek(timeline.timeAt(action.index, frameAtS(steps[action.index].s, action.s)));
@@ -306,11 +319,18 @@ async function main(): Promise<void> {
 
   const positions = new Float32Array(steps[0].atoms * 3);
   let last = performance.now();
+  let drawnVersion = display.version;
   renderer.setAnimationLoop((now: number, frame?: XRFrame) => {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
     const exercising = exercises.update(seconds); // an exercise shows its own step, so playback waits
+    advanceDisplay(seconds);
+    if (annotations) annotations.group.visible = !exercising;
+    if (still && !exercising && display.version !== drawnVersion) { // a still lesson redraws only when the view changes
+      views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
+    }
+    drawnVersion = display.version;
     if (still || exercising) {
       if (renderer.xr.isPresenting) pointers.update();
       else controls.update();
@@ -325,6 +345,8 @@ async function main(): Promise<void> {
     samplePositions(step, place.frame, positions);
     shown.atoms.update(positions, place.frame);
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
+    shown.arrows.group.visible = display.arrows;
+    annotations?.update(step, positions, place.frame);
     skeletal?.update(place.index, place.frame, timeline.time - timeline.starts[place.index]);
     densityView?.update(place.index, place.frame, positions);
     if (hovered !== null) halo.position.fromArray(positions, 3 * hovered);

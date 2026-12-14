@@ -9,13 +9,16 @@ import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Vector2,
 } from 'three';
 import type { Step } from '../lesson/package';
+import { STYLE_NAMES, display, type Toggle } from '../render/display';
 import { ARROW, INK } from '../render/palette';
 
 export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' }
   | { kind: 'exercise' } // start the lesson's exercises
   | { kind: 'density' } // show or hide the electron density
   | { kind: 'ex'; name: ExerciseButton } // a button of the exercise panel
-  | { kind: 'turn'; value: number }; // the exercise panel's dial, 0–1
+  | { kind: 'turn'; value: number } // the exercise panel's dial, 0–1
+  | { kind: 'view' } // show or hide the view options, in the plot's place
+  | { kind: 'show'; name: Toggle }; // flip a view option
 
 export type ExerciseButton = string; // check, hint, newman, next, clear, exit, or an answer (R, S, E, Z)
 
@@ -49,6 +52,13 @@ const BUTTONS = {
 };
 const EXTRA = { left: 536, width: 164, gap: 16, top: 382, bottom: 444 }; // Exercise and Density, when the lesson has them
 const CAPTION = { left: 544, right: 980, middle: 413 };
+const VIEW = { left: 864, right: 984, top: 26, bottom: 74 }; // the View button, top right
+// the view options, three by two in the plot's place
+const OPTIONS: Toggle[] = ['hydrogens', 'arrows', 'labels', 'charges', 'focus', 'style'];
+const OPTION = { left: 74, top: 150, width: 290, height: 76, gap: 18 };
+const OPTION_NAMES: Record<Exclude<Toggle, 'style'>, string> = {
+  hydrogens: 'Hydrogens', arrows: 'Arrows', labels: 'Labels', charges: 'Charges δ±', focus: 'Focus',
+};
 const MUTED = '#B9B8B2';
 
 export class EnergyPanel implements Panel {
@@ -61,6 +71,7 @@ export class EnergyPanel implements Panel {
   private state = '';
   private density = false;
   private legend = '';
+  private viewing = false; // the view options show in the plot's place
 
   constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string,
     private readonly labels: PlotLabels = REACTION(steps.length),
@@ -85,7 +96,7 @@ export class EnergyPanel implements Panel {
   }
 
   setState(playing: boolean, speed: number, caption = ''): void {
-    const state = `${playing}/${speed}/${caption}`;
+    const state = `${playing}/${speed}/${caption}/${this.viewing}/${display.version}`;
     if (state === this.state) return;
     this.state = state;
     this.draw(playing, speed, caption);
@@ -107,6 +118,11 @@ export class EnergyPanel implements Panel {
     if (inside(BUTTONS.play)) return { kind: 'play' };
     if (inside(BUTTONS.speed)) return { kind: 'speed' };
     if (inside(BUTTONS.recenter)) return { kind: 'recenter' };
+    if (inside(VIEW)) return { kind: 'view' };
+    if (this.viewing) {
+      const option = OPTIONS.find((_, k) => inside(this.optionBox(k)));
+      return option ? { kind: 'show', name: option } : null;
+    }
     const extra = this.extras.find((_, k) => inside(this.extraBox(k)));
     if (extra) return { kind: extra };
     if (x >= PLOT.left - 20 && x <= PLOT.right + 20 && y >= PLOT.top - 40 && y <= PLOT.bottom + 30) {
@@ -136,11 +152,40 @@ export class EnergyPanel implements Panel {
 
     c.fillStyle = INK;
     c.font = '600 34px system-ui, sans-serif';
-    c.fillText(this.title, 40, 62, W - 80);
+    c.fillText(this.title, 40, 62, VIEW.left - 60); // clear of the View button
     c.fillStyle = MUTED;
     c.font = '22px system-ui, sans-serif';
     c.fillText(this.density && this.legend ? this.legend : this.subtitle, 40, 100, W - 80);
 
+    if (this.viewing) this.drawOptions(c);
+    else this.drawPlot(c);
+    if (caption) {
+      c.fillStyle = INK;
+      c.font = '22px system-ui, sans-serif';
+      c.textBaseline = 'middle';
+      const left = this.extras.length ? this.extraBox(this.extras.length - 1).right + EXTRA.gap : CAPTION.left;
+      c.fillText(caption, left, CAPTION.middle, CAPTION.right - left);
+      c.textBaseline = 'alphabetic';
+    }
+
+    button(c, BUTTONS.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
+    button(c, BUTTONS.speed, `${speed}×`);
+    button(c, BUTTONS.recenter, 'Recenter');
+    button(c, VIEW, this.viewing ? 'Plot' : 'View');
+    this.extras.forEach((extra, k) => button(c, this.extraBox(k),
+      extra === 'exercise' ? 'Exercise' : this.density ? 'Density on' : 'Density'));
+  }
+
+  /** Show the Density button as on or off; while on, `legend` takes the subtitle's place. */
+  setDensity(on: boolean, legend = ''): void {
+    if (on === this.density) return;
+    this.density = on;
+    this.legend = legend;
+    this.state = ''; // redrawn by the next setState
+  }
+
+  /** The energy profile: each step's curve, its shaded segments, the TS and the intermediates between steps. */
+  private drawPlot(c: CanvasRenderingContext2D): void {
     this.steps.forEach((step, index) => {
       const { s, energy, frames, manifest } = step;
       // approach and departure are relaxed scans, not the IRC, and a scan step has no TS: shaded and named;
@@ -217,28 +262,36 @@ export class EnergyPanel implements Panel {
     c.fillText(this.labels.end, px, py > (PLOT.top + PLOT.bottom) / 2 ? py + 30 : py - 14);
     c.textAlign = 'left';
     c.fillText('reaction coordinate →', PLOT.left, PLOT.bottom + 30);
-    if (caption) {
-      c.fillStyle = INK;
-      c.font = '22px system-ui, sans-serif';
-      c.textBaseline = 'middle';
-      const left = this.extras.length ? this.extraBox(this.extras.length - 1).right + EXTRA.gap : CAPTION.left;
-      c.fillText(caption, left, CAPTION.middle, CAPTION.right - left);
-      c.textBaseline = 'alphabetic';
-    }
-
-    button(c, BUTTONS.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
-    button(c, BUTTONS.speed, `${speed}×`);
-    button(c, BUTTONS.recenter, 'Recenter');
-    this.extras.forEach((extra, k) => button(c, this.extraBox(k),
-      extra === 'exercise' ? 'Exercise' : this.density ? 'Density on' : 'Density'));
   }
 
-  /** Show the Density button as on or off; while on, `legend` takes the subtitle's place. */
-  setDensity(on: boolean, legend = ''): void {
-    if (on === this.density) return;
-    this.density = on;
-    this.legend = legend;
-    this.state = ''; // redrawn by the next setState
+  /** Show or hide the view options in the plot's place. */
+  toggleView(): void {
+    this.viewing = !this.viewing;
+    this.dot.visible = !this.viewing;
+    this.state = '';
+  }
+
+  private optionBox(k: number) {
+    const left = OPTION.left + (k % 3) * (OPTION.width + OPTION.gap);
+    const top = OPTION.top + Math.floor(k / 3) * (OPTION.height + OPTION.gap);
+    return { left, right: left + OPTION.width, top, bottom: top + OPTION.height };
+  }
+
+  /** The view options: each a button that reads on or off, the drawing style by name. */
+  private drawOptions(c: CanvasRenderingContext2D): void {
+    OPTIONS.forEach((name, k) => {
+      const box = this.optionBox(k);
+      const on = name === 'style' || display[name];
+      if (on) {
+        rounded(c, box.left, box.top, box.right - box.left, box.bottom - box.top, 16);
+        c.fillStyle = 'rgba(230, 159, 0, 0.22)';
+        c.fill();
+      }
+      button(c, box, name === 'style' ? STYLE_NAMES[display.style] : `${OPTION_NAMES[name]}: ${on ? 'on' : 'off'}`);
+    });
+    c.fillStyle = MUTED;
+    c.font = '18px system-ui, sans-serif';
+    c.fillText('On the desktop: H, A, L, C, F and S do the same.', OPTION.left, OPTION.top + 2 * (OPTION.height + OPTION.gap) + 16);
   }
 
   private extraBox(k: number) {
