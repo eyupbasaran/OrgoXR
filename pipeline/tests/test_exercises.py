@@ -29,7 +29,7 @@ def test_every_lesson_that_lists_a_built_type_has_keys():
                               "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r7a-epoxide-base",
                               "r7b-epoxide-acid", "r8-cyanohydrin", "s1-bromobutane", "s2-butanol", "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
-                              "s8-dimethylcyclohexane", "s9-butene"]
+                              "s8-dimethylcyclohexane", "s9-butene"] + [f"v-rs-{k:02d}" for k in range(1, 21)]
 
 
 @pytest.mark.parametrize("name", WITH_EXERCISES)
@@ -38,7 +38,7 @@ def test_the_committed_keys_are_the_ones_the_compiler_works_out(name):
     assert stored.manifest["exercises"] == exercises.keys(defn, stored.arrays, maps, stored.manifest["steps"])
 
 
-@pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith("s") and n != "s9-butene"])  # no centre
+@pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith(("s", "v-rs")) and n != "s9-butene"])  # no centre
 def test_the_priorities_give_each_label_and_the_lowest_one_points_away(name):
     _, stored, _ = _lesson(name)
     elements = [atom["element"] for atom in stored.manifest["atoms"]]

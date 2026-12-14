@@ -63,7 +63,9 @@ Not built, of the core 30:
   - **EX-S05**: the left isomer, turned by the student, against a target held still on the right. First a copy of the same isomer, turned 120° about (1, 1, 1): it superimposes (RMSD 0.5 Å or less, each molecule centred on its own middle). Then its enantiomer, turned the same way: the student must say it cannot be done; the closest a proper rotation brings them (1.3 to 1.9 Å in these lessons) is told afterwards.
   - **EX-S06**: each pair of isomers where the lesson lays them out, then each meso isomer beside its own mirror image (identical). The answers are the lesson's own relations.
   - **EX-S09**: E or Z, for each isomer of but-2-ene.
-- Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
+- **Variants (FR-X05).** `orgoxr variants` writes 20 R/S practice lessons (`v-rs-01` to `v-rs-20`, the menu's Practice group): each is one carbon with H and three other groups, shuffled from a fixed list of 16 with a fixed seed, as its two enantiomers, compiled like any other lesson. Each variant carries EX-S01, S02, S03, S05, S06 and S07, so each of these six types has 20 generated instances beside the authored ones.
+  - Left out: sets that would fall apart on one carbon (a halogen with OH, NH₂, SH or OCH₃, or two of those), the authored lessons' molecules, and sets CIP rule 1a cannot rank.
+  - Not built: variants for the conformation (Newman) types, which need each variant's rotation computed as a conformation step.
 
 ## 1. Templates (proposal §2.1)
 

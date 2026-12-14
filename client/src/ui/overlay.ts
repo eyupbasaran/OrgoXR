@@ -9,6 +9,7 @@ const GROUPS: [string, (module: string) => boolean][] = [
   ['Conformations', (module) => module.startsWith('C')],
   ['Stereochemistry', (module) => module.startsWith('S')],
   ['Reactions', (module) => module.startsWith('R')],
+  ['Practice (generated)', (module) => module === 'P'],
 ];
 
 export class Overlay {

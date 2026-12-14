@@ -261,6 +261,18 @@ describe('stereochemistry types', () => {
   });
 });
 
+describe('practice variants', () => {
+  it('gives every generated lesson the stereochemistry exercises of an authored one', () => {
+    for (let k = 1; k <= 20; k++) {
+      const lesson = fixture(`v-rs-${String(k).padStart(2, '0')}`);
+      expect(lesson.manifest.module).toBe('P');
+      expect(exercisesOf(lesson).map((exercise) => exercise.tasks.map((task) => task.kind).join(' '))).toEqual([
+        'orient rank label', 'orient rank label', 'swap swap', 'superpose superpose', 'relation',
+      ]);
+    }
+  });
+});
+
 describe('approach, endo or exo, and faces', () => {
   it('lets the step\'s own path pass where the new bond is 2.5 Å long', () => {
     for (const name of ['r1-sn2', 'r8-cyanohydrin']) {
