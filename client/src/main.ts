@@ -207,6 +207,7 @@ async function main(): Promise<void> {
   // first-run hints on the desktop, each gone once done (FR-I08)
   const hints = new Onboarding(['orbit', 'zoom', ...(still ? [] : ['scrub', 'view'] as const),
     ...(exercisable ? ['exercise'] as const : [])]);
+  let scrubbed: { index: number; s: number; at: number } | null = null; // where a held scrub handle was, and when
   const onPanel = (action: PanelAction, held: boolean) => {
     if (action.kind === 'scrub' || action.kind === 'view' || action.kind === 'exercise') hints.mark(action.kind);
     if (exercises.onAction(action, held)) return;
@@ -219,6 +220,15 @@ async function main(): Promise<void> {
     else if (action.kind === 'scrub') {
       timeline.playing = !held && timeline.playing;
       timeline.seek(timeline.timeAt(action.index, frameAtS(steps[action.index].s, action.s)));
+      // a pulse as the handle passes a TS or moves on to another step, over an intermediate (FR-I05)
+      const ts = steps[action.index].manifest.ts_frame;
+      const tsAt = ts === null ? null : steps[action.index].s[ts];
+      const now = performance.now();
+      const dragged = held && scrubbed !== null && now - scrubbed.at < 150; // the same drag, not a new press
+      const crossed = dragged && scrubbed!.index === action.index && tsAt !== null
+        && (scrubbed!.s - tsAt) * (action.s - tsAt) < 0;
+      if (dragged && (crossed || scrubbed!.index !== action.index)) pointers.buzz(crossed ? 0.7 : 0.45, 35);
+      scrubbed = held ? { index: action.index, s: action.s, at: now } : null;
     }
   };
 

@@ -254,3 +254,9 @@ body.recording canvas {
 body.recording .hints {
   display: none;
 }
+
+/* previous and next step, beside the step menu */
+.controls button.step-nav {
+  padding-left: 10px;
+  padding-right: 10px;
+}

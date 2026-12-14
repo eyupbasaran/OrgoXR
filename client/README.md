@@ -63,7 +63,7 @@ npm --prefix client run typecheck
 - Space plays and pauses;
 - ← and → step a frame;
 - 1–4 pick a speed.
-- on a lesson of several steps, the Step menu plays from the start of the step chosen.
+- on a lesson of several steps, the Step menu plays from the start of the step chosen, and ‹ › (or [ and ]) go to the previous or next step.
 - R starts recording mode, for demo videos: the page's controls and the cursor hide, and the camera sways slowly from side to side; R or Esc ends it. `?record` in the address starts in it.
 
 ## What it shows
