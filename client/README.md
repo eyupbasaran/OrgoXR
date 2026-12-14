@@ -38,7 +38,7 @@ npm --prefix client run typecheck
 - **Panel.** Point with a controller and pull the trigger, or pinch with your hand:
   - Play/Pause, the speed (0.25× to 2×) and Recenter;
   - anywhere on the energy curve, to jump there; hold and drag to scrub.
-- **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it.
+- **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it. The molecule brightens a little while you point at it, and more while you hold it.
 - **Scale.** Grab with both hands, then pull them apart or together.
 - **Move a panel.** Point at a panel where it has no button and pull the trigger (or pinch), or squeeze the grip while pointing at it: it follows your hand and stays where you let go. Recenter puts every panel back. On the desktop, drag a panel where it has no button.
 
