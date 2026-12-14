@@ -28,6 +28,11 @@ export interface Targets {
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
   drop?: (raycaster: Raycaster) => void; // the release of a press pick took (an arrow ends where it is let go)
   aim?: (raycaster: Raycaster) => void; // each frame while that press is held
+  twist?: { // a dihedral task's bond, held by a press on it and turned by rolling the hand about its ray
+    hold: (raycaster: Raycaster, degrees: number) => boolean;
+    to: (degrees: number) => void;
+    release: () => void;
+  };
   movable?: () => Object3D[]; // the panels that can be carried
   lift?: (level: number) => void; // brighten the molecule: HOVER while a ray could grab it, HELD while it is held
 }
@@ -35,7 +40,7 @@ export interface Targets {
 export const HOVER = 0.035; // the molecule's added light while a hand points at it, free to grab it
 export const HELD = 0.08; // and while it is held
 
-type Press = 'scrub' | 'grab' | 'carry' | 'pick' | null;
+type Press = 'scrub' | 'grab' | 'carry' | 'pick' | 'twist' | null;
 type Carry = { mesh: Object3D; offset: Matrix4 }; // a panel carried by a hand: its pose in the hand's frame
 
 interface Grab {
@@ -56,6 +61,14 @@ const carried = new Matrix4();
 const plane = new Plane();
 const point = new Vector3();
 
+/** How far, in degrees, `controller` has rolled about its ray since `from` (the twist part of the turn since then). */
+function rollOf(controller: XRTargetRaySpace, { from, forward }: { from: Quaternion; forward: Vector3 }): number {
+  controller.getWorldQuaternion(rotation);
+  const change = rotation.multiply(inverse.copy(from).invert()); // world turn since the hold began
+  const along = change.x * forward.x + change.y * forward.y + change.z * forward.z;
+  return (-2 * Math.atan2(along, change.w) * 180) / Math.PI; // clockwise as the hand sees it is positive
+}
+
 /** The nearest visible panel of `meshes` under the raycaster's ray, if any. */
 function panelUnder(meshes: Object3D[]): ReturnType<Raycaster['intersectObject']>[number] | undefined {
   return raycaster.intersectObjects(meshes.filter((mesh) => mesh.visible), false)[0];
@@ -63,7 +76,7 @@ function panelUnder(meshes: Object3D[]): ReturnType<Raycaster['intersectObject']
 
 export class Pointers {
   private readonly hands: { controller: XRTargetRaySpace; ray: Line; cursor: Mesh; press: Press; grab: Grab | null;
-    carry: Carry | null; source: XRInputSource | null }[] = [];
+    carry: Carry | null; source: XRInputSource | null; rolled?: { from: Quaternion; forward: Vector3 } }[] = [];
   private pair: { distance: number; scale: number; middle: Vector3; holder: Vector3 } | null = null;
   private lifted = 0; // the light last added to the molecule
 
@@ -124,6 +137,7 @@ export class Pointers {
     this.lift(level);
     for (const hand of this.hands) {
       if (hand.carry) this.carry(hand.controller, hand.carry);
+      if (hand.press === 'twist' && hand.rolled) this.targets.twist?.to(rollOf(hand.controller, hand.rolled));
       if (hand.press === 'pick' && this.targets.aim) {
         raycaster.setFromXRController(hand.controller);
         this.targets.aim(raycaster);
@@ -148,6 +162,15 @@ export class Pointers {
       return;
     }
     if (this.startCarry(hand)) return; // a panel, where it has no button
+    if (this.targets.twist) {
+      const from = hand.controller.getWorldQuaternion(new Quaternion());
+      if (this.targets.twist.hold(raycaster, 0)) {
+        hand.rolled = { from, forward: new Vector3(0, 0, -1).applyQuaternion(from) };
+        hand.press = 'twist';
+        pulse(hand.source, 0.25, 15);
+        return;
+      }
+    }
     if (this.targets.pick?.(raycaster)) {
       hand.press = 'pick';
       return;
@@ -179,9 +202,11 @@ export class Pointers {
       raycaster.setFromXRController(hand.controller);
       this.targets.drop?.(raycaster);
     }
+    if (hand.press === 'twist') this.targets.twist?.release();
     hand.press = null;
     hand.grab = null;
     hand.carry = null;
+    hand.rolled = undefined;
     this.pair = null;
     for (const other of this.hands) if (other.grab) this.startGrab(other); // the remaining hand takes over
   }

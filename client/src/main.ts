@@ -57,6 +57,7 @@ const LABEL_ROOM = 1.1; // Å above the highest atom of a stereochemistry lesson
 const ROW = 0.75; // m: a row of stereoisomers is shrunk to at most this wide, so three fit beside the panel
 const BESIDE = 0.012; // m between the energy panel and the 2D panel
 const SKELETAL_TURN = -0.22; // rad: the 2D panel turned a little towards the middle
+const TWIST_PER_PIXEL = 0.6; // degrees a held bond turns per pixel the mouse moves across
 const SWAY = 14; // degrees either side, in recording mode
 const SWAY_PERIOD = 16; // s for a sway there and back
 
@@ -246,17 +247,25 @@ async function main(): Promise<void> {
   // an arrow exercise: a press on a bond or atom starts an arrow, and the release ends it (FR-I06), so the drag does
   // not turn the molecule; registered before the turner so it can keep the press from it
   let arrowing = false; // a press on a bond or atom in an arrow exercise, until its release
+  let twisting = false; // a press on the bond a dihedral task turns: dragging across turns it (FR-I07)
   renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (event.button === 0 && exercises.active && exercises.holdTwist(aim(event), event.clientX * TWIST_PER_PIXEL)) {
+      twisting = true;
+      event.stopImmediatePropagation();
+      return;
+    }
     if (event.button !== 0 || !exercises.drawingArrows || !exercises.pick(aim(event))) return;
     arrowing = true;
     event.stopImmediatePropagation();
   });
   window.addEventListener('pointerup', (event) => {
     if (arrowing) exercises.drop(aim(event));
-    arrowing = false;
+    if (twisting) exercises.releaseTwist();
+    arrowing = twisting = false;
   });
   renderer.domElement.addEventListener('pointermove', (event) => {
     if (arrowing) exercises.aim(aim(event)); // the arrow snaps to the site under the mouse
+    if (twisting) exercises.turnHeld(event.clientX * TWIST_PER_PIXEL);
   });
   const turner = new MouseTurner(renderer.domElement, camera, spin, (held) => lift(held ? HELD : 0)); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -369,7 +378,9 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray), movable: () => movable, lift }, onPanel);
+    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray),
+    twist: { hold: (ray, degrees) => exercises.holdTwist(ray, degrees), to: (degrees) => exercises.turnHeld(degrees),
+      release: () => exercises.releaseTwist() }, movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
