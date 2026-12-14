@@ -11,7 +11,8 @@
     "build": "npm run lessons && vite build",
     "build:text": "npm run build && node scripts/text-binaries.mjs dist",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

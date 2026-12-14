@@ -15,6 +15,10 @@ npm --prefix client test           # vitest
 npm --prefix client run typecheck
 ```
 
+### Screenshot check
+
+`npm --prefix client run screenshots -- --base <url>` opens every authored lesson (`--all` adds the generated practice lessons; `--only id,id` picks some) in a headless Chromium at 1280×800, checks that it starts (the page names the lesson, nothing like "Could not start", no error thrown or logged to the console), and saves a screenshot of each in `client/screenshots/`. It speaks the DevTools protocol over the browser's own WebSocket, so it needs no package. It uses Edge on Windows and `google-chrome` elsewhere (`--browser <path>` or `BROWSER` picks another). Serve the client first: `npm run build && npx vite preview --port 4173` (the default `--base`), or the dev server. CI runs it on every pull request and keeps the screenshots as an artifact. Comparing them with stored images is not done yet.
+
 ### Hosting the built client
 
 `npm --prefix client run build` writes a static site to `client/dist/`, every committed lesson included; any host that serves HTTPS can serve it (Quest Browser enters mixed reality only over HTTPS). A host that serves no binary files, such as a Claude artifact, takes `npm --prefix client run build:text`: each `lesson.bin` is written as base64 text beside it (`lesson.bin.base64.txt`), and the client reads that when it finds no `lesson.bin`. Inside a Claude artifact the page runs in a sandboxed frame, so the lessons play on the desktop, but mixed reality does not start.
@@ -96,6 +100,7 @@ src/
   interact/         controllers, hands and the mouse
 tests/              vitest; fixtures/ holds the committed lesson packages
 scripts/lessons.mjs copies tests/fixtures/* to public/lessons/ before dev, quest and build
+scripts/screenshots.mjs opens every lesson headless, checks it starts, and saves its screenshot
 ```
 
 ## Not yet

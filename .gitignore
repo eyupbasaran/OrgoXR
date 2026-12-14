@@ -29,6 +29,7 @@ coverage/
 /packages/
 pipeline/build/
 client/public/lessons/
+client/screenshots/
 
 # Secrets
 .env

@@ -1,0 +1,155 @@
+// Desktop screenshot check (NFR-16): opens every lesson in a headless Chromium (Chrome, or Edge on Windows), checks
+// that it starts (the page names the lesson, says nothing like "Could not start", and throws no error and logs none
+// to the console), and saves a screenshot of each, as it stands a few seconds in.
+// It speaks the DevTools protocol over the browser's own WebSocket, so it needs no package beyond Node 22+.
+//
+//   node scripts/screenshots.mjs [--base <url>] [--out <dir>] [--browser <path>] [--only <id,id>] [--all]
+//
+// --base is where the client is served (default http://localhost:4173, `vite preview`); --all includes the generated
+// practice lessons (v-*), which share the authored lessons' code paths. Exits 1 if any lesson fails.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const WIDTH = 1280;
+const HEIGHT = 800;
+const START_LIMIT = 20_000; // ms for a lesson to say it has started
+const SETTLE = 2_000; // ms of playback before the screenshot
+const HINTS = ['orbit', 'zoom', 'scrub', 'view', 'exercise']; // marked done, so the first-run card stays out of the way
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = args.indexOf(`--${name}`);
+  return at >= 0 ? args[at + 1] : fallback;
+};
+const base = option('base', 'http://localhost:4173').replace(/\/$/, '');
+const out = option('out', 'screenshots');
+const only = option('only', '')?.split(',').filter(Boolean) ?? [];
+const all = args.includes('--all');
+const browser = option('browser', process.env.BROWSER ?? (process.platform === 'win32'
+  ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome'));
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Start the browser headless and return its DevTools WebSocket address, read from the file it writes. */
+async function launch() {
+  const profile = mkdtempSync(join(tmpdir(), 'orgoxr-shots-'));
+  // On a Linux runner there is no GPU: WebGL runs on SwiftShader, and CI's container needs no sandbox. Only this
+  // project's own pages are opened.
+  const linux = process.platform === 'linux' ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--no-sandbox'] : [];
+  const child = spawn(browser, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`, `--window-size=${WIDTH},${HEIGHT}`, ...linux, 'about:blank'], { stdio: 'ignore' });
+  const file = join(profile, 'DevToolsActivePort');
+  for (let waited = 0; waited < 20_000; waited += 100) {
+    if (existsSync(file)) {
+      const [port, path] = readFileSync(file, 'utf8').split('\n');
+      if (port && path) return { child, profile, url: `ws://127.0.0.1:${port.trim()}${path.trim()}` };
+    }
+    await sleep(100);
+  }
+  child.kill();
+  throw new Error(`${browser} did not open a DevTools port`);
+}
+
+/** A DevTools connection: send(method, params, session) resolves with the result; on(event, handler) listens. */
+async function connect(url) {
+  const socket = new WebSocket(url);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  let next = 0;
+  const waiting = new Map();
+  const handlers = new Map();
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id !== undefined) {
+      const { resolve, reject } = waiting.get(message.id);
+      waiting.delete(message.id);
+      if (message.error) reject(new Error(`${message.error.message}`));
+      else resolve(message.result);
+    } else for (const handler of handlers.get(message.method) ?? []) handler(message.params);
+  });
+  return {
+    send: (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
+      const id = next++;
+      waiting.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
+    }),
+    on: (method, handler) => handlers.set(method, [...(handlers.get(method) ?? []), handler]),
+    close: () => socket.close(),
+  };
+}
+
+async function main() {
+  const index = await fetch(`${base}/lessons/index.json`).then((response) => {
+    if (!response.ok) throw new Error(`${base}/lessons/index.json: ${response.status}`);
+    return response.json();
+  });
+  const lessons = index.filter(({ id }) => (only.length ? only.includes(id) : all || !id.startsWith('v-')));
+  if (!lessons.length) throw new Error('no lessons to check');
+  mkdirSync(out, { recursive: true });
+
+  const { child, profile, url } = await launch();
+  const devtools = await connect(url);
+  const failures = [];
+  try {
+    const { targetId } = await devtools.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await devtools.send('Target.attachToTarget', { targetId, flatten: true });
+    const send = (method, params) => devtools.send(method, params, sessionId);
+    let errors = [];
+    devtools.on('Runtime.exceptionThrown', ({ exceptionDetails }) =>
+      errors.push(exceptionDetails.exception?.description ?? exceptionDetails.text));
+    devtools.on('Runtime.consoleAPICalled', ({ type, args: values }) => {
+      if (type === 'error') errors.push(values.map((value) => value.value ?? value.description ?? '').join(' '));
+    });
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+    await send('Page.addScriptToEvaluateOnNewDocument',
+      { source: `localStorage.setItem('orgoxr-hints-done', ${JSON.stringify(JSON.stringify(HINTS))});` });
+    const read = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+
+    for (const { id, title } of lessons) {
+      errors = [];
+      const started = Date.now();
+      await send('Page.navigate', { url: `${base}/?lesson=${id}` });
+      let subtitle = '';
+      while (Date.now() - started < START_LIMIT) {
+        await sleep(200);
+        subtitle = (await read(`document.querySelector('#lesson-subtitle')?.textContent ?? ''`).catch(() => '')) ?? '';
+        if (subtitle && !subtitle.startsWith('Loading')) break;
+      }
+      await sleep(SETTLE);
+      const shown = await read(`document.querySelector('#lesson-title')?.textContent ?? ''`);
+      const problems = [];
+      if (!subtitle || subtitle.startsWith('Loading')) problems.push(`did not start within ${START_LIMIT / 1000} s`);
+      if (subtitle.startsWith('Could not start')) problems.push(subtitle);
+      if (shown !== title) problems.push(`title "${shown}", not "${title}"`);
+      problems.push(...errors.map((error) => `error: ${error.split('\n')[0]}`));
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(out, `${id}.png`), Buffer.from(data, 'base64'));
+      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      if (problems.length) failures.push({ id, problems });
+      console.log(`${problems.length ? 'FAIL' : 'ok  '} ${id} (${seconds} s)${problems.length ? `: ${problems.join('; ')}` : ''}`);
+    }
+  } finally {
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    await devtools.send('Browser.close').catch(() => child.kill());
+    devtools.close();
+    await Promise.race([exited, sleep(5_000)]);
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch {
+      console.warn(`could not remove the browser profile ${profile}`); // Windows may hold it a moment longer
+    }
+  }
+  console.log(`${lessons.length - failures.length} of ${lessons.length} lessons started cleanly; screenshots in ${out}/`);
+  if (failures.length) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
