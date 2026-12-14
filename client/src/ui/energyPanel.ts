@@ -68,7 +68,8 @@ export class EnergyPanel implements Panel {
   private readonly dot: Mesh;
   private readonly spans: [number, number][]; // each step's reaction coordinate, first to last
   private readonly energies: [number, number];
-  private state = '';
+  private shown: [boolean, number, string, boolean, number] | null = null; // what the texture was last drawn with
+  private readonly cursorAt: [number, number] = [0, 0];
   private density = false;
   private legend = '';
   private viewing = false; // the view options show in the plot's place
@@ -96,15 +97,16 @@ export class EnergyPanel implements Panel {
   }
 
   setState(playing: boolean, speed: number, caption = ''): void {
-    const state = `${playing}/${speed}/${caption}/${this.viewing}/${display.version}`;
-    if (state === this.state) return;
-    this.state = state;
+    const shown = this.shown; // compared field by field, so a frame makes no string
+    if (shown && shown[0] === playing && shown[1] === speed && shown[2] === caption && shown[3] === this.viewing
+      && shown[4] === display.version) return;
+    this.shown = [playing, speed, caption, this.viewing, display.version];
     this.draw(playing, speed, caption);
     this.texture.needsUpdate = true;
   }
 
   setCursor(index: number, s: number, energy: number): void {
-    const [x, y] = this.toPlot(index, s, energy);
+    const [x, y] = this.toPlot(index, s, energy, this.cursorAt);
     const height = (PANEL_WIDTH * H) / W;
     this.dot.position.x = (x / W - 0.5) * PANEL_WIDTH;
     this.dot.position.y = (0.5 - y / H) * height;
@@ -135,12 +137,13 @@ export class EnergyPanel implements Panel {
   }
 
   /** Where step `index`'s point (s, energy) sits on the canvas: each step has an equal share of the axis. */
-  private toPlot(index: number, s: number, energy: number): [number, number] {
+  private toPlot(index: number, s: number, energy: number, out: [number, number] = [0, 0]): [number, number] {
     const [s0, s1] = this.spans[index];
     const [e0, e1] = this.energies;
     const share = (PLOT.right - PLOT.left) / this.steps.length;
-    return [PLOT.left + share * (index + (s - s0) / (s1 - s0)),
-      PLOT.bottom - ((energy - e0) / (e1 - e0)) * (PLOT.bottom - PLOT.top)];
+    out[0] = PLOT.left + share * (index + (s - s0) / (s1 - s0));
+    out[1] = PLOT.bottom - ((energy - e0) / (e1 - e0)) * (PLOT.bottom - PLOT.top);
+    return out;
   }
 
   private draw(playing: boolean, speed: number, caption: string): void {
@@ -181,7 +184,7 @@ export class EnergyPanel implements Panel {
     if (on === this.density) return;
     this.density = on;
     this.legend = legend;
-    this.state = ''; // redrawn by the next setState
+    this.shown = null; // redrawn by the next setState
   }
 
   /** The energy profile: each step's curve, its shaded segments, the TS and the intermediates between steps. */
@@ -268,7 +271,7 @@ export class EnergyPanel implements Panel {
   toggleView(): void {
     this.viewing = !this.viewing;
     this.dot.visible = !this.viewing;
-    this.state = '';
+    this.shown = null;
   }
 
   private optionBox(k: number) {

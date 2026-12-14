@@ -19,7 +19,9 @@ export class Overlay {
   private readonly speeds: HTMLButtonElement[] = [];
   private dragging = false;
   private steps: HTMLSelectElement | null = null; // the step menu, on a lesson of several steps
-  private shown = '';
+  private shown: [boolean, number, number] | null = null; // play state, speed and clock in hundredths, as last shown
+  private scrubbed = -1;
+  private stepShown = -1;
 
   constructor(private readonly timeline: LessonTimeline | null, title: string, subtitle: string) {
     document.querySelector('#lesson-title')!.textContent = title;
@@ -123,14 +125,23 @@ export class Overlay {
   update(): void {
     const { timeline } = this;
     if (!timeline) return;
-    if (!this.dragging) this.scrub.value = String(Math.round((timeline.time / timeline.duration) * 1000));
-    if (this.steps && document.activeElement !== this.steps) {
-      const index = String(timeline.place(timeline.time).index);
-      if (this.steps.value !== index) this.steps.value = index;
+    // the page is touched only when something it shows has changed
+    const scrubbed = Math.round((timeline.time / timeline.duration) * 1000);
+    if (!this.dragging && scrubbed !== this.scrubbed) {
+      this.scrub.value = String(scrubbed);
+      this.scrubbed = scrubbed;
     }
-    const state = `${timeline.playing}/${timeline.speed}/${timeline.time.toFixed(2)}`;
-    if (state === this.shown) return;
-    this.shown = state;
+    if (this.steps && document.activeElement !== this.steps) {
+      const index = timeline.place(timeline.time).index;
+      if (index !== this.stepShown) {
+        this.steps.value = String(index);
+        this.stepShown = index;
+      }
+    }
+    const clock = Math.round(timeline.time * 100);
+    const shown = this.shown;
+    if (shown && shown[0] === timeline.playing && shown[1] === timeline.speed && shown[2] === clock) return;
+    this.shown = [timeline.playing, timeline.speed, clock];
     this.play.textContent = timeline.playing ? 'Pause' : 'Play';
     this.clock.value = `${timeline.time.toFixed(2)} s`;
     this.speeds.forEach((button, k) => button.classList.toggle('active', SPEEDS[k] === timeline.speed));

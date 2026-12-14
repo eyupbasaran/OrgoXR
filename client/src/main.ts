@@ -381,6 +381,8 @@ async function main(): Promise<void> {
   const positions = new Float32Array(steps[0].atoms * 3);
   let last = performance.now();
   let drawnVersion = display.version;
+  // each step's caption, playing and held, made once rather than each frame
+  const captions = steps.map((_, index) => [false, true].map((hold) => caption(lesson, { index, frame: 0, hold })));
   renderer.setAnimationLoop((now: number, frame?: XRFrame) => {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
@@ -413,13 +415,17 @@ async function main(): Promise<void> {
     densityView?.update(place.index, place.frame, positions);
     if (hovered !== null) halo.position.fromArray(positions, 3 * hovered);
     const energy = sampleSeries(step.energy, 1, 0, place.frame);
-    views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
+    for (let k = 0; k < views.length; k++) {
+      views[k].brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds);
+    }
     const plot = panel as EnergyPanel;
     plot.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
-    plot.setState(timeline.playing, timeline.speed, caption(lesson, place));
+    plot.setState(timeline.playing, timeline.speed, captions[place.index][place.hold ? 1 : 0]);
     if (renderer.xr.isPresenting) pointers.update();
-    else steer(seconds);
-    overlay.update();
+    else {
+      steer(seconds);
+      overlay.update(); // the page's playback bar is not seen in the headset
+    }
     renderer.render(scene, camera);
   });
 }

@@ -93,7 +93,8 @@ export class MoleculeView {
     this.sticks = new InstancedMesh(new CylinderGeometry(1, 1, 1, 20, 1, true),
       new MeshStandardMaterial({ roughness: 0.45, metalness: 0 }), capacity);
     const arrow = new Color(ARROW);
-    bonds.forEach((bond, k) => {
+    for (let k = 0; k < bonds.length; k++) { // a loop, not forEach, so a frame makes no closure
+      const bond = bonds[k];
       const [i, j] = bond.atoms;
       const slot = this.slots[k];
       this.sticks.setColorAt(slot, colours[i]);
@@ -103,13 +104,13 @@ export class MoleculeView {
           this.sticks.setColorAt(slot + 2 * extra, colours[i]);
           this.sticks.setColorAt(slot + 2 * extra + 1, colours[j]);
         }
-        return;
+        continue;
       }
       for (let d = 0; d < DASHES; d++) {
         const base = d < DASHES / 2 ? colours[i] : colours[j];
         this.sticks.setColorAt(slot + 2 + d, base.clone().lerp(arrow, TINT));
       }
-    });
+    }
     for (const mesh of [this.atoms, this.outlines, this.sticks]) {
       mesh.frustumCulled = false; // instances move every frame; the bounding sphere would go stale
       this.group.add(mesh);
@@ -139,9 +140,8 @@ export class MoleculeView {
   update(positions: Float32Array, frame: number): void {
     if (display.focus !== this.shownFocus) this.recolour();
     this.occlude(positions);
-    const gone = (i: number) => !display.hydrogens && this.spectatorH[i];
     for (let i = 0; i < this.vdw.length; i++) {
-      if (gone(i)) {
+      if (this.gone(i)) {
         this.atoms.setMatrixAt(i, hidden);
         this.outlines.setMatrixAt(i, hidden);
         continue;
@@ -158,7 +158,7 @@ export class MoleculeView {
     bonds.forEach((bond, k) => {
       const [i, j] = bond.atoms;
       const slot = this.slots[k];
-      if (gone(i) || gone(j) || BOND_RADIUS <= 1e-4) {
+      if (this.gone(i) || this.gone(j) || BOND_RADIUS <= 1e-4) {
         for (let s = slot; s < (this.slots[k + 1] ?? this.sticks.count); s++) this.sticks.setMatrixAt(s, hidden);
         return;
       }
@@ -203,6 +203,11 @@ export class MoleculeView {
     this.sticks.instanceMatrix.needsUpdate = true;
   }
 
+  /** Whether atom `i` is hidden: a spectator hydrogen, with the hydrogens off. */
+  private gone(i: number): boolean {
+    return !display.hydrogens && this.spectatorH[i];
+  }
+
   /** Darken each atom by how crowded it is: the atoms within CROWD Å, the nearer the more. */
   private occlude(positions: Float32Array): void {
     const n = this.vdw.length;
@@ -217,8 +222,9 @@ export class MoleculeView {
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d < CROWD) crowd += 1 - d / CROWD;
       }
-      const base = display.focus ? this.colours[i].clone().lerp(DIM, DIMMING * (1 - (focus[i] ?? 1))) : this.colours[i];
-      this.atoms.setColorAt(i, shaded.copy(base).multiplyScalar(1 - SHADE * Math.min(crowd / (CROWDED * 0.5), 1)));
+      shaded.copy(this.colours[i]);
+      if (display.focus) shaded.lerp(DIM, DIMMING * (1 - (focus[i] ?? 1)));
+      this.atoms.setColorAt(i, shaded.multiplyScalar(1 - SHADE * Math.min(crowd / (CROWDED * 0.5), 1)));
     }
     if (this.atoms.instanceColor) this.atoms.instanceColor.needsUpdate = true;
   }

@@ -260,7 +260,7 @@ Each elementary step is one of three kinds:
 | NFR-01 | Every lesson runs at a locked frame rate, 72 or 90 Hz as chosen in S09, with no dropped frames: with density off, and for SN2 and Diels–Alder also with density on | OVR Metrics over a scripted 60 s run. p95 frame time within the budget (13.9 ms at 72 Hz, 11.1 ms at 90 Hz); no frame over twice the budget | O2(f), O4(d); C8; [quality §3](../build/07-quality.md#3-performance-weekly-on-the-quest-and-before-every-demo) | The client requests 72 Hz. The S09 measurements are still to be made |
 | NFR-02 | A lesson loads in under 2 s on the Quest; the app starts in under 5 s; no hitch when a lesson starts | Timed on the device | Build plan §3 | Not measured yet |
 | NFR-03 | No crash and no memory growth over a 20-minute session | Soak test before each demo | Build plan §3 | Not run yet |
-| NFR-04 | No allocation per frame; no texture uploads during playback; about 20 draw calls per eye | Code review; performance runs | [Visual design §10–11](../build/03-visual-design.md#10-xr-settings) | Partly: the energy panel's texture is redrawn only when the play state or speed changes |
+| NFR-04 | No allocation per frame; no texture uploads during playback; about 20 draw calls per eye | Code review; performance runs | [Visual design §10–11](../build/03-visual-design.md#10-xr-settings) | Partly (14 Dec): during playback a frame makes no vectors, colours or arrays: the arrow curves are worked out in kept vectors (the same to the bit, checked on all 36,780 arrow frames of the fixtures), and the panel and the playback bar compare what they show field by field rather than through strings; the page's playback bar is not updated in the headset. The energy panel's texture is redrawn only when the play state, speed, caption or view options change. Left: a small object per frame for where playback is (`Timeline.place`), and the exercises' and hand code's own paths. Draw calls: not counted on the Quest yet |
 
 ### 6.2 Correctness and honesty
 
@@ -287,7 +287,7 @@ Each elementary step is one of three kinds:
 | NFR-13 | Free or open-source software only; no cloud or HPC; the pipeline runs on the team's laptop in WSL2 | Licence list in the final report | [Master plan §3](00-master-plan.md#3-fixed-constraints); ADR-01 | Met so far |
 | NFR-14 | Builds are reproducible: the same definition and inputs give a byte-identical package, with one-thread calculations and a pinned conda environment with a lock file | The committed SN2 package matches a fresh build | O1(e) | Built |
 | NFR-15 | Contracts are versioned by semver. Lesson schema v1 and reaction definition v1 are frozen at G1; after that the schema only takes additive changes. Golden vectors v1 come before the validators | Schema validation in CI | [Master plan §11](00-master-plan.md#11-interfaces-contracts-between-the-two-halves) | Schema at `1.0.0-draft.2`; freeze at G1 |
-| NFR-16 | Every pull request runs the pipeline tests, package validation and client tests in CI; desktop screenshot tests and validator parity join later | CI green | [Quality §1](../build/07-quality.md#1-automated-tests-ci-every-pr) | Pipeline and client jobs run. Screenshots and parity not yet |
+| NFR-16 | Every pull request runs the pipeline tests, package validation and client tests in CI; desktop screenshot tests and validator parity join later | CI green | [Quality §1](../build/07-quality.md#1-automated-tests-ci-every-pr) | Partly: the pipeline, client and contracts jobs run; the contracts job runs the golden vectors in Python and in TypeScript (validator parity, ADR-08). Desktop screenshot tests: not yet |
 | NFR-17 | Every change goes through a pull request reviewed by the other member; nothing is pushed straight to `main`. Client pull requests record an on-device check with the fps | PR template | [Master plan §12](00-master-plan.md#12-way-of-working); quality §6 | In place |
 
 ### 6.5 Privacy, AI use and documentation
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: no allocation per frame in playback (NFR-04, partly); NFR-16's status brought up to date (validator parity runs in CI). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: charge halos (FR-L07) and a crowding shade in place of baked AO (FR-L03, NFR-09). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: previous and next step (FR-L08) and scrub pulses (FR-I05); FR-U01's status brought up to date. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: first-run hints on the desktop (FR-I08, partly). No requirement changed |
