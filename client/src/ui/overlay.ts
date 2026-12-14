@@ -18,6 +18,7 @@ export class Overlay {
   private readonly clock = document.querySelector<HTMLOutputElement>('#clock')!;
   private readonly speeds: HTMLButtonElement[] = [];
   private dragging = false;
+  private steps: HTMLSelectElement | null = null; // the step menu, on a lesson of several steps
   private shown = '';
 
   constructor(private readonly timeline: LessonTimeline | null, title: string, subtitle: string) {
@@ -69,6 +70,29 @@ export class Overlay {
     nav.hidden = false;
   }
 
+  /** A menu of the lesson's steps in the playback bar, when it has more than one (FR-U03): choosing one plays from its
+   * start, and the menu follows playback. */
+  listSteps(names: string[]): void {
+    const { timeline } = this;
+    if (!timeline || names.length < 2) return;
+    const menu = document.createElement('select');
+    menu.setAttribute('aria-label', 'Step');
+    menu.className = 'steps';
+    names.forEach((name, k) => {
+      const option = new Option(`Step ${k + 1}/${names.length}`, String(k));
+      option.title = name;
+      menu.append(option);
+    });
+    menu.addEventListener('change', () => {
+      timeline.seek(timeline.starts[Number(menu.value)]);
+      timeline.playing = true;
+      menu.blur(); // the keys go back to playback
+    });
+    menu.title = 'Play from a step';
+    this.scrub.before(menu);
+    this.steps = menu;
+  }
+
   offerXR(enter: () => void): void {
     const button = document.querySelector<HTMLButtonElement>('#enter-xr')!;
     button.hidden = false;
@@ -80,6 +104,10 @@ export class Overlay {
     const { timeline } = this;
     if (!timeline) return;
     if (!this.dragging) this.scrub.value = String(Math.round((timeline.time / timeline.duration) * 1000));
+    if (this.steps && document.activeElement !== this.steps) {
+      const index = String(timeline.place(timeline.time).index);
+      if (this.steps.value !== index) this.steps.value = index;
+    }
     const state = `${timeline.playing}/${timeline.speed}/${timeline.time.toFixed(2)}`;
     if (state === this.shown) return;
     this.shown = state;

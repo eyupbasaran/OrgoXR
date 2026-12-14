@@ -183,3 +183,18 @@ button.active {
 .storyboard p { color: #b9b8b2; margin: 0 0 10px; max-width: 900px; }
 .storyboard canvas { display: block; max-width: 100%; border-radius: 10px; }
 .storyboard a { color: #e69f00; display: inline-block; margin-top: 6px; }
+
+/* the step menu in the playback bar, on a lesson of several steps */
+.controls select.steps {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: rgba(240, 239, 236, 0.1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+.controls select.steps option {
+  color: #111;
+}

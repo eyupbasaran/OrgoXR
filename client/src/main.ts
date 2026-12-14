@@ -311,7 +311,10 @@ async function main(): Promise<void> {
   panels.push(exercises.panel);
 
   const overlay = new Overlay(still ? null : timeline, manifest.title, subtitle);
-  void overlay.listLessons(id);
+  void overlay.listLessons(id).then(() => overlay.listSteps(still ? [] : steps.map((step) => {
+    const name = (key: string) => manifest.intermediates.find((inter) => inter.id === key)?.name ?? key;
+    return `${name(step.manifest.from)} → ${name(step.manifest.to)}`;
+  })));
   if (await arSupported()) {
     overlay.offerXR(async () => {
       if (renderer.xr.isPresenting) return;
