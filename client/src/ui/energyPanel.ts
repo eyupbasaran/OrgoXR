@@ -60,6 +60,7 @@ export class EnergyPanel implements Panel {
   private readonly energies: [number, number];
   private state = '';
   private density = false;
+  private legend = '';
 
   constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string,
     private readonly labels: PlotLabels = REACTION(steps.length),
@@ -138,7 +139,7 @@ export class EnergyPanel implements Panel {
     c.fillText(this.title, 40, 62, W - 80);
     c.fillStyle = MUTED;
     c.font = '22px system-ui, sans-serif';
-    c.fillText(this.subtitle, 40, 100, W - 80);
+    c.fillText(this.density && this.legend ? this.legend : this.subtitle, 40, 100, W - 80);
 
     this.steps.forEach((step, index) => {
       const { s, energy, frames, manifest } = step;
@@ -232,10 +233,11 @@ export class EnergyPanel implements Panel {
       extra === 'exercise' ? 'Exercise' : this.density ? 'Density on' : 'Density'));
   }
 
-  /** Show the Density button as on or off. */
-  setDensity(on: boolean): void {
+  /** Show the Density button as on or off; while on, `legend` takes the subtitle's place. */
+  setDensity(on: boolean, legend = ''): void {
     if (on === this.density) return;
     this.density = on;
+    this.legend = legend;
     this.state = ''; // redrawn by the next setState
   }
 

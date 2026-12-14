@@ -116,14 +116,15 @@ async function main(): Promise<void> {
   };
   const exercisable = (manifest.exercises?.length ?? 0) > 0;
   const density = still ? null : await loadDensity(`lessons/${id}`);
-  const densityView = density ? new DensityView(density, steps.map((step) => step.manifest.id)) : null;
+  const densityView = density ? new DensityView(density, steps) : null;
   if (densityView) molecule.add(densityView.group);
   const extras = [...(exercisable ? ['exercise' as const] : []), ...(density ? ['density' as const] : [])];
   const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle, exercisable)
     : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson), extras);
   const toggleDensity = () => {
     densityView?.show(!densityView.shown);
-    (panel as EnergyPanel).setDensity(densityView?.shown ?? false);
+    (panel as EnergyPanel).setDensity(densityView?.shown ?? false, density
+      ? `Deformation density Δρ at ±${density.isovalue} e/Å³ (B3LYP/def2-SVP): blue gains electrons, red loses them` : '');
   };
   window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyD' && densityView) toggleDensity();
@@ -292,14 +293,13 @@ async function main(): Promise<void> {
     shown.atoms.update(positions, place.frame);
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
     skeletal?.update(place.index, place.frame, timeline.time - timeline.starts[place.index]);
-    densityView?.update(place.index, place.frame);
+    densityView?.update(place.index, place.frame, positions);
     if (hovered !== null) halo.position.fromArray(positions, 3 * hovered);
     const energy = sampleSeries(step.energy, 1, 0, place.frame);
     views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
     const plot = panel as EnergyPanel;
     plot.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
-    plot.setState(timeline.playing, timeline.speed, densityView?.shown
-      ? `Δρ ±${density!.isovalue} e/Å³: blue gains electrons, red loses them` : caption(lesson, place));
+    plot.setState(timeline.playing, timeline.speed, caption(lesson, place));
     if (renderer.xr.isPresenting) pointers.update();
     else controls.update();
     overlay.update();

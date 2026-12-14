@@ -17,7 +17,10 @@
   - The free atoms are spherical and at the same level, B3LYP with fractional occupations (PySCF's `atom_ks`).
   - Subtracting Hartree–Fock atoms instead (PySCF's usual SAD guess) leaves a spurious difference at every nucleus, because the functional differs.
 - **Cost.** One single point on SN2's TS (16 atoms, 152 basis functions) took 9 s in the gas phase and about 50 s with PCM, including Δρ on 43k grid points. Diels–Alder's TS (20 atoms, 208 functions) took 18 s in the gas phase.
-- **Size.** Δρ ranges from about −0.35 to +0.77 e/Å³ outside the atoms' balls, and moves about 2.6–2.9 electrons (∫Δρ⁺ on the grid).
+- **Size.** Outside the atoms' balls, Δρ ranges from about −0.35 to +0.77 e/Å³ and moves 2.6–2.9 electrons (∫Δρ⁺ on the grid).
+  - On the whole 48³ grid of `orgoxr density`, cores included, SN2 moves 3.9–4.2 electrons at its 22 keyframes.
+  - There ∫Δρ is +0.94 to +1.10 e. That is hydroxide's extra electron: the free atoms are neutral and the lesson has charge −1.
+  - For the neutral Diels–Alder, ∫Δρ is within ±0.06 e, which is how far the grid falls short of the whole field.
 
 ## Fixed splats
 
@@ -49,7 +52,8 @@ What the table shows:
   - Uses a cubic grid of 48³ around each keyframe's atoms.
   - Stores it as signed bytes of 0.004 e/Å³ in `density.json` beside the package: about 3.4 MB for SN2. It is a separate file, so `orgoxr build` stays fast and byte for byte reproducible.
 - **Client.**
-  - Draws ± isosurfaces at ±0.05 e/Å³, polygonized by marching cubes the first time the layer is shown.
+  - Draws ± isosurfaces at ±0.1 e/Å³ (at ±0.05 every C–H bond showed and hid the reaction), polygonized by marching cubes the first time the layer is shown.
+  - Moves each vertex with its two nearest atoms at its keyframe (a vertex-shader shift), so a molecule that travels between keyframes carries its cloud instead of leaving a ghost.
   - Blue where bonding gathers electrons, red where it takes them away, as proposal §2.1 colours them.
   - Playback fades between the two keyframes around the frame shown, through four meshes, so nothing is rebuilt per frame.
 - **Not measured: the frame rate on the Quest with density on** (NFR-01).
