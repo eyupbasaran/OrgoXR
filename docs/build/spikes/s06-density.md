@@ -1,0 +1,61 @@
+# S06 Electron density: the field, and whether fixed splats can carry it
+
+**Date:** 14 Dec 2026. **Question (ADR-05):** can we compute the electron density along a lesson, and represent it with Gaussian splats the headset can draw?
+
+**Answer:**
+
+- **The field, yes.** The deformation density Δρ along the SN2 and Diels–Alder paths comes from PySCF single points on the lesson's own frames. It takes about a minute per keyframe on one thread, and is now `orgoxr density`.
+- **Fixed splats, no.** Fixed isotropic splats fitted by non-negative least squares leave half of Δρ⁺ and nearly all of Δρ⁻ unexplained. The full fit of ADR-05 (anisotropic splats, Adam on a GPU) needs PyTorch, which the environment does not have.
+- **So the client draws ± isosurfaces of the same field**, the fallback named in ADR-05 and FR-D04. O4 is partly met.
+
+## The field
+
+- **Level.** B3LYP/def2-SVP with density fitting, in the lesson's solvent as PCM, on the xTB geometry of each keyframe (PySCF 2.14, one thread).
+  - In the gas phase, the SCF of SN2's first frame did not converge: hydroxide sits 6.5 Å from the substrate there.
+  - With PCM it converges in DIIS. An SCF that still does not converge is finished second order.
+- **Field.** Δρ = ρ − Σ ρ_atom.
+  - The free atoms are spherical and at the same level, B3LYP with fractional occupations (PySCF's `atom_ks`).
+  - Subtracting Hartree–Fock atoms instead (PySCF's usual SAD guess) leaves a spurious difference at every nucleus, because the functional differs.
+- **Cost.** One single point on SN2's TS (16 atoms, 152 basis functions) took 9 s in the gas phase and about 50 s with PCM, including Δρ on 43k grid points. Diels–Alder's TS (20 atoms, 208 functions) took 18 s in the gas phase.
+- **Size.** Δρ ranges from about −0.35 to +0.77 e/Å³ outside the atoms' balls, and moves about 2.6–2.9 electrons (∫Δρ⁺ on the grid).
+
+## Fixed splats
+
+The spike script is `pipeline/spikes/s06_splats.py`. Its basis is fixed isotropic Gaussians tied to the atoms, 253 for SN2:
+
+- one on each nucleus (σ 0.25 Å);
+- twelve at 0.55 Å around each nucleus (0.35 Å for H) along the icosahedron's vertices (σ 0.3 Å);
+- three along each bond that exists at some keyframe (σ 0.3 Å).
+
+The weights were fitted by NNLS to Δρ⁺ and Δρ⁻ separately, on a 0.3 Å grid that leaves out the atoms' balls.
+
+| SN2 frame | Grid points | Relative L1, Δρ⁺ | Relative L1, Δρ⁻ | Splats used (+ / −) |
+|---|---|---|---|---|
+| 0 (hydroxide 6.5 Å away) | 42,952 | 0.48 | 0.98 | 48 / 67 |
+| 89 (TS) | 30,091 | 0.52 | 0.96 | 46 / 67 |
+| 209 (bromide 6.5 Å away) | 40,741 | 0.66 | 0.99 | 43 / 77 |
+
+What the table shows:
+
+- **Δρ⁺** is the lone pairs and the bonds. Fixed lobes catch half of it at best.
+- **Δρ⁻** is thin shells just outside the cores and depleted regions between them. It is almost entirely missed: NNLS gives up on it.
+- **The gap is structural, not a lack of splats.** More fixed centres would not close it. The splats' positions and shapes would have to be fitted, which is ADR-05's plan with Adam on a GPU.
+- **Thresholds.** ADR-05 fixes them at G2. Any reasonable one would be well below these numbers.
+
+## What was built instead
+
+- **Pipeline: `orgoxr density FILE --package FOLDER`.**
+  - Computes Δρ at the first and last frames and 20 keyframes along the path.
+  - Uses a cubic grid of 48³ around each keyframe's atoms.
+  - Stores it as signed bytes of 0.004 e/Å³ in `density.json` beside the package: about 3.4 MB for SN2. It is a separate file, so `orgoxr build` stays fast and byte for byte reproducible.
+- **Client.**
+  - Draws ± isosurfaces at ±0.05 e/Å³, polygonized by marching cubes the first time the layer is shown.
+  - Blue where bonding gathers electrons, red where it takes them away, as proposal §2.1 colours them.
+  - Playback fades between the two keyframes around the frame shown, through four meshes, so nothing is rebuilt per frame.
+- **Not measured: the frame rate on the Quest with density on** (NFR-01).
+
+## Open
+
+- The splats of O4 need a fitter with free positions and covariances (ADR-05). That means PyTorch in the environment, or a scipy L-BFGS fit, and a few hours of fitting per lesson.
+- The frame-difference view (proposal: depletion red, accumulation blue between frames) is not built.
+- The blue/red of the density layer is the opposite of the δ⁺/δ⁻ halos' convention (NFR-10, red δ⁻). The halos are not built yet; the two should be reconciled when they are.

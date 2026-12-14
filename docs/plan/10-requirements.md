@@ -215,10 +215,10 @@ Each elementary step is one of three kinds:
 
 | ID | Requirement | Priority | Traces to | Status (4 Nov) |
 |---|---|---|---|---|
-| FR-D01 | Fit the electron density of SN2 and Diels–Alder on every keyframe as Gaussian splat sequences: the total density, and the deformation and frame-difference fields. The last two are computed on a grid in a comoving frame and fitted as separate positive and negative sets | Must | O4(a, c); ADR-05; C5 | Spike S06 W4; fitting W5–W7 |
-| FR-D02 | Report the fidelity: relative L1 error (normalized by the valence electron count) and isosurface distance at the displayed isovalues, against thresholds fixed at G2, and the raw electron count before renormalization | Must | O4(b) | W7 |
-| FR-D03 | Render the total density as one-colour splats, and the two-colour fields as ± isosurfaces or as two one-colour layers (decided at G2). Density has its own toggle | Must | O4(d); [visual design §7](../build/03-visual-design.md#7-electron-density) | Spike S08 W4; client W7 |
-| FR-D04 | If G2 (Sun 22 Nov) is a no-go, show isosurfaces instead, and report O4 as partly met | Must | O4 | Decided at G2 |
+| FR-D01 | Fit the electron density of SN2 and Diels–Alder on every keyframe as Gaussian splat sequences: the total density, and the deformation and frame-difference fields. The last two are computed on a grid in a comoving frame and fitted as separate positive and negative sets | Must | O4(a, c); ADR-05; C5 | Not met as splats ([S06](../build/spikes/s06-density.md)): fixed isotropic splats left relative L1 ≈ 0.5 (Δρ⁺) and 0.97 (Δρ⁻) on SN2. The deformation field itself is built for SN2 and Diels–Alder (`orgoxr density`), on grids at 22 keyframes; the frame-difference field is not |
+| FR-D02 | Report the fidelity: relative L1 error (normalized by the valence electron count) and isosurface distance at the displayed isovalues, against thresholds fixed at G2, and the raw electron count before renormalization | Must | O4(b) | Partly: per keyframe, the electrons Δρ moves, ∫Δρ (the lesson's extra electrons, on the grid) and the quantization error are in density.json. The isosurface distance against thresholds fixed at G2: not measured |
+| FR-D03 | Render the total density as one-colour splats, and the two-colour fields as ± isosurfaces or as two one-colour layers (decided at G2). Density has its own toggle | Must | O4(d); [visual design §7](../build/03-visual-design.md#7-electron-density) | Built as ± isosurfaces at ±0.05 e/Å³ (blue gain, red loss), faded between keyframes, with a Density toggle on the panel and D on the desktop. The frame rate with density on is not measured on the Quest |
+| FR-D04 | If G2 (Sun 22 Nov) is a no-go, show isosurfaces instead, and report O4 as partly met | Must | O4 | Taken (14 Dec): isosurfaces instead of splats; O4 partly met |
 | FR-D05 | Cross-check the automatic arrows with intrinsic bond orbitals (IBOs), shown as orbitals | Should | Build plan §4 | W8; first on the cut list |
 
 ### 5.6 Exercises (FR-X, owners E and K)
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: the electron density (FR-D01–D04) for SN2 and Diels–Alder, as ± isosurfaces of the deformation density, the fallback of FR-D04: spike S06 found fixed splats unable to carry the field. O4 is partly met. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: arrows derived from the intermediates' bond-electron bookkeeping (FR-P08); every hand-written set is among them. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the 2D panel (FR-U02): the skeletal formula beside the energy panel, its changing bonds and arrows in step with the 3D view, atoms linked both ways. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the first exercises (FR-X01–X04, X06): R/S by turning the molecule (EX-S02, then EX-S01) and the E2 anti-periplanar conformation (EX-R3-ANTI), on the headset and the desktop, with Python and TypeScript validators that pass shared golden vectors. Two demo scenarios of proposal §2.3 now run. No requirement changed |

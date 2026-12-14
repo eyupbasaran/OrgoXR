@@ -216,6 +216,11 @@ Status values:
     - the raw electron count before and after normalization — the proposal's < 1% target, reported but not sufficient on its own.
   - **Data.** About 48–88 KB per frame per field, so 150 frames take a few MB in binary.
   - **Fallback.** ± isosurfaces (marching cubes) of the same fields.
+- **Outcome (S06, 14 Dec): the fallback, for the deformation field.**
+  - `orgoxr density` computes Δρ at keyframes (B3LYP/def2-SVP, PCM, against B3LYP free atoms) and stores it on grids beside the package.
+  - The client draws its ± isosurfaces and fades between keyframes.
+  - Fixed isotropic splats fitted by NNLS left relative L1 errors of about 0.5 on Δρ⁺ and 0.97 on Δρ⁻ on SN2. The splats would need free positions and covariances, and the environment has no PyTorch. The splats are not built, and O4 is reported as partly met (FR-D04).
+  - Details in [spike S06](../build/spikes/s06-density.md).
 - **Evidence.** S06, S08; density theme of the lit review (`density_gaussians.md`). The toy PyTorch fitter is kept in [`../lit-review/assets/gmm_toy.py`](../lit-review/assets/gmm_toy.py), with its results.
 
 ## ADR-06 Lesson package format
