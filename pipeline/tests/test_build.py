@@ -206,6 +206,7 @@ def test_distance_cross_check_leaves_a_pi_complex_to_the_wiberg_order():
 
 
 def test_a_named_dihedral_no_embedding_reaches_is_turned_to_rigidly():
+    pytest.importorskip("tblite")  # conformers imports the xTB calculator
     from orgoxr.paths import conformers
 
     positions = np.array([[1.0, 1.0, 0], [0, 0, 0], [1.5, 0, 0], [2.5, 1.0, 0], [2.5, 2.0, 0.0]])  # a 0 deg chain
