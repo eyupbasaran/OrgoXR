@@ -1,0 +1,39 @@
+# R7a — opening an epoxide with ammonia: the nitrogen attacks a ring carbon from the back as the C–O bond
+# breaks, the ring strain driving it, and the zwitterion that forms passes a proton from N to O (not shown) to
+# give 2-aminoethanol (ethanolamine), made this way industrially. A neutral nucleophile, against the alkoxide
+# of r7a. At GFN2-xTB the TS lies 26.6 kcal/mol above the complex, and the zwitterion 9.0 above it: the proton
+# transfer that follows makes the reaction downhill. Heavy atoms carry map numbers; hydrogens are numbered by
+# the pipeline. Water.
+schema: orgoxr.reaction/0.1.0
+id: r7c-epoxide-ammonia
+module: R7a
+title: "Epoxide opening: ammonia + ethylene oxide"
+source: "CHEM 207 textbook, epoxides (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O:3]1[CH2:1][CH2:2]1.[NH3:4]"
+    name: "ethylene oxide + ammonia"
+  I1:
+    smiles: "[O-:3][CH2:2][CH2:1][NH3+:4]"
+    name: "2-ammonioethanolate (zwitterion)"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[4, 1]]
+      breaking: [[1, 3]]
+      collinear: [4, 1, 3]
+    arrows:
+      - { from: { lone_pair: 4 }, to: { bond: [4, 1] } }
+      - { from: { bond: [1, 3] }, to: { atom: 3 } }
+
+exercises: []

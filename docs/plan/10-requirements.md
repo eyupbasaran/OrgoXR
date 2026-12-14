@@ -423,6 +423,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under base (R7a) built (FR-P03, P04, P06, P14). A saddle's second imaginary mode is nudged off, and an IRC that runs on through an intermediate that is no minimum ends at that intermediate. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under acid (R7b) built (FR-P03, P04, P14, U01): an irc step after another step, joined by an interpolated bridge; molecules placed for later steps move with the one they were placed on. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: bromine addition (R4) tried and not built: at GFN2-xTB with one Br₂ the bromonium does not form; question 14 added. No requirement changed |
+| 1.0 draft | 14 Dec 2026 | Build status: hydroboration of propyne (syn, E) and the opening of ethylene oxide by ammonia added. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: butadiene + p-benzoquinone and + maleic anhydride (cis, gate 3) and diazomethane + acetylene added. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: 2,3-dimethylbutadiene and furan + ethylene (the diene series) and an oxa-Diels–Alder (acrolein as the diene) added. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: an intramolecular Diels–Alder (trans-fused), cyclopentadiene + ethylene, cyclohexadiene + ethylene (2.6 kcal/mol slower) and a pyrrolidinium ring closure added. No requirement changed |
