@@ -37,7 +37,8 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r9m-meisenheimer", "c1b-ethane", "c1c-amide", "c1d-biphenyl",
            "c1e-dimethylbiphenyl", "r1w-enolate-c-alkylation", "r1x-enolate-o-alkylation",
            "r1y-episulfonium", "r1z-aziridinium", "c1g-butadiene", "c1h-ester", "r3o-sulfoxide-elimination",
-           "r1aa-oxetane-closure"]
+           "r1aa-oxetane-closure", "r6n-imda", "r1ae-pyrrolidinium", "r6p-cyclopentadiene-ethylene",
+           "r6q-cyclohexadiene-ethylene"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -501,6 +502,10 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1y-episulfonium", [], [(2, 1)]),  # the chloride gone (S-C, 1.8 A, is past this test's 1.7 A)
     ("r1z-aziridinium", [(4, 2)], [(2, 1)]),  # the three-membered ring closed, the chloride gone
     ("r1aa-oxetane-closure", [(5, 3)], [(3, 6)]),  # the four-membered ring closed, the bromide gone
+    ("r6n-imda", [(1, 9), (4, 8)], [(1, 8), (4, 9)]),  # both rings closed (gate 3 reads the fusion trans)
+    ("r1ae-pyrrolidinium", [(5, 4)], [(4, 6)]),  # the five-membered ring closed, the bromide gone
+    ("r6p-cyclopentadiene-ethylene", [(1, 6), (4, 7)], [(1, 7), (4, 6)]),  # norbornene
+    ("r6q-cyclohexadiene-ethylene", [(1, 7), (4, 8)], [(1, 8), (4, 7)]),  # bicyclo[2.2.2]octene
     ("r3o-sulfoxide-elimination", [(5, 7)], [(2, 3)]),  # syn: the oxide's oxygen took H7 (1.96 A from C1 still), C-S broken
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):

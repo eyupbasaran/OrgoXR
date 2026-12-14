@@ -306,10 +306,18 @@ Each built at the first try, with no pipeline change:
 - **R1, ring size in an SN2 within one molecule** (`r1s-thf-closure.yaml`): 4-bromobutan-1-olate → tetrahydrofuran + bromide, water.
   - Five-membered (5-exo-tet), beside the epoxide closure (three-membered). The chain is named folded so the oxygen reaches the back of the C–Br bond; two different folds gave the same TS.
   - TS −404.3 cm⁻¹ (O···C 2.25, C···Br 2.18 Å), 4.8 kcal/mol above the folded chain, against 6.2 for the epoxide: the five-membered ring closes faster, as the textbook says.
+- **R1, a ring closure by nitrogen** (`r1ae-pyrrolidinium.yaml`): 4-bromobutan-1-amine → pyrrolidinium bromide, water.
+  - A neutral nucleophile makes a ring and a salt. TS −454.4 cm⁻¹, 8.5 kcal/mol above the folded chain, against the alkoxide's 4.8 for tetrahydrofuran; the salt lies 34.8 below.
 - **R1, a four-membered ring closure** (`r1aa-oxetane-closure.yaml`): 3-bromopropan-1-olate → oxetane + bromide, water.
   - TS −525.6 cm⁻¹ (O···C 2.07, C···Br 2.22 Å), 10.6 kcal/mol above the folded chain; two folds gave the same TS. With the others, the barriers run 4.8 (five), 6.2 (three), 6.6 (six), 10.6 (four): the textbook's order of ring-closure rates, 5 > 3 > 6 > 4.
 - **R1, a six-membered ring closure** (`r1t-thp-closure.yaml`): 5-bromopentan-1-olate → tetrahydropyran + bromide, water.
   - It completes the ring-size series with the epoxide and tetrahydrofuran closures. Barriers from the folded chains: 4.8 (five), 6.2 (three), 6.6 kcal/mol (six), so five closes fastest. Two folds gave the same TS, −384.9 cm⁻¹.
+- **R6, an intramolecular Diels–Alder** (`r6n-imda.yaml`): (3E)-nona-1,3,8-triene → the trans-fused hexahydroindene, gas phase.
+  - The tether holds diene and dienophile together, and two rings form at once. Heated, this triene gives the cis- and trans-fused products about equally; the TS found (−402.0 cm⁻¹, C···C 2.35 and 2.23 Å, 10.6 kcal/mol above the s-cis conformer) leads to trans (gate 3). Two other named tether folds also led to trans; the cis path was not found, so there is no pair.
+- **R6, cyclopentadiene + ethylene** (`r6p-cyclopentadiene-ethylene.yaml`) → norbornene, gas phase.
+  - Synchronous (both 2.29 Å, −397.9 cm⁻¹), 8.3 kcal/mol above the complex. Butadiene's is 6.7 from its s-cis complex, 8.8 with the 2.1 it costs to turn s-cis (`c1g`): GFN2-xTB puts the locked diene ahead by only 0.5, where experiment has it several kcal/mol faster.
+- **R6, cyclohexa-1,3-diene + ethylene** (`r6q-cyclohexadiene-ethylene.yaml`) → bicyclo[2.2.2]oct-2-ene, gas phase.
+  - Also locked s-cis, but its ends sit farther apart and the CH₂CH₂ bridge must swing aside: 10.9 kcal/mol above the complex against cyclopentadiene's 8.3 (−386.9 cm⁻¹, both C···C 2.33 Å). It reacts far more slowly, as measured.
 - **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
   - The reference for the 2-methoxybutadiene lesson: 5.7 kcal/mol from the complex here, 5.0 with the methoxy, a small step the right way. Asynchronous: C···C 2.15 and 2.62 Å, −358.3 cm⁻¹.
 - **R1, neighbouring-group participation** (`r1y-episulfonium.yaml`, `r1z-aziridinium.yaml`): a sulfur and a nitrogen mustard, water.
@@ -365,6 +373,8 @@ Each built at the first try, with no pipeline change:
   - *E2 with a bulky base* (2-bromo-2-methylbutane + tert-butoxide, as a Zaitsev/Hofmann pair beside the ethoxide pair). The Hofmann TS comes out 0.39 kcal/mol above the Zaitsev TS, about as with ethoxide (0.36), so GFN2-xTB does not reproduce the bulky base's Hofmann preference. A pair that showed no change would teach the wrong thing, so it is not built.
   - *Strain-promoted click* (methyl azide + cyclooctyne). RDKit cannot embed cyclooctyne.
   - *The parent Cope, chair against boat* (hexa-1,5-diene, from named folds). The boat fold gives a boat TS that passes every gate (18.6 kcal/mol), but the chair fold's scan has no maximum, so the pair cannot be shown, and a boat alone would teach the wrong TS.
+  - *Anthracene + ethylene* (the central ring as the diene). The definitions' Kekulé structures are RDKit's, and for the benzo ring the reaction does not touch it picks different double bonds in anthracene and in the adduct, so the arrows cannot account for every bond order. Building it needs the arrow check to accept a Kekulé change in a ring that stays aromatic.
+  - *SN2 on a protonated alcohol and a protonated ether* (bromide + methyloxonium, iodide + dimethyloxonium, water). Neither scan of the forming bond has a maximum.
   - *[2,3]-Rearrangement of a sulfonium ylide* and *SN2 at a benzylic carbon* (benzyl bromide + hydroxide). In both the IRC from the TS found does not run between the two intermediates.
   - *Corey–Chaykovsky epoxidation* (dimethylsulfonium methylide + formaldehyde, DMSO). The addition scan passes, but the IRC of the ring closure from the betaine does not run between the two intermediates.
   - *Torquoselectivity* (3-methylcyclobutene, the methyl turned outward or inward). From either definition the search finds the same TS (−667.9 cm⁻¹, 41.2 kcal/mol), which turns the methyl outward to the E diene; the inward TS is not found, so there is no comparison to show and nothing beyond the trans lesson.
