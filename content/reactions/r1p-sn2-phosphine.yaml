@@ -1,0 +1,37 @@
+# R1 — SN2 with a phosphine: trimethylphosphine + bromomethane gives the tetramethylphosphonium ion, the way
+# phosphonium salts for the Wittig reaction are made (with triphenylphosphine, here trimethyl to keep it
+# small). Like the Menshutkin reaction (r1b), two neutral molecules become two ions. Heavy atoms carry map
+# numbers; hydrogens are numbered by the pipeline. Toluene, as for phosphonium salt preparations.
+schema: orgoxr.reaction/0.1.0
+id: r1p-sn2-phosphine
+module: R1
+title: "SN2 with a phosphine: trimethylphosphine + bromomethane"
+source: "CHEM 207 textbook, Wittig reaction (to confirm with the instructor, T1.1.3)"
+solvent: toluene
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:4][P:3]([CH3:5])[CH3:6].[CH3:1][Br:2]"
+    name: "trimethylphosphine + bromomethane"
+  I1:
+    smiles: "[CH3:4][P+:3]([CH3:5])([CH3:6])[CH3:1].[Br-:2]"
+    name: "tetramethylphosphonium bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[3, 1]]
+      breaking: [[1, 2]]
+      collinear: [3, 1, 2]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [3, 1] } }
+      - { from: { bond: [1, 2] }, to: { atom: 2 } }
+
+exercises: []

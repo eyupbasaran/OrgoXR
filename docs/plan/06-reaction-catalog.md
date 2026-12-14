@@ -288,6 +288,18 @@ Each built at the first try, with no pipeline change:
   - Both primary, but neopentyl bromide has a tert-butyl next to the carbon. Barriers from the complex: 5.2 kcal/mol (ethyl, −422.7 cm⁻¹) and 14.2 (neopentyl, −400.4 cm⁻¹). Experiment has neopentyl bromide about 10⁵ times slower, some 7 kcal/mol.
 - **R11, a nitrile oxide cycloaddition** (`r11g-nitrile-oxide.yaml`): acetonitrile oxide + ethylene → 3-methyl-2-isoxazoline, gas phase.
   - C···C 2.32 Å, O···C 2.39 Å, −291.3 cm⁻¹, 3.9 kcal/mol above the complex; product 54.6 below.
+- **R9, the Cope rearrangement of the (R,R) diene** (`r9i-cope-racemic.yaml`): (3R,4R)-3,4-dimethylhexa-1,5-diene → (2E,6E)-octa-2,6-diene, gas phase.
+  - Beside the meso lesson's E,Z it completes Doering and Roth's test: through a chair, both methyls pseudo-equatorial, both new double bonds E (gate 3).
+  - The TS is checked to be a chair (C2 and C5 on opposite sides of the C1/C3/C4/C6 plane). −378.8 cm⁻¹, 15.0 kcal/mol above the diene (the meso diene's, 16.2).
+- **R6, Diels–Alder with an alkyne** (`r6k-da-alkyne.yaml`): s-cis butadiene + acetylene → cyclohexa-1,4-diene, gas phase.
+  - Synchronous, both C···C 2.26 Å, −447.9 cm⁻¹, 8.9 kcal/mol above the complex; the product 75 below.
+- **R1, SN2 with azide, a thiolate and a phosphine** (`r1m-sn2-azide.yaml`, `r1n-sn2-thiolate.yaml`, `r1p-sn2-phosphine.yaml`): each + bromomethane.
+  - Azide (methanol): TS −470.6 cm⁻¹, 7.5 kcal/mol above the complex, giving methyl azide.
+  - Methanethiolate (methanol): TS −384.1 cm⁻¹, 2.3 above the complex.
+  - Trimethylphosphine (toluene): two neutral molecules become the tetramethylphosphonium bromide, as in phosphonium salts for the Wittig reaction. TS −454.0 cm⁻¹, 16.0 above the complex.
+- **R1, the leaving group** (`r1q-sn2-chloroethane.yaml`): chloroethane + hydroxide, water, beside bromoethane (`r1i`).
+  - Barrier from the complex 9.3 kcal/mol against bromoethane's 5.2 (TS −535.7 cm⁻¹): chloride is the poorer leaving group, as the textbook says.
+  - Iodoethane was computed too. Its barrier is 5.2, no lower than bromoethane's, so GFN2-xTB does not order Br and I, and its path fails the pace check (a speed ratio of 1.61 at a join, limit 1.5). Not built.
 - **R8, aldol addition** (`r8b-aldol.yaml`): the enolate of acetaldehyde + formaldehyde → 3-oxidopropanal, water.
   - Like cyanide in the cyanohydrin lesson, the addition has no barrier at GFN2-xTB/ALPB(water): the placed molecules fall into the alkoxide. A relaxed scan of the new C–C bond from 6.5 Å, played inwards, with the qualitative label. It falls 36 kcal/mol.
 
@@ -310,6 +322,13 @@ Each built at the first try, with no pipeline change:
   - *Ester hydrolysis under base* (methyl acetate + hydroxide, water). The hydroxide adds with no barrier, and the methoxide's departure climbs 19 kcal/mol with no maximum, so all three steps would be scans. Even so, the addition scan snaps once, and its bridge leaves the line by 1.0 Å (the no-homing check fails), and the final proton transfer climbs 24 kcal/mol before it drops. Not built.
   - *Ozone + ethylene* (the first step of ozonolysis, a 1,3-dipolar cycloaddition). At GFN2-xTB there is no barrier: the stacked complex relaxes straight into the primary ozonide (both C–O 1.41 Å). Experiment gives about 5 kcal/mol, and ozone's diradical character is beyond a closed-shell tight-binding method.
   - *Cheletropic addition of SO₂ to butadiene* (to 3-sulfolene). The TS is found once SO₂'s sulfur is stacked over the diene's ends, but its mode overlaps the two forming bonds at 0.462, under gate 2's 0.5. It is also only 1.35 kcal/mol above the complex, which experiment does not support (the addition needs heating). Not built, and the stacking for a shared atom was not kept.
+  - *Acid-catalysed hydration* of 2-methylpropene (hydronium and two waters, three scans). The placed complex of four molecules does not minimize: the optimizer's internal-coordinate step fails.
+  - *Diimide + ethylene* (a syn transfer of two hydrogens). There is no barrier at GFN2-xTB: the stacked complex relaxes straight on.
+  - *Neutral oxy-Cope* (hexa-1,5-dien-3-ol, to compare with the anionic lesson). From either enantiomer's embedding the search finds a boat TS, which passes every gate (23.0 kcal/mol). Starting from a named chair fold, it finds the chair, 7.5 below the boat, but the IRC stalls on both sides and the path fails the TS-highest-frame and smoothing checks. A lesson through a boat would teach the wrong TS, so it is not built.
+  - *Thiolate against methoxide* as a nucleophilicity pair (+ bromomethane, methanol). GFN2-xTB gives methoxide the lower barrier from the complex (1.85 against 2.28 kcal/mol), the opposite of the order in protic solvents, and the methoxide path fails the pace check. The thiolate is a lesson on its own, without the comparison.
+  - *Osmium tetroxide + ethylene* (the [3+2] step of syn dihydroxylation). The TS the search finds is not the cycloaddition: both IRC branches return to complexes of the two molecules.
+  - *The (2E,4Z,6Z)-octatriene closure* (to trans, the partner of the E,Z,E lesson). From two named folds GFN2-xTB finds only a conrotatory TS, 38.7 kcal/mol up, that closes to the cis product, which is the thermally forbidden path. The disrotatory TS to trans was not found.
+  - *Tetrazine + ethylene* (inverse-demand Diels–Alder). There is no barrier at GFN2-xTB: the stacked complex relaxes straight into the adduct.
   - *Aromatic Claisen rearrangement* (allyl phenyl ether → 6-allylcyclohexa-2,4-dienone). The scan of the forming C–C bond has no maximum, from the embedded conformer or from a named chair-like fold.
   - *Mislow–Evans [2,3]-shift* (allyl methyl sulfoxide → allyl methanesulfenate). It passes every gate (TS −350.0 cm⁻¹, 13.1 kcal/mol), but GFN2-xTB puts the sulfenate 2.1 below the sulfoxide, where the equilibrium lies far on the sulfoxide's side (the sulfenate has to be trapped). A lesson would show the wrong direction, so it is not built.
   - *Ketene + ethylene* ([2+2], cyclobutanone). The TS is very asynchronous (C···C 1.66 and 2.34 Å) and its mode overlaps the forming bonds at 0.360, under gate 2's 0.5.

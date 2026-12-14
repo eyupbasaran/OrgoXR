@@ -29,7 +29,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r11d-azide-propyne", "r10d-nazarov", "r2c-e1", "r1e-epoxide-closure", "r8b-aldol",
            "r3g-cope-elimination", "r1g-finkelstein", "r9e-anionic-oxy-cope", "r11f-nitrone",
            "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r1h-sn2-vs-e2", "r3h-e2-vs-sn2", "r1i-sn2-ethyl",
-           "r1j-sn2-neopentyl", "r11g-nitrile-oxide"]
+           "r1j-sn2-neopentyl", "r11g-nitrile-oxide",
+           "r9i-cope-racemic", "r6k-da-alkyne", "r1m-sn2-azide", "r1n-sn2-thiolate", "r1p-sn2-phosphine",
+           "r1q-sn2-chloroethane"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -456,6 +458,12 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1i-sn2-ethyl", [(4, 2)], [(2, 3)]),
     ("r1j-sn2-neopentyl", [(7, 5)], [(5, 6)]),
     ("r11g-nitrile-oxide", [(1, 4), (3, 5)], [(1, 5), (3, 4)]),  # the isoxazoline closed
+    ("r9i-cope-racemic", [(1, 6)], [(3, 4)]),  # gate 3 reads E,E
+    ("r6k-da-alkyne", [(1, 5), (4, 6)], [(1, 6), (4, 5)]),  # the six-membered ring closed
+    ("r1m-sn2-azide", [(3, 1)], [(1, 2)]),
+    ("r1n-sn2-thiolate", [], [(1, 2)]),  # bromide off (C-S, 1.8 A, is past this test's 1.7 A for a bond)
+    ("r1p-sn2-phosphine", [], [(1, 2)]),  # bromide off (C-P, 1.8 A, likewise)
+    ("r1q-sn2-chloroethane", [(4, 2)], [(2, 3)]),
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)

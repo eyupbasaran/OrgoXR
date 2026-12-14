@@ -1,0 +1,38 @@
+# R1 — SN2 and the leaving group: chloroethane + hydroxide gives ethanol, with chloride, the poorer leaving group. Shown beside r1i
+# (bromoethane): the same nucleophile, carbon and solvent, so the barriers from the complex compare: 9.3
+# kcal/mol here against 5.2 for bromoethane at GFN2-xTB. Iodoethane was computed too: 5.2, no faster than
+# bromoethane, and its path fails the pace check (catalog §2). Heavy atoms carry map numbers; hydrogens are
+# numbered by the pipeline. Water.
+schema: orgoxr.reaction/0.1.0
+id: r1q-sn2-chloroethane
+module: R1
+title: "SN2 and the leaving group: chloroethane + hydroxide"
+source: "CHEM 206 textbook, SN2 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][CH2:2][Cl:3].[OH-:4]"
+    name: "chloroethane + hydroxide"
+  I1:
+    smiles: "[CH3:1][CH2:2][OH:4].[Cl-:3]"
+    name: "ethanol + chloride"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: true
+    hints:
+      forming: [[4, 2]]
+      breaking: [[2, 3]]
+      collinear: [4, 2, 3]
+    arrows:
+      - { from: { lone_pair: 4 }, to: { bond: [4, 2] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []

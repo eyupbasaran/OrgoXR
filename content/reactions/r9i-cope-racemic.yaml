@@ -1,0 +1,40 @@
+# R9 — Cope rearrangement, the chiral diastereomer: (3R,4R)-3,4-dimethylhexa-1,5-diene gives
+# (2E,6E)-octa-2,6-diene through a chair TS. Beside the meso lesson (r9b, which gives E,Z) it completes
+# Doering and Roth's test: in a chair, both methyls of the (R,R) diene can sit pseudo-equatorial, so both
+# new double bonds are E; a boat would give E,Z. Gate 3 reads E/Z from 3D. Heavy atoms carry map numbers;
+# hydrogens are numbered by the pipeline. The chain is C1=C2–C3–C4–C5=C6 with methyls C7 on C3 and C8 on
+# C4; C1 bonds to C6 as C3–C4 breaks. Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9i-cope-dimethylhexadiene-rr
+module: R9
+title: "Cope rearrangement: (3R,4R)-3,4-dimethylhexa-1,5-diene"
+source: "CHEM 206/207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][C@@H:3]([CH3:7])[C@H:4]([CH3:8])[CH:5]=[CH2:6]"
+    name: "(3R,4R)-3,4-dimethylhexa-1,5-diene"
+    cip: { "3": R, "4": R }
+  I1:
+    smiles: '[CH3:7]/[CH:3]=[CH:2]/[CH2:1][CH2:6]/[CH:5]=[CH:4]/[CH3:8]'
+    name: "(2E,6E)-octa-2,6-diene"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 6]]
+      breaking: [[3, 4]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 5] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []
