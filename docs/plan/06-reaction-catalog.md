@@ -263,6 +263,9 @@ Each built at the first try, with no pipeline change:
 - **R9, the anionic oxy-Cope rearrangement** (`r9e-anionic-oxy-cope.yaml`): (R)-hexa-1,5-dien-3-olate → the (E)-enolate of hex-5-enal, THF, potassium left out.
   - Chair TS, the alkoxide pseudo-equatorial, so the enolate is E (gate 3). TS −403.7 cm⁻¹ (C1···C6 2.17 Å, C3···C4 1.86 Å), 7.5 kcal/mol above the alkoxide; enolate 19.9 below.
   - From the other enantiomer's embedding the search found the boat TS: 6.2 kcal/mol above the chair, close to the 6 or so measured for the parent Cope. The lesson follows the enantiomer whose path runs through the chair.
+- **R10, an 8π electrocyclic closure** (`r10f-8pi.yaml`): (2E,4Z,6Z,8E)-deca-2,4,6,8-tetraene → trans-7,8-dimethylcycloocta-1,3,5-triene, gas phase.
+  - Eight electrons close conrotatory, like four and unlike six: gate 3 reads the methyls trans (and the ring's three double bonds Z). With the 4π and 6π lessons it shows the rule alternating.
+  - The helix that can close is no minimum, so it is held while it relaxes. The TS (−227.5 cm⁻¹, C···C 2.39 Å) lies only 0.6 kcal/mol above it, so that number is no barrier; experiment has about 17. The product is 23 below.
 - **R10, the Nazarov cyclization** (`r10d-nazarov.yaml`): protonated (2E,5E)-hepta-2,5-dien-4-one → the trans-4,5-dimethyl-2-hydroxycyclopentenyl cation, dichloromethane.
   - A pentadienyl cation (four π electrons) closes conrotatory, like the cyclobutene opening: gate 3 reads the two methyls trans from 3D. The lesson follows one of the two enantiomers.
   - The U-shaped cation, named by two dihedrals, is a minimum, so it is not held. TS −276.5 cm⁻¹, C···C 2.09 Å, 11.0 kcal/mol above it; the cyclic cation 4.5 below.
@@ -303,6 +306,14 @@ Each built at the first try, with no pipeline change:
 - **R1, ring size in an SN2 within one molecule** (`r1s-thf-closure.yaml`): 4-bromobutan-1-olate → tetrahydrofuran + bromide, water.
   - Five-membered (5-exo-tet), beside the epoxide closure (three-membered). The chain is named folded so the oxygen reaches the back of the C–Br bond; two different folds gave the same TS.
   - TS −404.3 cm⁻¹ (O···C 2.25, C···Br 2.18 Å), 4.8 kcal/mol above the folded chain, against 6.2 for the epoxide: the five-membered ring closes faster, as the textbook says.
+- **R1, a six-membered ring closure** (`r1t-thp-closure.yaml`): 5-bromopentan-1-olate → tetrahydropyran + bromide, water.
+  - It completes the ring-size series with the epoxide and tetrahydrofuran closures. Barriers from the folded chains: 4.8 (five), 6.2 (three), 6.6 kcal/mol (six), so five closes fastest. Two folds gave the same TS, −384.9 cm⁻¹.
+- **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
+  - The reference for the 2-methoxybutadiene lesson: 5.7 kcal/mol from the complex here, 5.0 with the methoxy, a small step the right way. Asynchronous: C···C 2.15 and 2.62 Å, −358.3 cm⁻¹.
+- **R9, the Meisenheimer [2,3]-rearrangement** (`r9m-meisenheimer.yaml`): allyldimethylamine N-oxide → O-allyl-N,N-dimethylhydroxylamine, gas phase.
+  - The nitrogen analogue of the Mislow–Evans, which was not built because GFN2-xTB reverses that equilibrium. Here the product lies 20.1 kcal/mol below, the right way. TS −301.2 cm⁻¹ (O···C 2.06 Å, N···C 1.84 Å), 7.6 above the oxide.
+- **R9, the carbonyl-ene reaction** (`r9l-carbonyl-ene.yaml`): formaldehyde + propene → but-3-en-1-ol, gas phase.
+  - The ene reaction with C=O as the enophile; the allylic H moves to the oxygen as the C–C bond forms. TS −413.9 cm⁻¹ (C···C 1.91 Å, O···H 1.59 Å), 4.3 kcal/mol above the complex. A Lewis acid, which usually helps, is left out.
 - **R9, a [1,7]-hydrogen shift** (`r9j-17-hydrogen-shift.yaml`): (3Z,5Z)-hepta-1,3,5-triene, degenerate (the same triene, numbered the other way), gas phase.
   - Eight electrons: a thermal shift is antarafacial, and the TS is. The hydrogen sits on the same side of the two ends' planes read inward along the chain, where in the suprafacial [1,5] shift (`r9c`) it sits on opposite sides; a check run on both TSs.
   - TS −1109.4 cm⁻¹, H 1.33 Å from both ends, 9.4 kcal/mol above the named helical conformer.
@@ -340,6 +351,11 @@ Each built at the first try, with no pipeline change:
   - *Ester hydrolysis under base* (methyl acetate + hydroxide, water). The hydroxide adds with no barrier, and the methoxide's departure climbs 19 kcal/mol with no maximum, so all three steps would be scans. Even so, the addition scan snaps once, and its bridge leaves the line by 1.0 Å (the no-homing check fails), and the final proton transfer climbs 24 kcal/mol before it drops. Not built.
   - *Ozone + ethylene* (the first step of ozonolysis, a 1,3-dipolar cycloaddition). At GFN2-xTB there is no barrier: the stacked complex relaxes straight into the primary ozonide (both C–O 1.41 Å). Experiment gives about 5 kcal/mol, and ozone's diradical character is beyond a closed-shell tight-binding method.
   - *Cheletropic addition of SO₂ to butadiene* (to 3-sulfolene). The TS is found once SO₂'s sulfur is stacked over the diene's ends, but its mode overlaps the two forming bonds at 0.462, under gate 2's 0.5. It is also only 1.35 kcal/mol above the complex, which experiment does not support (the addition needs heating). Not built, and the stacking for a shared atom was not kept.
+  - *E2 with a bulky base* (2-bromo-2-methylbutane + tert-butoxide, as a Zaitsev/Hofmann pair beside the ethoxide pair). The Hofmann TS comes out 0.39 kcal/mol above the Zaitsev TS, about as with ethoxide (0.36), so GFN2-xTB does not reproduce the bulky base's Hofmann preference. A pair that showed no change would teach the wrong thing, so it is not built.
+  - *Strain-promoted click* (methyl azide + cyclooctyne). RDKit cannot embed cyclooctyne.
+  - *[2,3]-Wittig rearrangement* (the carbanion of allyl methyl ether, THF). The IRC from the TS found does not end at both intermediates.
+  - *Divinylcyclopropane rearrangement* (cis-1,2-divinylcyclopropane → cyclohepta-1,4-diene). The scan of the forming C–C bond has no maximum.
+  - *Acyl substitution in one step* (methoxide + acetyl chloride, methanol). The TS the search finds is a proton transfer: the methoxide takes a proton from the acetyl's methyl instead of adding to the carbonyl.
   - *Acid-catalysed hydration* of 2-methylpropene (hydronium and two waters, three scans). The placed complex of four molecules does not minimize: the optimizer's internal-coordinate step fails.
   - *Diimide + ethylene* (a syn transfer of two hydrogens). There is no barrier at GFN2-xTB: the stacked complex relaxes straight on.
   - *Neutral oxy-Cope* (hexa-1,5-dien-3-ol, to compare with the anionic lesson). From either enantiomer's embedding the search finds a boat TS, which passes every gate (23.0 kcal/mol). Starting from a named chair fold, it finds the chair, 7.5 below the boat, but the IRC stalls on both sides and the path fails the TS-highest-frame and smoothing checks. A lesson through a boat would teach the wrong TS, so it is not built.

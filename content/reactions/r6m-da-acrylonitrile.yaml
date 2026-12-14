@@ -1,0 +1,40 @@
+# R6 — Diels–Alder of butadiene + acrylonitrile, the reference for the substituted diene: beside the
+# 2-methoxybutadiene lesson (r6e, para) it shows what the donor on the diene does to the barrier: 5.7
+# kcal/mol from the complex here, 5.0 with the methoxy at GFN2-xTB, a small step the right way. The
+# product is racemic; the lesson follows the face the build takes. Heavy atoms carry map numbers; hydrogens
+# are numbered by the pipeline. The diene is named s-cis. Toluene, as for r6e.
+schema: orgoxr.reaction/0.1.0
+id: r6m-diels-alder-acrylonitrile
+module: R6
+title: "Diels–Alder: butadiene + acrylonitrile"
+source: "CHEM 207 textbook, Diels–Alder section (to confirm with the instructor, T1.1.3)"
+solvent: toluene
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][CH:3]=[CH2:4].[CH2:7]=[CH:8][C:9]#[N:10]"
+    name: "buta-1,3-diene + acrylonitrile"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[CH2:1]1[CH:2]=[CH:3][CH2:4][C@H:8]([C:9]#[N:10])[CH2:7]1"
+    name: "cyclohex-3-ene-1-carbonitrile"
+    cip: { "8": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 7], [4, 8]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 7] } }
+      - { from: { bond: [7, 8] }, to: { bond: [4, 8] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []

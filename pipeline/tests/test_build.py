@@ -32,7 +32,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r1j-sn2-neopentyl", "r11g-nitrile-oxide",
            "r9i-cope-racemic", "r6k-da-alkyne", "r1m-sn2-azide", "r1n-sn2-thiolate", "r1p-sn2-phosphine",
            "r1q-sn2-chloroethane", "r8c-decarboxylation", "r8d-enolization", "r3i-hofmann-elimination",
-           "r3j-ammonium-zaitsev", "r3k-ammonium-hofmann", "r1s-thf-closure", "r9j-17-hydrogen-shift"]
+           "r3j-ammonium-zaitsev", "r3k-ammonium-hofmann", "r1s-thf-closure", "r9j-17-hydrogen-shift",
+           "r1t-thp-closure", "r6m-da-acrylonitrile", "r10f-8pi", "r9l-carbonyl-ene",
+           "r9m-meisenheimer"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -472,6 +474,11 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r3k-ammonium-hofmann", [(8, 7)], [(1, 7), (2, 6)]),  # H7 from the methyl: the less substituted one
     ("r1s-thf-closure", [(5, 4)], [(4, 6)]),  # the five-membered ring closed, the bromide gone
     ("r9j-17-hydrogen-shift", [(1, 8)], [(7, 8)]),  # H8 moved end to end
+    ("r1t-thp-closure", [(6, 5)], [(5, 7)]),  # the six-membered ring closed, the bromide gone
+    ("r6m-da-acrylonitrile", [(1, 7), (4, 8)], [(1, 8), (4, 7)]),
+    ("r10f-8pi", [(1, 8)], []),  # the eight-membered ring closed (gate 3 reads the methyls trans)
+    ("r9l-carbonyl-ene", [(3, 6), (7, 5)], [(1, 5)]),  # C-C formed, H5 moved to the oxygen
+    ("r9m-meisenheimer", [(1, 7)], [(3, 4)]),  # O7-C1 formed, N4-C3 broken
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)
