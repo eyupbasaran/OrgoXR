@@ -100,8 +100,10 @@ def difference(target: float, value: float) -> float:
     return float((target - value + 180.0) % 360.0 - 180.0) or 0.0
 
 
-def build(mol: Chem.Mol, named: list[tuple[Quad, float]], level: xtb.Level) -> Conformer:
-    """The conformer of `mol` (every atom mapped) that `named` describes: (rows a, b, c, d) -> degrees."""
+def build(mol: Chem.Mol, named: list[tuple[Quad, float]], level: xtb.Level, turn_far: bool = False) -> Conformer:
+    """The conformer of `mol` (every atom mapped) that `named` describes: (rows a, b, c, d) -> degrees.
+    With `turn_far` (conformation lessons), an embedding that misses a named value by more than TOLERANCE is
+    first turned to it; a reaction step instead takes a conformer that is no minimum as held (build.py)."""
     mol = Chem.Mol(mol)
     params = AllChem.ETKDGv3()
     params.randomSeed = SEED
@@ -117,13 +119,40 @@ def build(mol: Chem.Mol, named: list[tuple[Quad, float]], level: xtb.Level) -> C
         return sum(difference(value, dihedral(positions, *quad)) ** 2 for quad, value in named)
 
     picked = min(range(len(embedded)), key=lambda k: miss(embedded[k]))
-    result = engine.minimize(Atoms(numbers=numbers, positions=embedded[picked]), level)
+    start = embedded[picked]
+    if turn_far and any(abs(difference(value, dihedral(start, *quad))) > TOLERANCE for quad, value in named):
+        # No embedding comes near: ETKDG embeds every amide trans, so a cis amide is turned to its named
+        # value, rigidly about b–c (not in a ring), before it is minimized.
+        row = {atom.GetIdx(): k for k, atom in enumerate(order)}
+        graph = {frozenset((row[b.GetBeginAtomIdx()], row[b.GetEndAtomIdx()])) for b in mol.GetBonds()}
+        start = start.copy()
+        for quad, value in named:
+            start = _turned(start, graph, quad, value)
+    result = engine.minimize(Atoms(numbers=numbers, positions=start), level)
     found = [dihedral(result.atoms.positions, *quad) for quad, _ in named]
     if strayed := [(quad, value, got) for (quad, value), got in zip(named, found) if abs(difference(value, got)) > TOLERANCE]:
         raise ValueError("the conformation is no minimum at this level: minimized, it has "
                          + ", ".join(f"{got:.0f} deg where {value:.0f} was named" for _, value, got in strayed))
     return Conformer(result.atoms, picked, [round(dihedral(embedded[picked], *quad), 1) for quad, _ in named],
                      [round(value, 1) for value in found], result.converged, result.steps)
+
+
+def _turned(positions: np.ndarray, graph: set[frozenset[int]], quad: Quad, target: float) -> np.ndarray:
+    """`positions` with the dihedral `quad` set to `target` degrees by turning c's side rigidly about b–c;
+    unchanged when b–c lies in a ring."""
+    a, b, c, d = quad
+    moving = side(graph, c, b)
+    if moving is None:
+        return positions
+    axis = positions[c] - positions[b]
+    axis = axis / np.linalg.norm(axis)
+    angle = np.radians(difference(target, dihedral(positions, *quad)))
+    k = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    rotation = np.eye(3) + np.sin(angle) * k + (1 - np.cos(angle)) * k @ k
+    turned = positions.copy()
+    rows = sorted(moving)
+    turned[rows] = (positions[rows] - positions[c]) @ rotation.T + positions[c]
+    return turned
 
 
 def turn(atoms: Atoms, quad: Quad, target: float, graph: set[frozenset[int]], level: xtb.Level,

@@ -310,6 +310,12 @@ Each built at the first try, with no pipeline change:
   - It completes the ring-size series with the epoxide and tetrahydrofuran closures. Barriers from the folded chains: 4.8 (five), 6.2 (three), 6.6 kcal/mol (six), so five closes fastest. Two folds gave the same TS, −384.9 cm⁻¹.
 - **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
   - The reference for the 2-methoxybutadiene lesson: 5.7 kcal/mol from the complex here, 5.0 with the methoxy, a small step the right way. Asynchronous: C···C 2.15 and 2.62 Å, −358.3 cm⁻¹.
+- **R1, neighbouring-group participation** (`r1y-episulfonium.yaml`, `r1z-aziridinium.yaml`): a sulfur and a nitrogen mustard, water.
+  - 2-Chloroethyl methyl sulfide closes to the episulfonium ion, and 2-chloro-N,N-dimethylethylamine to the aziridinium ion, each displacing its own chloride from the back. The chains are named anti.
+  - Sulfur: TS −533.5 cm⁻¹, 23.0 kcal/mol, the ion pair 10.1 *above* the sulfide (it lives only until a nucleophile opens it). Nitrogen: TS −615.8 cm⁻¹, 19.7, the ion pair 8.1 below.
+- **R1, an ambident enolate: C- against O-alkylation** (`r1w-enolate-c-alkylation.yaml`, `r1x-enolate-o-alkylation.yaml`): the enolate of acetaldehyde + iodomethane, THF. Same atoms, so the TS energies compare.
+  - The C-attack TS lies 0.47 kcal/mol below the O-attack TS: the soft iodomethane alkylates carbon, as the textbook says. Propanal ends 12.6 below the enol ether.
+  - TSs −427.7 (C, C···C 2.30 Å) and −406.1 cm⁻¹ (O, O···C 2.06 Å). The iodide's departure is left out of both: in the C lesson it fails the no-homing check by 0.023 Å.
 - **R9, the Meisenheimer [2,3]-rearrangement** (`r9m-meisenheimer.yaml`): allyldimethylamine N-oxide → O-allyl-N,N-dimethylhydroxylamine, gas phase.
   - The nitrogen analogue of the Mislow–Evans, which was not built because GFN2-xTB reverses that equilibrium. Here the product lies 20.1 kcal/mol below, the right way. TS −301.2 cm⁻¹ (O···C 2.06 Å, N···C 1.84 Å), 7.6 above the oxide.
 - **R9, the carbonyl-ene reaction** (`r9l-carbonyl-ene.yaml`): formaldehyde + propene → but-3-en-1-ol, gas phase.
@@ -353,6 +359,8 @@ Each built at the first try, with no pipeline change:
   - *Cheletropic addition of SO₂ to butadiene* (to 3-sulfolene). The TS is found once SO₂'s sulfur is stacked over the diene's ends, but its mode overlaps the two forming bonds at 0.462, under gate 2's 0.5. It is also only 1.35 kcal/mol above the complex, which experiment does not support (the addition needs heating). Not built, and the stacking for a shared atom was not kept.
   - *E2 with a bulky base* (2-bromo-2-methylbutane + tert-butoxide, as a Zaitsev/Hofmann pair beside the ethoxide pair). The Hofmann TS comes out 0.39 kcal/mol above the Zaitsev TS, about as with ethoxide (0.36), so GFN2-xTB does not reproduce the bulky base's Hofmann preference. A pair that showed no change would teach the wrong thing, so it is not built.
   - *Strain-promoted click* (methyl azide + cyclooctyne). RDKit cannot embed cyclooctyne.
+  - *Torquoselectivity* (3-methylcyclobutene, the methyl turned outward or inward). From either definition the search finds the same TS (−667.9 cm⁻¹, 41.2 kcal/mol), which turns the methyl outward to the E diene; the inward TS is not found, so there is no comparison to show and nothing beyond the trans lesson.
+  - *SN2 next to a carbonyl* (chloroacetone + iodide, acetone, against 1-chloropropane). The chloroacetone scan has no maximum, so the pair could not be built; 1-chloropropane alone passes (17.7 kcal/mol) but repeats the Finkelstein lesson.
   - *[2,3]-Wittig rearrangement* (the carbanion of allyl methyl ether, THF). The IRC from the TS found does not end at both intermediates.
   - *Divinylcyclopropane rearrangement* (cis-1,2-divinylcyclopropane → cyclohepta-1,4-diene). The scan of the forming C–C bond has no maximum.
   - *Acyl substitution in one step* (methoxide + acetyl chloride, methanol). The TS the search finds is a proton transfer: the methoxide takes a proton from the acetyl's methyl instead of adding to the carbonyl.
@@ -392,7 +400,13 @@ Each built at the first try, with no pipeline change:
   - From the equatorial chair, that is: half-chairs 11.3 and 11.0, twist-boat 5.3, axial chair 1.5. Textbooks give about 10.8, 5.5 and 1.7 (cyclohexane's half-chair and twist-boat, methyl's A-value). GFN2-xTB is close on all three.
   - The default view looks at the ring edge-on from 20° above, C1 on the right with its axial methyl up.
   - 2 × 150 frames; it builds in 24 s.
-- **Both.** The conformers are named in the definition by dihedrals. The build takes, of 30 ETKDG embeddings, the one closest to those values and minimizes it. Each IRC must end, minimized, at the conformers the step joins, or the build fails. The energy panel names the conformers instead of reactants, I and products. Exercises are not built yet.
+- **Added (14 Dec), C1.** Three more rotations, gas phase, one irc step each:
+  - *Ethane* (`c1b-ethane.yaml`): staggered → eclipsed → staggered, H3–C1–C2–H4 from 180° to 60°. TS −292.9 cm⁻¹ at 120°, 2.6 kcal/mol (experiment about 2.9).
+  - *An amide C–N bond* (`c1c-amide.yaml`): N-methylacetamide, trans → cis. The lone pair's overlap with C=O makes the barrier 19.9 kcal/mol (experiment 18–21), against ethane's 2.6. Cis lies only 0.6 above trans at GFN2-xTB (experiment about 2.5). The TS (−194.5 cm⁻¹) has the nitrogen pyramidal; the scan to it snaps once, 15 kcal/mol down, which is why the path is the IRC.
+  - *Biphenyl* (`c1d-biphenyl.yaml`): twisted +42° → planar → −42°. TS −88.6 cm⁻¹, 2.7 kcal/mol (experiment about 1.5–2; the twist about 44°).
+  - *2,2'-Dimethylbiphenyl* (`c1e-dimethylbiphenyl.yaml`): twisted 96° → planar, methyls passing hydrogens → −96°. TS −105.5 cm⁻¹, 19.8 kcal/mol (experiment about 18): the hindered rotation behind atropisomers.
+  - *Tried, not built:* ammonia's inversion. The definitions name conformers by dihedrals along bonds, and an inversion is no rotation about a bond.
+- **Both.** The conformers are named in the definition by dihedrals. The build takes, of 30 ETKDG embeddings, the one closest to those values and minimizes it. When none comes within 30°, as for a cis amide (ETKDG embeds every amide trans), the closest is first turned rigidly to the named values about each b–c bond not in a ring. (A reaction step's named conformer is not turned: one that is no minimum is held, as for the 6π closure.) Each IRC must end, minimized, at the conformers the step joins, or the build fails. The energy panel names the conformers instead of reactants, I and products. Exercises are not built yet.
 - **Exercises.** EX-C01 to EX-C05 ([exercise catalog](07-exercise-catalog.md)).
 
 ### Stereochemistry (S)

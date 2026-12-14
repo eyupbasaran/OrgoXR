@@ -1,0 +1,39 @@
+# R1 — an ambident nucleophile, O-alkylation: the enolate of acetaldehyde + iodomethane. The enolate's oxygen O3 attacks, giving an enol ether.
+# Shown with its partner lesson (r1w C, r1x O): same atoms, so the two TS energies compare. The enolate's
+# charge is shared by C1 and O3; which one attacks depends on the electrophile and the solvent. At GFN2-xTB
+# the C-attack TS lies 0.47 kcal/mol below the O-attack TS, so the soft iodomethane alkylates carbon, and
+# propanal ends 12.6 below the enol ether. Heavy atoms carry map numbers; hydrogens are numbered by the
+# pipeline. The counter-ion is left out, and so is the iodide's departure. THF.
+schema: orgoxr.reaction/0.1.0
+id: r1x-enolate-o-alkylation
+module: R1
+title: "An ambident enolate, O-alkylation: acetaldehyde enolate + iodomethane"
+source: "CHEM 207 textbook, enolate alkylation (to confirm with the instructor, T1.1.3)"
+solvent: thf
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][O-:3].[CH3:4][I:5]"
+    name: "acetaldehyde enolate + iodomethane"
+  I1:
+    smiles: "[CH2:1]=[CH:2][O:3][CH3:4].[I-:5]"
+    name: "methyl vinyl ether + iodide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[3, 4]]
+      breaking: [[4, 5]]
+      collinear: [3, 4, 5]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [3, 4] } }
+      - { from: { bond: [4, 5] }, to: { atom: 5 } }
+
+exercises: []

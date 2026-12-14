@@ -44,6 +44,11 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **Four more rotations** (`c1b-…` ethane, `c1c-…` an amide C–N bond, `c1d-…` biphenyl, `c1e-…`
+  2,2'-dimethylbiphenyl), an ambident enolate's C- and O-alkylation (`r1w-…`, `r1x-…`), and
+  neighbouring-group participation in a sulfur and a nitrogen mustard (`r1y-…`, `r1z-…`). In a conformation lesson, a
+  named conformer that no embedding comes within 30° of (a cis amide: ETKDG embeds amides trans) is turned to its dihedrals before it is
+  minimized.
 - **A β-keto acid decarboxylation, a water-assisted keto–enol tautomerization and the Hofmann elimination**
   (`r8c-…`, `r8d-…`, `r3i-…`), the Hofmann rule as a pair with an ammonium leaving group (`r3j-…`, `r3k-…`), a
   tetrahydrofuran closure (`r1s-…`) and an antarafacial [1,7]-hydrogen shift (`r9j-…`); a tetrahydropyran closure
