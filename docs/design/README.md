@@ -143,10 +143,10 @@ classDiagram
     numbered()
   }
   class structures {
-    RDKit helpers: bonds
-    CIP
-    E/Z
-    embedding
+    bonds()
+    cip_labels()
+    bond_labels()
+    embed()
   }
   class build {
     build(definition, out)
@@ -247,7 +247,7 @@ sequenceDiagram
     CLI-->>Author: report.json, package only in the work folder
   end
   Author->>CLI: orgoxr density r1-sn2.yaml (optional)
-  Reviewer->>Pkg: opens the lesson in the app; signs off (gate 6)
+  Reviewer->>Pkg: opens the lesson in the app, signs off (gate 6)
 ```
 
 **A student solves an exercise.**
