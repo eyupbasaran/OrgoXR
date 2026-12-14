@@ -54,7 +54,9 @@ npm --prefix client run typecheck
 
 **Storyboard.** Add `?storyboard` to a lesson's address (`?lesson=r1-sn2&storyboard`) for its contact sheets, the chemistry reviewer's view (FR-P12): for each step, the approach, 25 %, TS, 75 % and departure drawn by the app's renderer, with the frame, reaction coordinate and energy, and the step's energy profile with those frames marked and each arrow's window shaded. **Save image** keeps a PNG per step.
 
-**View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows (with a lobe on each lone pair an arrow starts from, fading as the arrow draws on), Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
+**Depth.** Each atom is drawn darker the more atoms are close round it, worked out each frame, so the buried middle of a molecule recedes and its rim stands out. It stands in for the baked ambient occlusion of the visual design, which the pipeline does not write yet.
+
+**View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows (with a lobe on each lone pair an arrow starts from, fading as the arrow draws on), Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion, each with a soft halo of its colour), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
 
 **First run.** A card at the top right lists what can be done; each hint is ticked off and goes once done, and the browser remembers it. **Got it** closes the card.
 

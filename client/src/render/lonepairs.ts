@@ -3,11 +3,12 @@
 // pair, translucent and Fresnel-weighted (brighter at the rim), front faces only, no depth write; it fades as its
 // arrow draws on and the pair becomes a bond. They show with the arrows (render/display.ts).
 import {
-  AdditiveBlending, Color, FrontSide, Group, Mesh, Quaternion, ShaderMaterial, SphereGeometry, Vector3,
+  Color, FrontSide, Group, Mesh, Quaternion, ShaderMaterial, SphereGeometry, Vector3,
 } from 'three';
 import type { Step } from '../lesson/package';
 import { arrowTiming, grownAt } from './arrows';
 import { sampleSeries } from '../lesson/timeline';
+import { addsLight } from './light';
 import { ARROW, atomRadius } from './palette';
 
 const MOST = 8;
@@ -53,10 +54,10 @@ export class LonePairs {
       const atom = arrow.from.lone_pair;
       const sink = arrow.to as { atom?: number; lone_pair?: number; bond?: [number, number] };
       const to = sink.atom ?? sink.lone_pair ?? sink.bond?.find((other) => other !== atom) ?? atom;
-      const material = new ShaderMaterial({
+      const material = addsLight(new ShaderMaterial({
         uniforms: { colour: { value: new Color(ARROW) }, opacity: { value: 0 } },
-        vertexShader, fragmentShader, transparent: true, depthWrite: false, side: FrontSide, blending: AdditiveBlending,
-      });
+        vertexShader, fragmentShader, transparent: true, depthWrite: false, side: FrontSide,
+      }));
       const mesh = new Mesh(geometry, material);
       mesh.renderOrder = 4;
       mesh.userData.radius = atomRadius(elements[atom]);
