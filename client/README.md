@@ -62,6 +62,7 @@ npm --prefix client run typecheck
 - ← and → step a frame;
 - 1–4 pick a speed.
 - on a lesson of several steps, the Step menu plays from the start of the step chosen.
+- R starts recording mode, for demo videos: the page's controls and the cursor hide, and the camera sways slowly from side to side; R or Esc ends it. `?record` in the address starts in it.
 
 ## What it shows
 

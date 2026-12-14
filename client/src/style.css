@@ -198,3 +198,14 @@ button.active {
 .controls select.steps option {
   color: #111;
 }
+
+/* recording mode (R, or ?record): the scene and its 3D panels only, no cursor */
+body.recording .title,
+body.recording .controls,
+body.recording .xr {
+  display: none;
+}
+body.recording,
+body.recording canvas {
+  cursor: none;
+}

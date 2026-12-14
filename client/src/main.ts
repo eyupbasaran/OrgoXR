@@ -56,6 +56,8 @@ const LABEL_ROOM = 1.1; // Å above the highest atom of a stereochemistry lesson
 const ROW = 0.75; // m: a row of stereoisomers is shrunk to at most this wide, so three fit beside the panel
 const BESIDE = 0.012; // m between the energy panel and the 2D panel
 const SKELETAL_TURN = -0.22; // rad: the 2D panel turned a little towards the middle
+const SWAY = 14; // degrees either side, in recording mode
+const SWAY_PERIOD = 16; // s for a sway there and back
 
 async function main(): Promise<void> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -222,6 +224,35 @@ async function main(): Promise<void> {
   controls.enableDamping = true;
   controls.minDistance = 0.25;
   controls.maxDistance = 2.5;
+  // Recording mode (FR-L12), for the demo videos: R or ?record hides the page's controls and the cursor, and the camera
+  // sways slowly from side to side about where it stands; R or Esc ends it, back where it started.
+  const recording = { on: false, t: 0, from: new Vector3() };
+  const record = (on: boolean) => {
+    if (on === recording.on || renderer.xr.isPresenting) return;
+    recording.on = on;
+    recording.t = 0;
+    document.body.classList.toggle('recording', on);
+    if (on) recording.from.copy(camera.position).sub(controls.target);
+    else camera.position.copy(controls.target).add(recording.from);
+    controls.enabled = !on;
+  };
+  /** The desktop camera each frame: the orbit controls, or the recording sway. */
+  const steer = (seconds: number) => {
+    if (!recording.on) {
+      controls.update();
+      return;
+    }
+    recording.t += seconds;
+    const angle = (SWAY * Math.PI) / 180 * Math.sin((2 * Math.PI * recording.t) / SWAY_PERIOD);
+    camera.position.copy(recording.from).applyAxisAngle(new Vector3(0, 1, 0), angle).add(controls.target);
+    camera.lookAt(controls.target);
+  };
+  window.addEventListener('keydown', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.tagName === 'SELECT' || target?.tagName === 'INPUT') return;
+    if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey) record(!recording.on);
+    else if (event.code === 'Escape') record(false);
+  });
   // Fit the whole step, from the far reactants to the far products, and the panel, into the window,
   // with the header clear of molecules that leave upwards (E2's ethanol), however many lines the
   // lesson links take (they wrap on a narrow window).
@@ -258,6 +289,7 @@ async function main(): Promise<void> {
   watch.observe(container);
   watch.observe(header); // the lesson links arrive after the first fit
   resize();
+  if (new URLSearchParams(window.location.search).has('record')) record(true); // once the camera is fitted
   // Pointing at an atom, in 3D or on the 2D panel, rings it in both (FR-U02): the mouse on the desktop, a
   // hand's ray in the headset.
   let hovered: number | null = null;
@@ -344,7 +376,7 @@ async function main(): Promise<void> {
     drawnVersion = display.version;
     if (still || exercising) {
       if (renderer.xr.isPresenting) pointers.update();
-      else controls.update();
+      else steer(seconds);
       renderer.render(scene, camera);
       return;
     }
@@ -368,7 +400,7 @@ async function main(): Promise<void> {
     plot.setCursor(place.index, sampleSeries(step.s, 1, 0, place.frame), energy);
     plot.setState(timeline.playing, timeline.speed, caption(lesson, place));
     if (renderer.xr.isPresenting) pointers.update();
-    else controls.update();
+    else steer(seconds);
     overlay.update();
     renderer.render(scene, camera);
   });
