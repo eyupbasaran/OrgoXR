@@ -243,6 +243,18 @@ async function main(): Promise<void> {
   new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled),
     () => movable);
   const lift = (level: number) => views.forEach((view) => view.atoms.lift(level)); // brighter while pointed at or held
+  // an arrow exercise: a press on a bond or atom starts an arrow, and the release ends it (FR-I06), so the drag does
+  // not turn the molecule; registered before the turner so it can keep the press from it
+  let arrowing = false; // a press on a bond or atom in an arrow exercise, until its release
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !exercises.drawingArrows || !exercises.pick(aim(event))) return;
+    arrowing = true;
+    event.stopImmediatePropagation();
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (arrowing) exercises.drop(aim(event));
+    arrowing = false;
+  });
   const turner = new MouseTurner(renderer.domElement, camera, spin, (held) => lift(held ? HELD : 0)); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.085, 0);
@@ -354,7 +366,7 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray), movable: () => movable, lift }, onPanel);
+    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),

@@ -94,6 +94,7 @@ export class ExerciseController {
   readonly panel = new ExercisePanel();
   readonly exercises: Exercise[];
   private run: Run | null = null;
+  private dragFrom: ArrowSiteKey | null = null; // the site an arrow press started on, until its release
   private current = -1; // the exercise, in `exercises`
   private step = 0; // its step, in the lesson
   private base = new Float32Array(0); // the step's first frame
@@ -153,7 +154,7 @@ export class ExerciseController {
     const run = this.run;
     if (!run || run.outcome !== 'open' || this.animation) return false;
     const task = run.task;
-    if (task.kind === 'arrows') return this.drawAt(ray);
+    if (task.kind === 'arrows') return this.startArrow(ray);
     if (task.kind !== 'pick' && task.kind !== 'rank' && task.kind !== 'swap') return false;
     const atom = this.scene.views[this.step].atoms.atomAt(ray);
     if (atom === null) return false;
@@ -189,23 +190,55 @@ export class ExerciseController {
 
   /** An arrow task's pick: the first site starts an arrow, the second ends it. A pick on the starting site again
    * lets it go. False when the ray meets neither an atom nor a bond. */
-  private drawAt(ray: Raycaster): boolean {
+  /** The press of an arrow (FR-I06): on a site, with no arrow waiting, the arrow starts there. The release, in
+   * `endArrow`, ends it: dragged to another site, or pressed there next, it is drawn. True if the press met a site. */
+  private startArrow(ray: Raycaster): boolean {
     const run = this.run!;
+    const site = this.siteAt(ray);
+    if (!site) return false;
+    this.dragFrom = null;
+    if (!run.pending) {
+      run.pending = site;
+      this.dragFrom = site;
+      this.marksFor();
+      this.refresh();
+    }
+    return true;
+  }
+
+  /** The release of a press `pick` took, by mouse or hand. In an arrow exercise: on another site than the start, the
+   * arrow is drawn (a drag, or the second of two clicks); on the start itself it waits (a click), unless it was
+   * waiting already (a second click there takes it back); dragged off every site, it is dropped. */
+  drop(ray: Raycaster): void {
+    const run = this.run;
+    const from = this.dragFrom;
+    this.dragFrom = null;
+    if (!run || run.outcome !== 'open' || run.task.kind !== 'arrows' || !run.pending) return;
+    const site = this.siteAt(ray);
+    const start = run.pending;
+    const same = site !== null && JSON.stringify(site) === JSON.stringify(start);
+    if (site && !same) {
+      run.drawn.push([start, this.sink(start, site)]);
+      run.pending = null;
+    } else if (same && !from) run.pending = null;
+    else if (!site && from) run.pending = null;
+    else return;
+    this.marksFor();
+    this.refresh();
+  }
+
+  /** Whether an arrow exercise is open for drawing. */
+  get drawingArrows(): boolean {
+    return this.run?.outcome === 'open' && !this.animation && this.run.task.kind === 'arrows';
+  }
+
+  /** The electron site under the ray: a bond, or an atom for its lone pair. */
+  private siteAt(ray: Raycaster): ArrowSiteKey | null {
     const view = this.scene.views[this.step].atoms;
     const bond = view.bondAt(ray);
     const atom = bond ? null : view.atomAt(ray);
-    if (!bond && atom === null) return false;
-    const site: ArrowSiteKey = bond ? ['bond', Math.min(...bond), Math.max(...bond)] : ['lp', atom!];
-    const start = run.pending;
-    if (!start) run.pending = site;
-    else if (JSON.stringify(start) === JSON.stringify(site)) run.pending = null;
-    else {
-      run.drawn.push([start, this.sink(start, site)]);
-      run.pending = null;
-    }
-    this.marksFor();
-    this.refresh();
-    return true;
+    if (!bond && atom === null) return null;
+    return bond ? ['bond', Math.min(...bond), Math.max(...bond)] : ['lp', atom!];
   }
 
   /** Where an arrow from `start` to the picked `site` takes its pair: a bond picked is that bond; an atom picked
