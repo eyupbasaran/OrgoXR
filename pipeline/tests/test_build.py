@@ -34,7 +34,9 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r1q-sn2-chloroethane", "r8c-decarboxylation", "r8d-enolization", "r3i-hofmann-elimination",
            "r3j-ammonium-zaitsev", "r3k-ammonium-hofmann", "r1s-thf-closure", "r9j-17-hydrogen-shift",
            "r1t-thp-closure", "r6m-da-acrylonitrile", "r10f-8pi", "r9l-carbonyl-ene",
-           "r9m-meisenheimer"]
+           "r9m-meisenheimer", "c1b-ethane", "c1c-amide", "c1d-biphenyl",
+           "c1e-dimethylbiphenyl", "r1w-enolate-c-alkylation", "r1x-enolate-o-alkylation",
+           "r1y-episulfonium", "r1z-aziridinium"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -200,6 +202,20 @@ def test_distance_cross_check_leaves_a_pi_complex_to_the_wiberg_order():
         "distance graph has extra bonds [[0, 1]]"]  # 1.09 x: bonded, whatever the Wiberg order
     bonded = {frozenset({0, 1})}
     assert "distance graph lacks bonds [[0, 1]]" in bonds.mismatch(bonded, orders * 3, numbers, np.array([[0, 0, 0], [2.2, 0, 0]]))
+
+
+def test_a_named_dihedral_no_embedding_reaches_is_turned_to_rigidly():
+    pytest.importorskip("tblite")  # conformers imports the xTB calculator
+    from orgoxr.paths import conformers
+
+    positions = np.array([[1.0, 1.0, 0], [0, 0, 0], [1.5, 0, 0], [2.5, 1.0, 0], [2.5, 2.0, 0.0]])  # a 0 deg chain
+    graph = {frozenset(pair) for pair in ((0, 1), (1, 2), (2, 3), (3, 4))}
+    turned = conformers._turned(positions, graph, (0, 1, 2, 3), 180.0)
+    assert abs(abs(conformers.dihedral(turned, 0, 1, 2, 3)) - 180.0) < 1e-6
+    assert np.allclose(turned[:3], positions[:3])  # a and b's side stay put; c's side turns
+    assert np.isclose(np.linalg.norm(turned[4] - turned[3]), 1.0)  # rigidly
+    ring = graph | {frozenset((0, 3))}
+    assert np.array_equal(conformers._turned(positions, ring, (0, 1, 2, 3), 180.0), positions)  # b-c in a ring
 
 
 def test_a_wiberg_order_across_a_dipole_is_no_bond():
@@ -479,6 +495,10 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r10f-8pi", [(1, 8)], []),  # the eight-membered ring closed (gate 3 reads the methyls trans)
     ("r9l-carbonyl-ene", [(3, 6), (7, 5)], [(1, 5)]),  # C-C formed, H5 moved to the oxygen
     ("r9m-meisenheimer", [(1, 7)], [(3, 4)]),  # O7-C1 formed, N4-C3 broken
+    ("r1w-enolate-c-alkylation", [(1, 4)], [(3, 4)]),  # the methyl on carbon
+    ("r1x-enolate-o-alkylation", [(3, 4)], [(1, 4)]),  # the methyl on oxygen
+    ("r1y-episulfonium", [], [(2, 1)]),  # the chloride gone (S-C, 1.8 A, is past this test's 1.7 A)
+    ("r1z-aziridinium", [(4, 2)], [(2, 1)]),  # the three-membered ring closed, the chloride gone
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)

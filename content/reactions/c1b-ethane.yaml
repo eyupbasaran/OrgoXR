@@ -1,0 +1,33 @@
+# C1 — ethane rotation: one methyl turned against the other, staggered → eclipsed → staggered. The H3–C1–
+# C2–H4 dihedral goes from 180° to 60°, through the eclipsed conformation at 120°, the TS. The simplest
+# torsional barrier: experiment gives about 2.9 kcal/mol, GFN2-xTB 2.6. No bond changes. The step turns the
+# dihedral in a relaxed scan; its highest point is the TS guess, and the path is the IRC from that saddle.
+# The conformers are named by that dihedral. Gas phase, as conformational energies are usually quoted.
+schema: orgoxr.reaction/0.1.0
+id: c1b-ethane-rotation
+module: C1
+title: "Ethane rotation: staggered and eclipsed"
+source: "CHEM 206 textbook, conformations of alkanes (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[H:3][CH2:1][CH2:2][H:4]"
+    name: "staggered"
+    dihedrals: [[3, 1, 2, 4, 180]]
+  I1:
+    smiles: "[H:3][CH2:1][CH2:2][H:4]"
+    name: "staggered"
+    dihedrals: [[3, 1, 2, 4, 60]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [3, 1, 2, 4]
+
+exercises: []

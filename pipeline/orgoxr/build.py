@@ -715,7 +715,7 @@ def conformation_path(setup: Setup, work: Path, report: dict, previous: np.ndarr
     found: dict[str, conformers.Conformer] = {}
     for key in ([step.source] if previous is None else []) + [step.target]:
         try:
-            found[key] = conformers.build(setup.topology[key], _named(setup, key), level)
+            found[key] = conformers.build(setup.topology[key], _named(setup, key), level, turn_far=True)
         except ValueError as exc:
             raise BuildError(f"step {step.id}, {key}: {exc}") from exc
     start = (found[step.source].atoms if previous is None
