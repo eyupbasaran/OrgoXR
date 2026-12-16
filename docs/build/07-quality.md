@@ -23,6 +23,8 @@ Part of the [build plan](README.md). It sets how we know the product works and l
 
 `orgoxr storyboard <lesson>` renders a contact sheet for each step through the desktop renderer: approach, 25%, TS, 75%, departure, plus the energy curve with arrow windows marked. The sheets are published as CI artifacts.
 
+Built (14 Dec) as a page of the client rather than a command: a lesson's address with `?storyboard` (src/storyboard.ts). Publishing the sheets from CI, through a headless browser, is not built yet.
+
 Storyboards are what the chemistry reviewer sees. They are also the quickest way to spot ugly frames, such as a clash, a bond seen end-on, an arrow behind an atom, or an unreadable view.
 
 ## 3. Performance (weekly on the Quest, and before every demo)

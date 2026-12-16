@@ -380,3 +380,16 @@ describe('drawing arrows', () => {
     expect(arrow(ring.key.sets[1] as Move[], ring.key.sets as Move[][]).measured).toBe(1);
   });
 });
+
+describe('storyboard', () => {
+  it('shows each step at its approach, 25 %, TS, 75 % and departure, on the computed path', async () => {
+    const { keyframes } = await import('../src/storyboard');
+    const sn2 = fixture('r1-sn2').steps[0];
+    expect(keyframes(sn2).map((pick) => pick.name)).toEqual(['approach', '25 %', 'TS', '75 %', 'departure']);
+    expect(keyframes(sn2).find((pick) => pick.name === 'TS')!.frame).toBe(sn2.manifest.ts_frame);
+    const bridged = fixture('r7b-epoxide-acid').steps[1]; // an interpolated bridge, then the IRC
+    const frames = keyframes(bridged).map((pick) => pick.frame);
+    expect(frames).toEqual([...frames].sort((a, b) => a - b));
+    expect(frames[1]).toBeGreaterThanOrEqual(65);
+  });
+});

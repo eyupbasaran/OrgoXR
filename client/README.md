@@ -52,6 +52,8 @@ npm --prefix client run typecheck
 - **E2 (EX-R3-ANTI).** The front carbon starts gauche: turn it with the dial (or ← and → on the desktop) until the C–Br bond is anti-periplanar to the C–H the base pulls on. **Newman view** looks down the C–C bond. Once it passes, the atoms turn on to the computed start and the elimination plays.
 - Every check, hint and shown answer is kept in the browser's local storage, with no personal data.
 
+**Storyboard.** Add `?storyboard` to a lesson's address (`?lesson=r1-sn2&storyboard`) for its contact sheets, the chemistry reviewer's view (FR-P12): for each step, the approach, 25 %, TS, 75 % and departure drawn by the app's renderer, with the frame, reaction coordinate and energy, and the step's energy profile with those frames marked and each arrow's window shaded. **Save image** keeps a PNG per step.
+
 **View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows, Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
 
 **On the desktop.** Drag to orbit and use the wheel to zoom (during an exercise, dragging turns the molecule instead, and Shift-drag turns it in the screen's plane). Click the panel, or use the bar:
