@@ -36,6 +36,7 @@ npm --prefix client run typecheck
   - anywhere on the energy curve, to jump there; hold and drag to scrub.
 - **Grab.** Squeeze the grip, or pinch while pointing at the molecule; turn your hand to turn it.
 - **Scale.** Grab with both hands, then pull them apart or together.
+- **Move a panel.** Point at a panel where it has no button and pull the trigger (or pinch), or squeeze the grip while pointing at it: it follows your hand and stays where you let go. Recenter puts every panel back. On the desktop, drag a panel where it has no button.
 
 **Lessons.** The menu under the title switches between the lessons, grouped as conformations, stereochemistry and reactions (the camera stands back so no atom goes under the header), before or after entering mixed reality; `#r3-e2` (or `?lesson=r3-e2`) in the address opens one directly. `npm run lessons` copies the committed packages into `public/lessons/` and lists every package there in `public/lessons/index.json`, so a lesson that `orgoxr build` has just written appears too.
 

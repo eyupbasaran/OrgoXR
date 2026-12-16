@@ -20,7 +20,7 @@
 import './style.css';
 import {
   Group, HemisphereLight, DirectionalLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator,
-  Quaternion, Raycaster, Scene, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  Quaternion, Raycaster, Scene, Sphere, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -186,6 +186,9 @@ async function main(): Promise<void> {
     });
   }
   scene.add(stage);
+  // the panels can be carried (FR-U04); Recenter puts them back where they started
+  const movable: Object3D[] = [panel.mesh, ...(skeletal ? [skeletal.mesh] : []), ...(drawing ? [drawing.mesh] : [])];
+  const homes = movable.map((mesh) => ({ mesh, position: mesh.position.clone(), quaternion: mesh.quaternion.clone() }));
 
   const extent = reachOf(steps, lesson.elements);
   const reach = () => new Sphere(holder.getWorldPosition(new Vector3()), extent * holder.scale.x);
@@ -201,6 +204,10 @@ async function main(): Promise<void> {
     holder.position.copy(HOLDER);
     holder.scale.setScalar(scale);
     spin.quaternion.identity();
+    for (const home of homes) {
+      home.mesh.position.copy(home.position);
+      home.mesh.quaternion.copy(home.quaternion);
+    }
     if (renderer.xr.isPresenting) placed = false;
     else controls.reset();
   };
@@ -233,7 +240,8 @@ async function main(): Promise<void> {
   };
 
   // The mouse pointer first, so a press on the panel can be kept from the orbit controls.
-  new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled));
+  new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled),
+    () => movable);
   const turner = new MouseTurner(renderer.domElement, camera, spin); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.085, 0);
@@ -345,7 +353,7 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray) }, onPanel);
+    pick: (ray) => exercises.pick(ray), movable: () => movable }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
@@ -360,6 +368,7 @@ async function main(): Promise<void> {
     showDrawing,
   });
   panels.push(exercises.panel);
+  movable.push(exercises.panel.mesh); // it takes the energy panel's place when it shows, and gives it back
 
   const overlay = new Overlay(still ? null : timeline, manifest.title, subtitle);
   void overlay.listLessons(id).then(() => overlay.listSteps(still ? [] : steps.map((step) => {

@@ -2,7 +2,9 @@
 // - point at the panel and press (trigger, pinch or mouse click) to press a button or scrub the
 //   energy profile; hold and drag to keep scrubbing;
 // - press on the molecule, or squeeze the grip anywhere, to grab it: it turns with the hand and
-//   follows it; grab with both hands to scale it.
+//   follows it; grab with both hands to scale it;
+// - press on a panel where it has no button, or squeeze the grip pointing at it, to carry the panel: it follows the
+//   hand and stays where it is let go (FR-U04). On the desktop, drag a panel where it has no button.
 // Controllers and tracked hands both arrive as WebXR input sources, so hands work by pinching.
 // Several panels may exist (the energy panel, the exercise panel); only the visible ones take presses.
 // On the desktop, an exercise turns the molecule itself under the mouse (`MouseTurner`), as a hand does,
@@ -11,7 +13,7 @@
 // on every controller, for an exercise answered right. Tracked hands have no actuator and feel nothing.
 import {
   BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Matrix4, Mesh, MeshBasicMaterial, Object3D,
-  Quaternion, Raycaster, SphereGeometry, Vector2, Vector3, type Camera, type Sphere, type WebGLRenderer,
+  Plane, Quaternion, Raycaster, SphereGeometry, Vector2, Vector3, type Camera, type Sphere, type WebGLRenderer,
   type XRTargetRaySpace,
 } from 'three';
 import { dragging, type Panel, type PanelAction } from '../ui/energyPanel';
@@ -24,9 +26,11 @@ export interface Targets {
   spin: Object3D; // carries its rotation
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
+  movable?: () => Object3D[]; // the panels that can be carried
 }
 
-type Press = 'scrub' | 'grab' | null;
+type Press = 'scrub' | 'grab' | 'carry' | null;
+type Carry = { mesh: Object3D; offset: Matrix4 }; // a panel carried by a hand: its pose in the hand's frame
 
 interface Grab {
   position: Vector3; // hand, world, at the start
@@ -42,10 +46,18 @@ const world = new Vector3();
 const rotation = new Quaternion();
 const inverse = new Quaternion();
 const parentInverse = new Matrix4();
+const carried = new Matrix4();
+const plane = new Plane();
+const point = new Vector3();
+
+/** The nearest visible panel of `meshes` under the raycaster's ray, if any. */
+function panelUnder(meshes: Object3D[]): ReturnType<Raycaster['intersectObject']>[number] | undefined {
+  return raycaster.intersectObjects(meshes.filter((mesh) => mesh.visible), false)[0];
+}
 
 export class Pointers {
   private readonly hands: { controller: XRTargetRaySpace; ray: Line; cursor: Mesh; press: Press; grab: Grab | null;
-    source: XRInputSource | null }[] = [];
+    carry: Carry | null; source: XRInputSource | null }[] = [];
   private pair: { distance: number; scale: number; middle: Vector3; holder: Vector3 } | null = null;
 
   constructor(renderer: WebGLRenderer, scene: Object3D, private readonly targets: Targets,
@@ -58,13 +70,17 @@ export class Pointers {
       controller.add(ray, cursor);
       cursor.visible = false;
       scene.add(controller);
-      const hand = { controller, ray, cursor, press: null as Press, grab: null as Grab | null, source: null as XRInputSource | null };
+      const hand = { controller, ray, cursor, press: null as Press, grab: null as Grab | null, carry: null as Carry | null,
+        source: null as XRInputSource | null };
       this.hands.push(hand);
       controller.addEventListener('connected', (event) => (hand.source = (event as unknown as { data: XRInputSource }).data));
       controller.addEventListener('disconnected', () => (hand.source = null));
       controller.addEventListener('selectstart', () => this.press(hand));
       controller.addEventListener('selectend', () => this.release(hand));
-      controller.addEventListener('squeezestart', () => this.startGrab(hand));
+      controller.addEventListener('squeezestart', () => {
+        raycaster.setFromXRController(controller);
+        if (!this.startCarry(hand)) this.startGrab(hand);
+      });
       controller.addEventListener('squeezeend', () => this.release(hand));
     }
   }
@@ -86,6 +102,7 @@ export class Pointers {
       }
     }
     if (!hovering) this.targets.hover?.(null);
+    for (const hand of this.hands) if (hand.carry) this.carry(hand.controller, hand.carry);
     const [one, two] = this.hands; // no array made each frame
     if (one.grab && two.grab) this.scale(one.controller, two.controller);
     else if (one.grab || two.grab) {
@@ -104,13 +121,34 @@ export class Pointers {
       this.onPanel(action, dragging(action));
       return;
     }
+    if (this.startCarry(hand)) return; // a panel, where it has no button
     if (this.targets.pick?.(raycaster)) return;
     if (raycaster.ray.intersectsSphere(this.targets.reach())) this.startGrab(hand);
+  }
+
+  /** Take up the panel under `hand`'s ray (the raycaster is set from it), if there is one; true if it did. */
+  private startCarry(hand: (typeof this.hands)[number]): boolean {
+    const hit = panelUnder(this.targets.movable?.() ?? []);
+    if (!hit) return false;
+    hand.controller.updateMatrixWorld();
+    hit.object.updateMatrixWorld();
+    hand.carry = { mesh: hit.object, offset: new Matrix4().copy(hand.controller.matrixWorld).invert().multiply(hit.object.matrixWorld) };
+    hand.press = 'carry';
+    pulse(hand.source, 0.3, 20);
+    return true;
+  }
+
+  /** The carried panel keeps its pose in the hand's frame. */
+  private carry(controller: XRTargetRaySpace, { mesh, offset }: Carry): void {
+    carried.multiplyMatrices(controller.matrixWorld, offset);
+    carried.premultiply(parentInverse.copy(mesh.parent!.matrixWorld).invert());
+    carried.decompose(mesh.position, mesh.quaternion, mesh.scale);
   }
 
   private release(hand: (typeof this.hands)[number]): void {
     hand.press = null;
     hand.grab = null;
+    hand.carry = null;
     this.pair = null;
     for (const other of this.hands) if (other.grab) this.startGrab(other); // the remaining hand takes over
   }
@@ -170,11 +208,12 @@ export class Pointers {
 export class MousePointer {
   private scrubbing = false;
   private readonly pointer = new Vector2();
+  private carrying: { mesh: Object3D; offset: Vector3 } | null = null; // a panel dragged, and its centre from the grab point
 
   /** Create it before the orbit controls, so a press on the panel can be kept from them. */
   constructor(private readonly element: HTMLElement, private readonly camera: Camera, private readonly panels: () => Panel[],
     private readonly onPanel: (action: PanelAction, held: boolean) => void,
-    private readonly setOrbit: (enabled: boolean) => void) {
+    private readonly setOrbit: (enabled: boolean) => void, private readonly movable: () => Object3D[] = () => []) {
     element.addEventListener('pointerdown', (event) => this.down(event));
     element.addEventListener('pointermove', (event) => this.move(event));
     window.addEventListener('pointerup', () => this.up());
@@ -190,7 +229,16 @@ export class MousePointer {
 
   private down(event: PointerEvent): void {
     const action = this.hit(event);
-    if (!action) return;
+    if (!action) {
+      // a panel where it has no button: drag it, in the plane facing the camera through the point taken
+      const hit = panelUnder(this.movable());
+      if (!hit) return;
+      event.stopImmediatePropagation();
+      this.setOrbit(false);
+      plane.setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new Vector3()), hit.point);
+      this.carrying = { mesh: hit.object, offset: hit.object.getWorldPosition(new Vector3()).sub(hit.point) };
+      return;
+    }
     event.stopImmediatePropagation();
     this.setOrbit(false);
     this.scrubbing = dragging(action);
@@ -198,6 +246,12 @@ export class MousePointer {
   }
 
   private move(event: PointerEvent): void {
+    if (this.carrying) {
+      this.hit(event); // sets the ray
+      const { mesh, offset } = this.carrying;
+      if (raycaster.ray.intersectPlane(plane, point)) mesh.position.copy(mesh.parent!.worldToLocal(point.add(offset)));
+      return;
+    }
     if (!this.scrubbing) return;
     const action = this.hit(event);
     if (dragging(action)) this.onPanel(action!, true);
@@ -205,6 +259,7 @@ export class MousePointer {
 
   private up(): void {
     this.scrubbing = false;
+    this.carrying = null;
     this.setOrbit(true);
   }
 }

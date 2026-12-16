@@ -282,6 +282,9 @@ export class ExerciseController {
     if (scene.labels) scene.labels.visible = false;
     scene.panel.mesh.visible = false;
     this.panel.mesh.visible = true;
+    // the exercise panel takes the energy panel's place, wherever it was moved to (FR-U04), and gives it back
+    this.panel.mesh.position.copy(scene.panel.mesh.position);
+    this.panel.mesh.quaternion.copy(scene.panel.mesh.quaternion);
     if (scene.footer) scene.footer.hidden = true;
     scene.setMouse(true);
     scene.holder.scale.setScalar(scene.scale);
@@ -307,6 +310,8 @@ export class ExerciseController {
     if (scene.labels) scene.labels.visible = true;
     scene.panel.mesh.visible = true;
     this.panel.mesh.visible = false;
+    scene.panel.mesh.position.copy(this.panel.mesh.position);
+    scene.panel.mesh.quaternion.copy(this.panel.mesh.quaternion);
     if (scene.footer) scene.footer.hidden = false;
     scene.setMouse(false);
     if (scene.timeline) {
