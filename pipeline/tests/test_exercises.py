@@ -29,7 +29,8 @@ def test_every_lesson_that_lists_a_built_type_has_keys():
                               "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r7a-epoxide-base",
                               "r7b-epoxide-acid", "r8-cyanohydrin", "s1-bromobutane", "s2-butanol", "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
-                              "s8-dimethylcyclohexane", "s9-butene"] + [f"v-rs-{k:02d}" for k in range(1, 21)]
+                              "s8-dimethylcyclohexane", "s9-butene"] + [f"v-{kind}-{k:02d}" for kind in ("nm", "rs")
+                                                                         for k in range(1, 21)]
 
 
 @pytest.mark.parametrize("name", WITH_EXERCISES)

@@ -11,3 +11,6 @@
 
 # Lesson packages are compared byte for byte with fresh builds: no line-ending conversion
 client/tests/fixtures/** -text
+
+# The arrow review sheet is compared byte for byte with what `orgoxr review` writes
+docs/review/*.csv -text

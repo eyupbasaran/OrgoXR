@@ -558,7 +558,8 @@ def _newman(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
                 continue
             seen = turn @ (gauche[row[neighbour.GetAtomMapNum()]] - gauche[centre])
             hydrogens = sum(other.GetSymbol() == "H" for other in neighbour.GetNeighbors())
-            label = "H" if neighbour.GetSymbol() == "H" else ("CH₃" if hydrogens == 3 else neighbour.GetSymbol())
+            label = "H" if neighbour.GetSymbol() == "H" else neighbour.GetSymbol() + ("H" + "  ₂₃"[hydrogens].strip()
+                                                                                       if hydrogens else "")
             found.append([round(float(np.degrees(np.arctan2(seen[1], seen[0]))), 1) + 0.0, label])
         return sorted(found)
 

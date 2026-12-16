@@ -20,6 +20,21 @@ def test_the_same_seed_writes_the_same_variants_and_another_seed_others():
 def test_the_committed_definitions_are_what_the_generator_writes():
     committed = {path.stem: path.read_text(encoding="utf-8") for path in REACTIONS.glob(f"{variants.PREFIX}-*.yaml")}
     assert committed == dict(variants.generate())
+    newman = {path.stem: path.read_text(encoding="utf-8") for path in REACTIONS.glob(f"{variants.NEWMAN_PREFIX}-*.yaml")}
+    assert newman == dict(variants.generate_newman())
+
+
+def test_each_newman_variant_turns_x_ch2_ch2_y_from_anti_to_gauche():
+    seen = set()
+    for name, _ in variants.generate_newman():
+        defn = definitions.load(REACTIONS / f"{name}.yaml")
+        assert definitions.check(defn) == []
+        assert [step.kind for step in defn.steps] == ["irc"] and defn.steps[0].dihedral == (3, 1, 2, 4)
+        assert list(defn.exercises) == variants.NEWMAN_TYPES and defn.module == "P"
+        plain = Chem.MolToSmiles(Chem.RemoveHs(defn.intermediates["I0"].mol), isomericSmiles=False)
+        assert plain not in seen
+        seen.add(plain)
+    assert ("F", "OH") in variants.NEWMAN_LEFT_OUT and len(seen) == variants.COUNT
 
 
 def test_each_variant_is_an_enantiomer_pair_of_one_carbon_with_h_and_three_different_groups():
