@@ -29,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--frames", action="append", required=True, metavar="[STEP=]FRAMES",
                       help="frames.npz of a step, as `orgoxr build` writes it; name the step when there are several")
     pack.add_argument("--out", help="package folder (default: client/public/lessons/<definition file name>)")
+    derive = commands.add_parser("arrows", help="derive each step's curved arrows from its intermediates and compare them with the written ones")
+    derive.add_argument("files", nargs="+")
     args = parser.parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
@@ -36,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
         return _info(args.file)
     if args.command == "build":
         return _build(args.file, args.out, args.work)
+    if args.command == "arrows":
+        return _arrows(args.files)
     return _package(args.file, args.frames, args.out)
 
 
@@ -94,6 +98,37 @@ def _build(path: str, out: str | None, work: str | None) -> int:
         print(f"a check failed: the package is only in {result.work / 'package'}")
     print(f"report in {result.work / 'report.json'}")
     return 0 if result.package else 1
+
+
+def _arrows(paths: list[str]) -> int:
+    """Each step's arrow sets as its intermediates imply them, and whether the written arrows are one."""
+    from .analysis import arrows
+
+    failed = 0
+    for path in paths:
+        raw = definitions._build(definitions.yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+        for step in raw.steps:
+            if step.kind not in ("irc", "scan") or step.dihedral:
+                continue
+            found, orders = definitions._derived(raw, step)
+            after = structures.bond_orders(definitions.numbered(raw, step.target))
+            if not found or found == [frozenset()]:
+                print(f"{path} {step.id}: {'no arrow set fits' if not found else 'no bond changes'}")
+                failed += not found
+                continue
+            written = arrows.moves_of(step.arrows, orders, after) if step.arrows else None
+            verdict = ("no arrows written" if written is None else "written set is one of them" if written in found
+                       else "WRITTEN SET IS NOT ONE OF THEM")
+            failed += written is not None and written not in found
+            print(f"{path} {step.id}: {len(found)} set{'s' if len(found) > 1 else ''}; {verdict}")
+            for k, moves in enumerate(found, 1):
+                print(f"  {k}. " + "; ".join(f"{_site(a['from'])} -> {_site(a['to'])}" for a in arrows.as_arrows(moves, orders)))
+    return 1 if failed else 0
+
+
+def _site(site: dict) -> str:
+    (kind, value), = site.items()
+    return f"{kind.replace('_', ' ')} {'-'.join(map(str, value)) if isinstance(value, list) else value}"
 
 
 def _package(path: str, sources: list[str], out: str | None) -> int:
