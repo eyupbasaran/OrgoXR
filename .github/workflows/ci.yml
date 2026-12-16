@@ -45,7 +45,7 @@ jobs:
   screenshots:
     name: Desktop screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60 # storyboards included: about 9 min on a GPU, several times that on SwiftShader
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

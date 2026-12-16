@@ -151,8 +151,9 @@ export class ExerciseController {
   }
 
   /** Pick an atom (a pick or rank task) where the ray meets the molecule; false when nothing was to pick, so
-   * the press goes on to grab the molecule. */
-  pick(ray: Raycaster): boolean {
+   * the press goes on to grab the molecule. With `commit` false (a hand's press in the headset) it only takes the
+   * press: the atom is picked where the ray is at the release, in `drop`, so the aim can still move (FR-I07). */
+  pick(ray: Raycaster, commit = true): boolean {
     const run = this.run;
     if (!run || run.outcome !== 'open' || this.animation) return false;
     const task = run.task;
@@ -160,6 +161,7 @@ export class ExerciseController {
     if (task.kind !== 'pick' && task.kind !== 'rank' && task.kind !== 'swap') return false;
     const atom = this.scene.views[this.step].atoms.atomNear(ray);
     if (atom === null) return false;
+    if (!commit) return true;
     if (task.kind === 'swap') {
       const { groups, centre } = task.key;
       const group = groups.findIndex((members) => members.includes(atom) && atom !== centre);
@@ -212,6 +214,10 @@ export class ExerciseController {
    * arrow is drawn (a drag, or the second of two clicks); on the start itself it waits (a click), unless it was
    * waiting already (a second click there takes it back); dragged off every site, it is dropped. */
   drop(ray: Raycaster): void {
+    if (this.run?.task.kind !== 'arrows') { // a pick, rank or swap pressed in the headset: picked here
+      this.pick(ray, true);
+      return;
+    }
     const run = this.run;
     const from = this.dragFrom;
     this.dragFrom = null;

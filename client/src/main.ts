@@ -394,7 +394,7 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray),
+    pick: (ray) => exercises.pick(ray, false), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray),
     place: (source) => {
       if (!desk?.place(source, stage, renderer.xr.getCamera().getWorldPosition(new Vector3()))) return false;
       xrHints.mark('desk');
