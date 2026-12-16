@@ -27,6 +27,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ExerciseController } from './exercise/controller';
 import { storyboard } from './storyboard';
 import { Annotations } from './render/annotations';
+import { LonePairs } from './render/lonepairs';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, type Lesson, type Step } from './lesson/package';
@@ -104,7 +105,7 @@ async function main(): Promise<void> {
   molecule.quaternion.set(...view);
   const views = steps.map((step) => ({
     atoms: new MoleculeView(step, lesson.elements),
-    arrows: new ArrowView(step),
+    arrows: withLonePairs(new ArrowView(step), step, lesson.elements),
     brackets: step.manifest.ts_frame !== null ? bracketsFor(step, lesson.elements, new Quaternion(...view)) : null,
   }));
   for (const shown of views) molecule.add(shown.atoms.group, shown.arrows.group);
@@ -355,6 +356,7 @@ async function main(): Promise<void> {
     samplePositions(step, place.frame, positions);
     shown.atoms.update(positions, place.frame);
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
+    (shown.arrows.group.userData.pairs as LonePairs | undefined)?.update(positions, place.frame);
     shown.arrows.group.visible = display.arrows;
     annotations?.update(step, positions, place.frame);
     skeletal?.update(place.index, place.frame, timeline.time - timeline.starts[place.index]);
@@ -370,6 +372,15 @@ async function main(): Promise<void> {
     overlay.update();
     renderer.render(scene, camera);
   });
+}
+
+/** `arrows` with the lobes of the lone pairs its arrows start from, drawn in its group, so they show and hide with
+ * the arrows (the display's Arrows option, an exercise). */
+function withLonePairs(arrows: ArrowView, step: Step, elements: string[]): ArrowView {
+  const pairs = new LonePairs(step, elements);
+  arrows.group.add(pairs.group);
+  arrows.group.userData.pairs = pairs;
+  return arrows;
 }
 
 /** The lesson named in the address, by #<id> or ?lesson=<id>, else the default one. The hash comes first:
