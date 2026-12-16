@@ -88,7 +88,7 @@ client/
     render/             atoms, bonds, arrows, charges, lone pairs, labels, density, stage, lighting
     ui/                 energy scrubber, 2D panel, menus, HUD
     interact/           grab / rotate / scale, scrub, arrow drawing
-    exercises/          exercise flow and validators (later)
+    exercise/           exercise flow, panel, validators and the attempt log
     debug/              performance overlay, frame inspector
   public/lessons/       built packages, written here by `orgoxr build` or `orgoxr package` (not committed)
   tests/                vitest (unit), Playwright (desktop screenshots)
@@ -121,7 +121,7 @@ One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest 
 | `steps[]` | One entry per elementary step, with the fields below |
 | `stereo` | A stereochemistry lesson only: how each pair of isomers relates (enantiomers, diastereomers), which isomers are chiral, each isomer's E/Z double bonds, and the mirror planes x = constant between an isomer and its mirror image |
 | `depiction_2d` | The 2D panel ([ADR-14](#decisions-specific-to-the-build)): `size` of the drawing; per intermediate, `coords` of each atom in the same units, y down, or null for a hydrogen left implicit (atoms keep their place through the whole lesson); per intermediate, the `stereo` bonds drawn as wedge or hash, narrow end first; per step, a `base_svg` with every drawn atom and the bonds that stay the same, without charges or wedges. The client draws the changing bonds, wedges, charges and arrows over it. Double-bond sides come with the first lesson that needs them |
-| `exercises[]` | *Later* |
+| `exercises[]` | The answer keys of the lesson's exercises, in the order a student meets them (`orgoxr.exercises`): each key's type id (`EX-…`), template, validator and step, and what the validator needs, e.g. a stereocentre and its neighbours by CIP priority, or a dihedral, its target and the atoms the student turns. Only types the definition lists and the compiler can build |
 
 Each entry of `steps[]` contains:
 

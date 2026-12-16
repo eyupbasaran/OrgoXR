@@ -4,8 +4,8 @@ step: the manifest entries and the frame arrays that `package` writes to disk.
 The manifest follows schema/lesson.schema.json. Atoms are rows in map-number
 order, the same in every step. The time map, the default view and the shape of
 the arrows are worked out here, from the frames, and so is the 2D depiction,
-from the definition. What is not computed yet stays out of the lesson: ambient
-occlusion and density.
+from the definition, and the exercises' answer keys (`orgoxr.exercises`). What is
+not computed yet stays out of the lesson: ambient occlusion and density.
 
 A stereochemistry lesson's static steps are its isomers, already laid out in the
 view frame (`orgoxr.stereo`); the manifest's `stereo` says how they relate, from
@@ -22,7 +22,7 @@ import numpy as np
 from rdkit import Chem
 from scipy.spatial.transform import Rotation
 
-from . import __version__, definitions, depiction, structures
+from . import __version__, definitions, depiction, exercises, structures
 from .analysis import arrows
 from .animation import curves, timing, view
 
@@ -83,6 +83,7 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         steps.append(entry)
     drawing = depiction.depict(defn)
     still = {"stereo": _stereo(defn, frames, maps)} if all(step.kind == "static" for step in defn.steps) else {}
+    keys = exercises.keys(defn, arrays, maps)
     manifest = {
         "schema": SCHEMA,
         "id": defn.id,
@@ -101,6 +102,7 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         "depiction_2d": {"size": drawing.size, "coords": {key: drawing.coords for key in defn.intermediates},
                          "stereo": drawing.stereo, "base_svg": drawing.base_svg},
         **still,
+        **({"exercises": keys} if keys else {}),
     }
     return Lesson(manifest, arrays)
 

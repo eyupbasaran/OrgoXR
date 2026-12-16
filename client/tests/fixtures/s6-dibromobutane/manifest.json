@@ -239,5 +239,115 @@
     "chiral": {"I0": true, "I1": true, "I2": false},
     "double_bonds": {},
     "mirrors": [{"between": ["I0", "I1"], "x": -3.8999}]
-  }
+  },
+  "exercises": [
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s1",
+      "centre": 1,
+      "away": 9,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 1,
+      "priorities": [4, 2, 0, 9],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s1",
+      "centre": 2,
+      "away": 10,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 2,
+      "priorities": [5, 1, 3, 10],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s2",
+      "centre": 1,
+      "away": 9,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 1,
+      "priorities": [4, 2, 0, 9],
+      "answer": "S"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s2",
+      "centre": 2,
+      "away": 10,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 2,
+      "priorities": [5, 1, 3, 10],
+      "answer": "S"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s3",
+      "centre": 1,
+      "away": 9,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s3",
+      "centre": 1,
+      "priorities": [4, 2, 0, 9],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s3",
+      "centre": 2,
+      "away": 10,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s3",
+      "centre": 2,
+      "priorities": [5, 1, 3, 10],
+      "answer": "S"
+    }
+  ]
 }

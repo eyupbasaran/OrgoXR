@@ -4,16 +4,19 @@
 // - press on the molecule, or squeeze the grip anywhere, to grab it: it turns with the hand and
 //   follows it; grab with both hands to scale it.
 // Controllers and tracked hands both arrive as WebXR input sources, so hands work by pinching.
+// Several panels may exist (the energy panel, the exercise panel); only the visible ones take presses.
+// On the desktop, an exercise turns the molecule itself under the mouse (`MouseTurner`), as a hand does,
+// instead of orbiting the camera.
 import {
   BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Matrix4, Mesh, MeshBasicMaterial, Object3D,
   Quaternion, Raycaster, SphereGeometry, Vector2, Vector3, type Camera, type Sphere, type WebGLRenderer,
   type XRTargetRaySpace,
 } from 'three';
-import type { Panel, PanelAction } from '../ui/energyPanel';
+import { dragging, type Panel, type PanelAction } from '../ui/energyPanel';
 import { INK } from '../render/palette';
 
 export interface Targets {
-  panel: Panel;
+  panels: () => Panel[]; // those that can be pressed now
   reach: () => Sphere; // around the molecule, in world space
   holder: Object3D; // carries the molecule's position and scale
   spin: Object3D; // carries its rotation
@@ -63,14 +66,14 @@ export class Pointers {
   update(): void {
     for (const hand of this.hands) {
       raycaster.setFromXRController(hand.controller);
-      const hit = raycaster.intersectObject(this.targets.panel.mesh, false)[0];
+      const [hit, panel] = hitPanel(this.targets.panels());
       const length = hit ? hit.distance : 0.35;
       hand.ray.scale.z = length;
       hand.cursor.visible = Boolean(hit);
       hand.cursor.position.set(0, 0, -length);
-      if (hand.press === 'scrub' && hit?.uv) {
-        const action = this.targets.panel.hit(hit.uv);
-        if (action?.kind === 'scrub') this.onPanel(action, true);
+      if (hand.press === 'scrub' && hit?.uv && panel) {
+        const action = panel.hit(hit.uv);
+        if (dragging(action)) this.onPanel(action!, true);
       }
     }
     const holding = this.hands.filter((hand) => hand.grab);
@@ -80,11 +83,11 @@ export class Pointers {
 
   private press(hand: (typeof this.hands)[number]): void {
     raycaster.setFromXRController(hand.controller);
-    const hit = raycaster.intersectObject(this.targets.panel.mesh, false)[0];
-    const action = hit?.uv ? this.targets.panel.hit(hit.uv) : null;
+    const [hit, panel] = hitPanel(this.targets.panels());
+    const action = hit?.uv && panel ? panel.hit(hit.uv) : null;
     if (action) {
-      hand.press = action.kind === 'scrub' ? 'scrub' : null;
-      this.onPanel(action, action.kind === 'scrub');
+      hand.press = dragging(action) ? 'scrub' : null;
+      this.onPanel(action, dragging(action));
       return;
     }
     if (raycaster.ray.intersectsSphere(this.targets.reach())) this.startGrab(hand);
@@ -148,7 +151,7 @@ export class MousePointer {
   private readonly pointer = new Vector2();
 
   /** Create it before the orbit controls, so a press on the panel can be kept from them. */
-  constructor(private readonly element: HTMLElement, private readonly camera: Camera, private readonly panel: Panel,
+  constructor(private readonly element: HTMLElement, private readonly camera: Camera, private readonly panels: () => Panel[],
     private readonly onPanel: (action: PanelAction, held: boolean) => void,
     private readonly setOrbit: (enabled: boolean) => void) {
     element.addEventListener('pointerdown', (event) => this.down(event));
@@ -160,8 +163,8 @@ export class MousePointer {
     const box = this.element.getBoundingClientRect();
     this.pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
     raycaster.setFromCamera(this.pointer, this.camera);
-    const hit = raycaster.intersectObject(this.panel.mesh, false)[0];
-    return hit?.uv ? this.panel.hit(hit.uv) : null;
+    const [hit, panel] = hitPanel(this.panels());
+    return hit?.uv && panel ? panel.hit(hit.uv) : null;
   }
 
   private down(event: PointerEvent): void {
@@ -169,14 +172,14 @@ export class MousePointer {
     if (!action) return;
     event.stopImmediatePropagation();
     this.setOrbit(false);
-    this.scrubbing = action.kind === 'scrub';
+    this.scrubbing = dragging(action);
     this.onPanel(action, this.scrubbing);
   }
 
   private move(event: PointerEvent): void {
     if (!this.scrubbing) return;
     const action = this.hit(event);
-    if (action?.kind === 'scrub') this.onPanel(action, true);
+    if (dragging(action)) this.onPanel(action!, true);
   }
 
   private up(): void {
@@ -184,3 +187,40 @@ export class MousePointer {
     this.setOrbit(true);
   }
 }
+
+/** The nearest visible panel under the raycaster's ray, and where it was hit. */
+function hitPanel(panels: Panel[]): [ReturnType<Raycaster['intersectObject']>[number] | undefined, Panel | undefined] {
+  const shown = panels.filter((panel) => panel.mesh.visible);
+  const hit = raycaster.intersectObjects(shown.map((panel) => panel.mesh), false)[0];
+  return [hit, shown.find((panel) => panel.mesh === hit?.object)];
+}
+
+/** Desktop drag on the molecule during an exercise: turns the molecule about the view's axes, as a hand
+ * turns it in the headset, so the camera stays where the student looks from. Create it after the
+ * `MousePointer`, which keeps presses on a panel from reaching it. */
+export class MouseTurner {
+  enabled = false;
+  private last: Vector2 | null = null;
+
+  constructor(element: HTMLElement, private readonly camera: Camera, private readonly spin: Object3D) {
+    element.addEventListener('pointerdown', (event) => {
+      if (this.enabled && event.button === 0) this.last = new Vector2(event.clientX, event.clientY);
+    });
+    element.addEventListener('pointermove', (event) => this.move(event));
+    window.addEventListener('pointerup', () => (this.last = null));
+  }
+
+  private move(event: PointerEvent): void {
+    if (!this.enabled || !this.last) return;
+    const [dx, dy] = [event.clientX - this.last.x, event.clientY - this.last.y];
+    this.last.set(event.clientX, event.clientY);
+    const up = new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const right = new Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const turn = new Quaternion().setFromAxisAngle(right, dy * TURN).multiply(new Quaternion().setFromAxisAngle(up, dx * TURN));
+    const target = turn.multiply(this.spin.getWorldQuaternion(new Quaternion()));
+    this.spin.parent!.getWorldQuaternion(inverse).invert();
+    this.spin.quaternion.copy(inverse.multiply(target));
+  }
+}
+
+const TURN = 0.009; // rad per pixel dragged

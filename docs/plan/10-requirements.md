@@ -225,12 +225,12 @@ Each elementary step is one of three kinds:
 
 | ID | Requirement | Priority | Traces to | Status (4 Nov) |
 |---|---|---|---|---|
-| FR-X01 | Exercise types as defined in ADR-12 (template + topic + validator configuration), taken from the [exercise catalog](07-exercise-catalog.md#3-core-types-30): about 12 core types by demo day, up to the catalog's 30 afterwards | Must | O3(a); C2 | W7–W8 (6 + 6 types) |
-| FR-X02 | Validators are pure functions of geometry and of answer keys precomputed by the pipeline: VAL-CIP, -EZ, -ORIENT, -RMSD, -DIHEDRAL, -AXEQ, -APPROACH, -ARROW, -CHOICE, -RANK, -PROFILE and -POSE, with the catalog's default tolerances | Must | O3(b); [catalog §2](07-exercise-catalog.md#2-validators) | W7 |
-| FR-X03 | A Python reference and the client's TypeScript validators pass the same shared golden vectors | Must | O3(b), O5(b); ADR-08 | W7 |
-| FR-X04 | Every exercise has the same feedback loop: check → hint (two levels) → retry → the answer after three attempts | Must | Exercise catalog §2 | W7 |
+| FR-X01 | Exercise types as defined in ADR-12 (template + topic + validator configuration), taken from the [exercise catalog](07-exercise-catalog.md#3-core-types-30): about 12 core types by demo day, up to the catalog's 30 afterwards | Must | O3(a); C2 | Partly (14 Dec): 3 types built, EX-S01, EX-S02 and EX-R3-ANTI, on the eight stereochemistry lessons with a stereocentre and both E2 conformers. The rest: W8 |
+| FR-X02 | Validators are pure functions of geometry and of answer keys precomputed by the pipeline: VAL-CIP, -EZ, -ORIENT, -RMSD, -DIHEDRAL, -AXEQ, -APPROACH, -ARROW, -CHOICE, -RANK, -PROFILE and -POSE, with the catalog's default tolerances | Must | O3(b); [catalog §2](07-exercise-catalog.md#2-validators) | Partly: VAL-CIP, -CHOICE, -ORIENT and -DIHEDRAL (`orgoxr.validators`, `client/src/exercise/validators.ts`); the compiler writes the answer keys into the manifest (`orgoxr.exercises`) |
+| FR-X03 | A Python reference and the client's TypeScript validators pass the same shared golden vectors | Must | O3(b), O5(b); ADR-08 | Built for the four validators: `validators/vectors/v1.json`, 19 cases worked out by hand, pass in pytest and vitest |
+| FR-X04 | Every exercise has the same feedback loop: check → hint (two levels) → retry → the answer after three attempts | Must | Exercise catalog §2 | Built (`client/src/exercise/session.ts`): the answer is shown after the third wrong attempt |
 | FR-X05 | Generate ≥ 20 variants per stereochemistry and conformation type with the RDKit variant generator | Should | O3(c); C2 | W7, with the stereo library. Cut list of the master plan: R/S and Newman types only |
-| FR-X06 | Record attempts, time and hints per exercise on the device, without personal data | Should | Exercise catalog §2 | W7 |
+| FR-X06 | Record attempts, time and hints per exercise on the device, without personal data | Should | Exercise catalog §2 | Built: every check, hint and shown answer goes to the browser's local storage, with no personal data (`client/src/exercise/log.ts`). Nothing reads it yet |
 | FR-X07 | An arrow review tool that logs the reviewer's corrections | Should | Master plan §5; O1(f) | W3, in its simplest form: a review sheet generated from the packages, with each arrow's verdict (canonical, accepted alternative or wrong) and any correction. The sheet is also the instructor key for FR-P13 |
 
 ### 5.7 Desktop and web version (FR-W, owner K)
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: the first exercises (FR-X01–X04, X06): R/S by turning the molecule (EX-S02, then EX-S01) and the E2 anti-periplanar conformation (EX-R3-ANTI), on the headset and the desktop, with Python and TypeScript validators that pass shared golden vectors. Two demo scenarios of proposal §2.3 now run. No requirement changed |
 | 1.0 draft | 4 Nov 2026 | First version for sign-off: assembled from the plan and build documents, with the build status of W2. The five requirements that had no week (FR-P13, FR-I05, FR-I08, FR-X06, FR-X07) are placed on the [roadmap](../build/06-roadmap.md), within the same capacity |
 | 1.0 draft | 26 Nov 2026 | Build status: Diels–Alder (R6) built (FR-P02, P03, P05, P06, P07, P08, P10, P12, NFR-05, O1); question 12 added on lessons without an approach. No requirement changed |
 | 1.0 draft | 26 Nov 2026 | Build status: carbonyl addition (R8) built as two scan steps, with multi-step lessons in the pipeline and the client (FR-P04, P14, L08, U01, U03); question 13 added on R8's energies. No requirement changed |

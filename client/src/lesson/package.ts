@@ -60,7 +60,17 @@ export interface Manifest {
   intermediates: { id: string; name: string; formal_charges: number[]; cip: ('R' | 'S' | null)[] }[];
   steps: StepManifest[];
   stereo?: Stereo; // a stereochemistry lesson: its static steps are stereoisomers, laid out in one row
+  exercises?: ExerciseKey[]; // answer keys, in the order a student meets them (pipeline/orgoxr/exercises.py)
 }
+
+/** An exercise's answer key (docs/plan/07-exercise-catalog.md): its type, template and validator, the step it
+ * is set on, and what the validator needs. Atoms are rows. */
+export type ExerciseKey = { id: string; template: string; step: string } & (
+  | { validator: 'VAL-ORIENT'; centre: number; away: number; tolerance: number }
+  | { validator: 'VAL-CIP'; centre: number; priorities: [number, number, number, number]; answer: 'R' | 'S' }
+  | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
+      turn: { axis: [number, number]; atoms: number[]; start: number } }
+);
 
 export interface Stereo {
   relations: { between: [string, string]; relation: 'enantiomers' | 'diastereomers' | 'identical' }[];

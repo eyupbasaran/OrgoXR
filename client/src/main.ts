@@ -13,6 +13,8 @@
 // A stereochemistry lesson does not play: its static steps are stereoisomers, shown all at once in the
 // row the pipeline laid out, with R/S and E/Z badges, a caption under each, and the mirror between an
 // enantiomer pair; its panel lists the isomers and how they relate.
+// A lesson with exercises has an Exercise button on its panel: the exercise panel then takes the panel's
+// place, and the exercise controller shows the step it is set on until the exercise ends.
 import './style.css';
 import {
   Group, HemisphereLight, DirectionalLight, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
@@ -20,7 +22,8 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { MousePointer, Pointers } from './interact/pointers';
+import { ExerciseController } from './exercise/controller';
+import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
@@ -90,9 +93,10 @@ async function main(): Promise<void> {
     brackets: step.manifest.ts_frame !== null ? bracketsFor(step, lesson.elements, new Quaternion(...view)) : null,
   }));
   for (const shown of views) molecule.add(shown.atoms.group, shown.arrows.group);
-  if (still) {
+  const labels = still ? stereoLabels(lesson) : null;
+  if (labels) {
     views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
-    molecule.add(stereoLabels(lesson));
+    molecule.add(labels);
   }
   spin.add(molecule);
   holder.add(spin, ...views.flatMap((shown) => (shown.brackets ? [shown.brackets.group] : [])));
@@ -104,8 +108,10 @@ async function main(): Promise<void> {
     });
     active = index;
   };
-  const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle)
-    : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson));
+  const exercisable = (manifest.exercises?.length ?? 0) > 0;
+  const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle, exercisable)
+    : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson), exercisable);
+  const panels: Panel[] = [panel]; // those the pointers can press; the exercise panel joins them
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
   stage.add(holder, panel.mesh);
@@ -127,17 +133,19 @@ async function main(): Promise<void> {
     else controls.reset();
   };
   const onPanel = (action: PanelAction, held: boolean) => {
+    if (exercises.onAction(action, held)) return;
     if (action.kind === 'play') timeline.playing = !timeline.playing;
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
     else if (action.kind === 'recenter') recenter();
-    else {
+    else if (action.kind === 'scrub') {
       timeline.playing = !held && timeline.playing;
       timeline.seek(timeline.timeAt(action.index, frameAtS(steps[action.index].s, action.s)));
     }
   };
 
   // The mouse pointer first, so a press on the panel can be kept from the orbit controls.
-  new MousePointer(renderer.domElement, camera, panel, onPanel, (enabled) => (controls.enabled = enabled));
+  new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled));
+  const turner = new MouseTurner(renderer.domElement, camera, spin); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.085, 0);
   controls.enableDamping = true;
@@ -179,7 +187,18 @@ async function main(): Promise<void> {
   watch.observe(container);
   watch.observe(header); // the lesson links arrive after the first fit
   resize();
-  const pointers = new Pointers(renderer, scene, { panel, reach, holder, spin }, onPanel);
+  const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin }, onPanel);
+  const exercises = new ExerciseController({
+    lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
+    camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
+    setMouse: (exercise) => {
+      turner.enabled = exercise;
+      controls.enableRotate = !exercise;
+      controls.enablePan = !exercise;
+    },
+    footer: still ? null : document.querySelector<HTMLElement>('.controls'),
+  });
+  panels.push(exercises.panel);
 
   const overlay = new Overlay(still ? null : timeline, manifest.title, subtitle);
   void overlay.listLessons(id);
@@ -201,7 +220,8 @@ async function main(): Promise<void> {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
-    if (still) {
+    const exercising = exercises.update(seconds); // an exercise shows its own step, so playback waits
+    if (still || exercising) {
       if (renderer.xr.isPresenting) pointers.update();
       else controls.update();
       renderer.render(scene, camera);

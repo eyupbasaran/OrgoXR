@@ -1,5 +1,5 @@
 // The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
-// playback, a caption and three buttons. Each step gets an equal share of the axis, over its own reaction
+// playback, a caption and three buttons, four when the lesson has exercises. Each step gets an equal share of the axis, over its own reaction
 // coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative,
 // and interpolated frames are shaded and labelled interpolated. A lesson about conformations names its
 // ends and the conformers between its steps instead (anti, gauche, twist-boat).
@@ -11,7 +11,15 @@ import {
 import type { Step } from '../lesson/package';
 import { ARROW, INK } from '../render/palette';
 
-export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' };
+export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' }
+  | { kind: 'exercise' } // start the lesson's exercises
+  | { kind: 'ex'; name: ExerciseButton } // a button of the exercise panel
+  | { kind: 'turn'; value: number }; // the exercise panel's dial, 0–1
+
+export type ExerciseButton = 'check' | 'hint' | 'R' | 'S' | 'newman' | 'next' | 'exit';
+
+/** Whether an action continues while the press is held and dragged: scrubbing, or turning the dial. */
+export const dragging = (action: PanelAction | null): boolean => action?.kind === 'scrub' || action?.kind === 'turn';
 
 /** A panel the pointers can press: the energy panel, or a stereochemistry lesson's isomer panel. */
 export interface Panel {
@@ -37,8 +45,10 @@ const BUTTONS = {
   play: { left: 40, right: 196, top: 382, bottom: 444 },
   speed: { left: 212, right: 330, top: 382, bottom: 444 },
   recenter: { left: 346, right: 520, top: 382, bottom: 444 },
+  exercise: { left: 536, right: 700, top: 382, bottom: 444 }, // only for a lesson with exercises
 };
 const CAPTION = { left: 544, right: 980, middle: 413 };
+const CAPTION_AFTER_EXERCISE = 716; // where the caption starts when the Exercise button is there
 const MUTED = '#B9B8B2';
 
 export class EnergyPanel implements Panel {
@@ -51,7 +61,7 @@ export class EnergyPanel implements Panel {
   private state = '';
 
   constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string,
-    private readonly labels: PlotLabels = REACTION(steps.length)) {
+    private readonly labels: PlotLabels = REACTION(steps.length), private readonly exercise = false) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new CanvasTexture(this.canvas);
@@ -94,6 +104,7 @@ export class EnergyPanel implements Panel {
     if (inside(BUTTONS.play)) return { kind: 'play' };
     if (inside(BUTTONS.speed)) return { kind: 'speed' };
     if (inside(BUTTONS.recenter)) return { kind: 'recenter' };
+    if (this.exercise && inside(BUTTONS.exercise)) return { kind: 'exercise' };
     if (x >= PLOT.left - 20 && x <= PLOT.right + 20 && y >= PLOT.top - 40 && y <= PLOT.bottom + 30) {
       const u = Math.min(Math.max((x - PLOT.left) / (PLOT.right - PLOT.left), 0), 1) * this.steps.length;
       const index = Math.min(Math.floor(u), this.steps.length - 1);
@@ -206,22 +217,24 @@ export class EnergyPanel implements Panel {
       c.fillStyle = INK;
       c.font = '22px system-ui, sans-serif';
       c.textBaseline = 'middle';
-      c.fillText(caption, CAPTION.left, CAPTION.middle, CAPTION.right - CAPTION.left);
+      const left = this.exercise ? CAPTION_AFTER_EXERCISE : CAPTION.left;
+      c.fillText(caption, left, CAPTION.middle, CAPTION.right - left);
       c.textBaseline = 'alphabetic';
     }
 
     button(c, BUTTONS.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
     button(c, BUTTONS.speed, `${speed}×`);
     button(c, BUTTONS.recenter, 'Recenter');
+    if (this.exercise) button(c, BUTTONS.exercise, 'Exercise');
   }
 }
 
-function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   c.beginPath();
   c.roundRect(x, y, w, h, r);
 }
 
-function button(c: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number },
+export function button(c: CanvasRenderingContext2D, box: { left: number; right: number; top: number; bottom: number },
   text: string, icon?: 'play' | 'pause'): void {
   rounded(c, box.left, box.top, box.right - box.left, box.bottom - box.top, 16);
   c.fillStyle = 'rgba(240, 239, 236, 0.12)';

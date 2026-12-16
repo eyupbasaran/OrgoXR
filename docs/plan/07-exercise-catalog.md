@@ -6,6 +6,15 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
+**Built (14 Dec 2026):** EX-S01, EX-S02 and EX-R3-ANTI, with VAL-CIP, VAL-CHOICE, VAL-ORIENT and VAL-DIHEDRAL.
+
+- The compiler writes each lesson's answer keys into its manifest (`exercises[]`, `pipeline/orgoxr/exercises.py`), for the types its definition lists that are built.
+- The validators are pure functions in Python (`pipeline/orgoxr/validators.py`) and TypeScript (`client/src/exercise/validators.ts`). Both pass the golden vectors in `validators/vectors/v1.json`.
+- The client runs them with the feedback loop below (`client/src/exercise/`).
+- **EX-S02 and EX-S01** run on every stereocentre of every isomer of the eight stereochemistry lessons with one. The CIP priorities come from rule 1a, worked out in the compiler, and are kept only if, with the 3D structure, they give the label RDKit's new labeler gives. RDKit's legacy ranks failed that check on 2,3-dibromobutane.
+- **EX-R3-ANTI** runs on both E2 conformers (r3-e2, r3b-e2-z). It starts gauche, on the side where the turned atoms keep farther from the base.
+- Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
+
 ## 1. Templates (proposal §2.1)
 
 | Code | Template | What the student does |
