@@ -86,9 +86,12 @@ export class Pointers {
       }
     }
     if (!hovering) this.targets.hover?.(null);
-    const holding = this.hands.filter((hand) => hand.grab);
-    if (holding.length === 2) this.scale(holding[0].controller, holding[1].controller);
-    else if (holding.length === 1) this.follow(holding[0].controller, holding[0].grab!);
+    const [one, two] = this.hands; // no array made each frame
+    if (one.grab && two.grab) this.scale(one.controller, two.controller);
+    else if (one.grab || two.grab) {
+      const holding = one.grab ? one : two;
+      this.follow(holding.controller, holding.grab!);
+    }
   }
 
   private press(hand: (typeof this.hands)[number]): void {

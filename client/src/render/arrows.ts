@@ -9,7 +9,7 @@ import {
 } from 'three';
 import type { Arrow, Step } from '../lesson/package';
 import { sampleSeries } from '../lesson/timeline';
-import { arrowCurve, pointOn, type V } from './curves';
+import { arrowCurve, pointOn, type Curve, type V } from './curves';
 import { ARROW } from './palette';
 
 const DENSE = 64; // points along the visible curve, to measure it
@@ -131,6 +131,7 @@ class ArrowSlot {
   private readonly dense: V[] = Array.from({ length: DENSE }, () => [0, 0, 0] as V);
   private readonly lengths = new Float32Array(DENSE);
   private readonly rings: V[] = Array.from({ length: RINGS }, () => [0, 0, 0] as V);
+  private readonly curve: Curve = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]; // rewritten each frame
 
   constructor(readonly arrow: Arrow, private readonly anchor: [number, number], step: Step, group: Group) {
     ({ progress: this.progress, starts: this.starts, completes: this.completes } = arrowTiming(arrow, step));
@@ -147,7 +148,7 @@ class ArrowSlot {
   update(positions: Float32Array, frame: number, time: number): void {
     const p = this.progressAt(frame);
     const grown = grownAt(p);
-    const curve = arrowCurve(positions, this.arrow, this.anchor);
+    const curve = arrowCurve(positions, this.arrow, this.anchor, this.curve);
     const showGhost = grown < 1 && time >= this.starts - GHOST_LEAD;
     this.set(this.ghost, showGhost ? this.place(this.ghost, curve, 1) : false);
     this.set(this.drawn, grown > 0.02 ? this.place(this.drawn, curve, grown) : false);
@@ -159,7 +160,7 @@ class ArrowSlot {
   }
 
   /** Lay the tube and head along the curve from 0 to `fraction`; false if it is too short to draw. */
-  private place(shape: Shape, curve: [V, V, V, V], fraction: number): boolean {
+  private place(shape: Shape, curve: Curve, fraction: number): boolean {
     let total = 0;
     const lengths = this.lengths;
     for (let i = 0; i < DENSE; i++) {

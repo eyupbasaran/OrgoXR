@@ -15,6 +15,9 @@ const MOST = 8;
 const LOBE = { across: 0.3, along: 0.52 }; // Å, the lobe's half-widths
 const OUT = 0.95; // of the atom's radius: where the lobe's middle sits, out from the atom's centre
 const Y = new Vector3(0, 1, 0);
+const at = new Vector3(); // working values, reused each frame
+const towards = new Vector3();
+const turn = new Quaternion();
 
 const vertexShader = /* glsl */ `
   varying vec3 vNormal;
@@ -68,9 +71,6 @@ export class LonePairs {
 
   /** Place each lobe on its atom at `frame`, pointing at where its pair goes, fading as its arrow draws on. */
   update(positions: Float32Array, frame: number): void {
-    const at = new Vector3();
-    const towards = new Vector3();
-    const turn = new Quaternion();
     for (const lobe of this.lobes) {
       at.fromArray(positions, 3 * lobe.atom);
       towards.fromArray(positions, 3 * lobe.towards).sub(at);
