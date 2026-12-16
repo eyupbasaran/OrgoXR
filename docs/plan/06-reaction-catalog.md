@@ -258,6 +258,8 @@ Each built at the first try, with no pipeline change:
   - The 1,5 path with propyne was computed on the same atoms: its TS lies 0.78 kcal/mol below the 1,4 one and its product 1.51 below. Within a kcal/mol, so heated, the two form together, which is why the copper-catalysed "click" reaction (stepwise, not shown) is used to get the 1,4 product alone.
   - The 1,5 path is not a lesson: its frames fail gate 4 (a step of 0.156 Å) and the bridge from its complex rises above the TS.
   - Gate 1 needed one rule for it. GFN2-xTB gives the azide's two end nitrogens a Wiberg order of 0.66 across the centre, 2.30 Å apart (1.6 × their radii sum), and the graph read that as a bond. A Wiberg bond between two atoms bonded to one common neighbour, farther apart than 1.3 × their radii sum, is now that 1,3 order of a three-centre π system and not a bond. No other lesson changes.
+- **R11, diazomethane + acetylene** (`r11i-diazomethane-acetylene.yaml`) → 3H-pyrazole, gas phase.
+  - 9.3 kcal/mol above the complex (−433.4 cm⁻¹), against 5.7 with ethylene (`r11`). The 3H-pyrazole then shifts a hydrogen to the aromatic 1H-pyrazole (not shown).
 - **R11, a nitrone cycloaddition** (`r11f-nitrone.yaml`): N-methylnitrone + ethylene → 2-methylisoxazolidine, gas phase.
   - Concerted: C···C 2.36 Å, O···C 2.24 Å, −292.5 cm⁻¹, 3.4 kcal/mol above the complex; product 53 below.
 - **R9, the anionic oxy-Cope rearrangement** (`r9e-anionic-oxy-cope.yaml`): (R)-hexa-1,5-dien-3-olate → the (E)-enolate of hex-5-enal, THF, potassium left out.
@@ -324,6 +326,9 @@ Each built at the first try, with no pipeline change:
   - Thiophene was tried too; RDKit cannot embed its adduct.
 - **R6, a hetero-Diels–Alder with the oxygen in the diene** (`r6v-oxa-diels-alder.yaml`): acrolein + ethylene → 3,4-dihydro-2H-pyran, gas phase.
   - The carbonyl oxygen becomes the ring oxygen. TS −328.0 cm⁻¹ (O···C and C···C both 2.24 Å), 5.2 kcal/mol above the complex.
+- **R6, butadiene + p-benzoquinone and + maleic anhydride** (`r6w-benzoquinone.yaml`, `r6x-butadiene-maleic.yaml`), toluene.
+  - Diels and Alder's 1928 reaction, and the teaching laboratory's. Both dienophiles stay cis: the ring fusion (quinone) and the anhydride (maleic) come out cis, read by gate 3.
+  - Barriers from the complex: 4.6 (quinone, −287.4 cm⁻¹) and 2.2 kcal/mol (maleic anhydride, −259.6 cm⁻¹), against 1.0 for cyclopentadiene + maleic anhydride (`r6`), the locked diene ahead.
 - **R6, butadiene + acrylonitrile** (`r6m-da-acrylonitrile.yaml`), toluene.
   - The reference for the 2-methoxybutadiene lesson: 5.7 kcal/mol from the complex here, 5.0 with the methoxy, a small step the right way. Asynchronous: C···C 2.15 and 2.62 Å, −358.3 cm⁻¹.
 - **R1, neighbouring-group participation** (`r1y-episulfonium.yaml`, `r1z-aziridinium.yaml`): a sulfur and a nitrogen mustard, water.
