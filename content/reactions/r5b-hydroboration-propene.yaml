@@ -1,8 +1,8 @@
-# R5 — hydroboration regiochemistry: BH3 adds to propene in one four-centre step. B5 goes to C1, the CH2 end (anti-Markovnikov), H6 to C2.
-# The Markovnikov path (boron to C2) was computed too: its TS lies 2.17 kcal/mol higher, so boron goes to
-# the less substituted carbon. It is not a lesson: its mode overlaps the reacting bonds at 0.494, just
-# under gate 2's 0.5 (catalog §2).
-# Heavy atoms carry map numbers; H6 is the borane hydrogen that moves. THF.
+# R5 — hydroboration regiochemistry: BH3 adds to propene in one four-centre step. B5 goes to C1, the CH2 end
+# (anti-Markovnikov), H6 to C2. The Markovnikov path (boron to C2) was computed too: its TS lies 2.17 kcal/mol
+# higher, so boron goes to the less substituted carbon. It is not a lesson: its mode overlaps the reacting
+# bonds at 0.494, just under gate 2's 0.5 (catalog §2). Heavy atoms carry map numbers; H6 is the borane
+# hydrogen that moves. THF.
 schema: orgoxr.reaction/0.1.0
 id: r5b-hydroboration-propene
 module: R5

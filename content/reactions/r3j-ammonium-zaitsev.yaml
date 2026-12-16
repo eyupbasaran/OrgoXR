@@ -1,10 +1,10 @@
 # R3 — E2 regiochemistry with an ammonium leaving group, Zaitsev: (2-methylbutan-2-yl)trimethylammonium +
-# ethoxide. The base takes H7 from C3, the CH2: the more substituted alkene (Zaitsev). Shown with its partner lesson (r3j Zaitsev, r3k Hofmann), same atoms, so
-# the two TS energies compare; and beside the bromide pair (r3d, r3e) on the same carbon skeleton, base and
-# solvent, so that only the leaving group differs. At GFN2-xTB the Hofmann TS lies 3.8 kcal/mol below the
-# Zaitsev TS here, where with bromide the Zaitsev TS is 0.36 the lower: the leaving group turns the
-# regiochemistry round, though the Hofmann alkene is 2.0 the less stable (kinetic control). Heavy atoms carry
-# map numbers; H7 is the hydrogen the base takes. Ethanol.
+# ethoxide. The base takes H7 from C3, the CH2: the more substituted alkene (Zaitsev). Shown with its partner
+# lesson (r3j Zaitsev, r3k Hofmann), same atoms, so the two TS energies compare; and beside the bromide pair
+# (r3d, r3e) on the same carbon skeleton, base and solvent, so that only the leaving group differs. At
+# GFN2-xTB the Hofmann TS lies 3.8 kcal/mol below the Zaitsev TS here, where with bromide the Zaitsev TS is
+# 0.36 the lower: the leaving group turns the regiochemistry round, though the Hofmann alkene is 2.0 the less
+# stable (kinetic control). Heavy atoms carry map numbers; H7 is the hydrogen the base takes. Ethanol.
 schema: orgoxr.reaction/0.1.0
 id: r3j-ammonium-zaitsev
 module: R3

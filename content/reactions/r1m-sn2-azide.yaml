@@ -1,5 +1,5 @@
-# R1 — SN2 with azide: azide + bromomethane. Azide, a good nucleophile and a weak base, gives an alkyl azide; reduced, it gives an amine.
-# Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Methanol.
+# R1 — SN2 with azide: azide + bromomethane. Azide, a good nucleophile and a weak base, gives an alkyl azide;
+# reduced, it gives an amine. Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Methanol.
 schema: orgoxr.reaction/0.1.0
 id: r1m-sn2-azide
 module: R1
