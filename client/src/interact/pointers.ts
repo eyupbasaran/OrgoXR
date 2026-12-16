@@ -27,7 +27,11 @@ export interface Targets {
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
   movable?: () => Object3D[]; // the panels that can be carried
+  lift?: (level: number) => void; // brighten the molecule: HOVER while a ray could grab it, HELD while it is held
 }
+
+export const HOVER = 0.035; // the molecule's added light while a hand points at it, free to grab it
+export const HELD = 0.08; // and while it is held
 
 type Press = 'scrub' | 'grab' | 'carry' | null;
 type Carry = { mesh: Object3D; offset: Matrix4 }; // a panel carried by a hand: its pose in the hand's frame
@@ -59,6 +63,7 @@ export class Pointers {
   private readonly hands: { controller: XRTargetRaySpace; ray: Line; cursor: Mesh; press: Press; grab: Grab | null;
     carry: Carry | null; source: XRInputSource | null }[] = [];
   private pair: { distance: number; scale: number; middle: Vector3; holder: Vector3 } | null = null;
+  private lifted = 0; // the light last added to the molecule
 
   constructor(renderer: WebGLRenderer, scene: Object3D, private readonly targets: Targets,
     private readonly onPanel: (action: PanelAction, held: boolean) => void) {
@@ -74,7 +79,10 @@ export class Pointers {
         source: null as XRInputSource | null };
       this.hands.push(hand);
       controller.addEventListener('connected', (event) => (hand.source = (event as unknown as { data: XRInputSource }).data));
-      controller.addEventListener('disconnected', () => (hand.source = null));
+      controller.addEventListener('disconnected', () => {
+        hand.source = null;
+        this.lift(0); // the session ended, or the controller went: nothing points or holds
+      });
       controller.addEventListener('selectstart', () => this.press(hand));
       controller.addEventListener('selectend', () => this.release(hand));
       controller.addEventListener('squeezestart', () => {
@@ -102,6 +110,16 @@ export class Pointers {
       }
     }
     if (!hovering) this.targets.hover?.(null);
+    // the molecule brightens a little while a free hand points at it, and more while it is held (FR-I05)
+    let level = 0;
+    for (const hand of this.hands) {
+      if (hand.grab) level = HELD;
+      else if (!level && !hand.press) {
+        raycaster.setFromXRController(hand.controller);
+        if (!hitPanel(this.targets.panels())[0] && raycaster.ray.intersectsSphere(this.targets.reach())) level = HOVER;
+      }
+    }
+    this.lift(level);
     for (const hand of this.hands) if (hand.carry) this.carry(hand.controller, hand.carry);
     const [one, two] = this.hands; // no array made each frame
     if (one.grab && two.grab) this.scale(one.controller, two.controller);
@@ -151,6 +169,12 @@ export class Pointers {
     hand.carry = null;
     this.pair = null;
     for (const other of this.hands) if (other.grab) this.startGrab(other); // the remaining hand takes over
+  }
+
+  private lift(level: number): void {
+    if (level === this.lifted) return;
+    this.lifted = level;
+    this.targets.lift?.(level);
   }
 
   /** A pulse on every controller that has an actuator. */
@@ -284,12 +308,18 @@ export class MouseTurner {
   enabled = false;
   private last: Vector2 | null = null;
 
-  constructor(element: HTMLElement, private readonly camera: Camera, private readonly spin: Object3D) {
+  constructor(element: HTMLElement, private readonly camera: Camera, private readonly spin: Object3D,
+    private readonly hold: (held: boolean) => void = () => {}) {
     element.addEventListener('pointerdown', (event) => {
-      if (this.enabled && event.button === 0) this.last = new Vector2(event.clientX, event.clientY);
+      if (!this.enabled || event.button !== 0) return;
+      this.last = new Vector2(event.clientX, event.clientY);
+      this.hold(true); // the molecule brightens while held, as in the headset
     });
     element.addEventListener('pointermove', (event) => this.move(event));
-    window.addEventListener('pointerup', () => (this.last = null));
+    window.addEventListener('pointerup', () => {
+      if (this.last) this.hold(false);
+      this.last = null;
+    });
   }
 
   private move(event: PointerEvent): void {

@@ -203,6 +203,13 @@ export class MoleculeView {
     this.sticks.instanceMatrix.needsUpdate = true;
   }
 
+  /** Brighten the atoms and bonds by `level` (0 to about 0.1), added as emitted light: a little while a hand could
+   * grab the molecule, more while it is held (FR-I05). */
+  lift(level: number): void {
+    (this.atoms.material as MeshStandardMaterial).emissive.setScalar(level);
+    (this.sticks.material as MeshStandardMaterial).emissive.setScalar(level);
+  }
+
   /** Whether atom `i` is hidden: a spectator hydrogen, with the hydrogens off. */
   private gone(i: number): boolean {
     return !display.hydrogens && this.spectatorH[i];

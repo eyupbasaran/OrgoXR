@@ -30,7 +30,7 @@ import { Annotations } from './render/annotations';
 import { Onboarding } from './ui/onboarding';
 import { LonePairs } from './render/lonepairs';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
-import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
+import { HELD, MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
@@ -242,7 +242,8 @@ async function main(): Promise<void> {
   // The mouse pointer first, so a press on the panel can be kept from the orbit controls.
   new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled),
     () => movable);
-  const turner = new MouseTurner(renderer.domElement, camera, spin); // turns the molecule during an exercise
+  const lift = (level: number) => views.forEach((view) => view.atoms.lift(level)); // brighter while pointed at or held
+  const turner = new MouseTurner(renderer.domElement, camera, spin, (held) => lift(held ? HELD : 0)); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.085, 0);
   controls.enableDamping = true;
@@ -353,7 +354,7 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray), movable: () => movable }, onPanel);
+    pick: (ray) => exercises.pick(ray), movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),
