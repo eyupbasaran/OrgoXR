@@ -46,6 +46,7 @@ export interface StepManifest {
   bonds: Bond[];
   arrows: Arrow[];
   focus: number[];
+  dihedral?: [number, number, number, number]; // a conformation step: the dihedral it turns
   view?: { quaternion: [number, number, number, number]; pivot: Vec3 };
 }
 

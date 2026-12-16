@@ -19,7 +19,7 @@ R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
 LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
-           "r8-cyanohydrin"]
+           "r8-cyanohydrin", "c1-butane", "c2-chair-flip"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -271,6 +271,47 @@ def test_acid_opens_the_protonated_epoxide_at_its_tertiary_carbon_through_a_loos
     assert steps[1]["segments"][0]["interpolated"] and not steps[1]["segments"][-1]["interpolated"]
     assert np.array_equal(opening[0], stored.arrays["s1"]["positions"][-1].astype(float))
     assert int(np.argmax(stored.arrays["s2"]["energy"])) == steps[1]["ts_frame"]
+
+
+def _dihedral(frame: np.ndarray, quad) -> float:
+    b0, b1, b2 = frame[quad[0]] - frame[quad[1]], frame[quad[2]] - frame[quad[1]], frame[quad[3]] - frame[quad[2]]
+    axis = b1 / np.linalg.norm(b1)
+    v, w = b0 - (b0 @ axis) * axis, b2 - (b2 @ axis) * axis
+    return float(np.degrees(np.arctan2(np.cross(axis, v) @ w, v @ w)))
+
+
+def test_butane_turns_a_full_turn_through_its_eclipsed_transition_states():
+    stored = package.read(FIXTURES / "c1-butane")
+    steps = stored.manifest["steps"]
+    assert [(step["kind"], step["dihedral"]) for step in steps] == [("irc", [0, 1, 2, 3])] * 3
+    energy = {step["id"]: stored.arrays[step["id"]]["energy"].astype(float) for step in steps}
+    frames = {step["id"]: stored.arrays[step["id"]]["positions"].astype(float) for step in steps}
+    turned = [[_dihedral(frames[step["id"]][k], step["dihedral"]) for k in (0, step["ts_frame"], -1)] for step in steps]
+    expected = [[180, 120, 67], [67, 0, -67], [-67, -120, 180]]  # anti, H/CH3 eclipsed, gauche, syn, gauche, anti
+    assert all(abs((got - want + 180) % 360 - 180) < 3 for row, want_row in zip(turned, expected)
+               for got, want in zip(row, want_row)), turned
+    gauche, syn = energy["s1"][-1], energy["s2"][steps[1]["ts_frame"]]
+    assert 0.3 < gauche < 1.0 and abs(energy["s3"][-1]) < 0.01  # back to the anti energy
+    assert max(e.max() for e in energy.values()) == syn > energy["s1"].max()  # syn is the highest point of the turn
+    for step in steps:
+        assert int(np.argmax(energy[step["id"]])) == step["ts_frame"]
+    near = frames["s1"][:, [0, 1]]  # C1 and C2 stay still: in the Newman view along C2→C3 only the far side turns
+    assert np.abs(near - near[0]).max() < 0.05
+
+
+def test_chair_flip_passes_two_half_chairs_and_a_twist_boat():
+    stored = package.read(FIXTURES / "c2-chair-flip")
+    steps = stored.manifest["steps"]
+    assert [(step["kind"], step["dihedral"]) for step in steps] == [("irc", [5, 0, 1, 2]), ("irc", [2, 3, 4, 5])]
+    first, second = (stored.arrays[step["id"]] for step in steps)
+    methyl = [_dihedral(f["positions"][k].astype(float), [6, 0, 1, 2]) for f, k in ((first, 0), (second, -1))]
+    assert abs(methyl[0]) < 90 and abs(methyl[1]) > 150  # axial at the start, equatorial at the end
+    boat, last = float(first["energy"][-1]), float(second["energy"][-1])
+    tops = [float(first["energy"][steps[0]["ts_frame"]]), float(second["energy"][steps[1]["ts_frame"]])]
+    assert 9 < tops[0] < 11 and 9 < tops[1] < 11  # the half-chairs, about 10 kcal/mol above the axial chair
+    assert 3 < boat < 5 and -2.5 < last < -1  # the twist-boat; the equatorial chair below the axial one
+    turned = [_dihedral(f["positions"][step["ts_frame"]].astype(float), step["dihedral"]) for f, step in zip((first, second), steps)]
+    assert all(abs(value) < 20 for value in turned)  # each half-chair has its turning dihedral near zero
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

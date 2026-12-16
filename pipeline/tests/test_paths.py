@@ -12,7 +12,7 @@ from ase import Atoms  # noqa: E402
 
 from orgoxr import definitions, structures, xtb  # noqa: E402
 from orgoxr.analysis import bonds  # noqa: E402
-from orgoxr.paths import complexes, engine, irc, segments, ts  # noqa: E402
+from orgoxr.paths import complexes, conformers, engine, irc, segments, ts  # noqa: E402
 
 SN2 = Path(__file__).resolve().parents[2] / "content" / "reactions" / "r1-sn2.yaml"
 
@@ -165,3 +165,18 @@ def test_pull_apart_all_brings_two_molecules_out_together():
     assert len(points) == 5  # the start, then 3.2, 3.6, 4.0 and 4.4 Å for the nearer one, which has farther to go
     assert near[-1] == pytest.approx(4.4, abs=1e-6) and far[-1] == pytest.approx(4.4, abs=1e-6)
     assert np.allclose(np.diff(far), np.diff(near) * (4.4 - 3.4) / (4.4 - 2.8))  # in step, in proportion
+
+
+def test_a_dihedral_turns_the_short_way_round():
+    assert conformers.difference(65.0, 180.0) == -115.0  # anti to gauche, through the eclipsed 120
+    assert conformers.difference(-65.0, 65.0) == -130.0  # gauche to gauche, through syn
+    assert conformers.difference(180.0, -65.0) == -115.0
+    assert conformers.difference(180.0, -180.0) == 0.0
+
+
+def test_the_near_side_of_a_bond_and_none_in_a_ring():
+    chain = {frozenset(pair) for pair in ((0, 1), (1, 2), (2, 3), (0, 4), (3, 5))}  # C1-C2-C3-C4 with an H at each end
+    assert conformers.side(chain, 1, 2) == {0, 1, 4}
+    assert conformers.side(chain, 2, 1) == {2, 3, 5}
+    ring = {frozenset((k, (k + 1) % 6)) for k in range(6)}
+    assert conformers.side(ring, 0, 1) is None

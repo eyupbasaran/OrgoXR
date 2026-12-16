@@ -1,0 +1,55 @@
+# C1 — butane rotation: the C1–C2–C3–C4 dihedral turned a full turn about the C2–C3 bond, as a Newman
+# projection shows it: anti → eclipsed → gauche → fully eclipsed (syn) → gauche → eclipsed → anti.
+# Each step goes from one staggered conformer to the next through an eclipsed one, and no bond changes. The
+# step turns the dihedral in a relaxed scan; its highest point is the TS guess, and the path is the IRC
+# from that saddle, so each eclipsed conformation is a computed TS. The conformers are named by that
+# dihedral: the build takes the embedded conformer closest to it and minimizes it.
+# Gas phase, as conformational energies are usually quoted.
+schema: orgoxr.reaction/0.1.0
+id: c1-butane-rotation
+module: C1
+title: "Butane rotation: about the C2–C3 bond"
+source: "CHEM 206 textbook, conformations of alkanes (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][CH2:2][CH2:3][CH3:4]"
+    name: "anti"
+    dihedrals: [[1, 2, 3, 4, 180]]
+  I1:
+    smiles: "[CH3:1][CH2:2][CH2:3][CH3:4]"
+    name: "gauche"
+    dihedrals: [[1, 2, 3, 4, 65]]
+  I2:
+    smiles: "[CH3:1][CH2:2][CH2:3][CH3:4]"
+    name: "gauche"
+    dihedrals: [[1, 2, 3, 4, -65]]
+  I3:
+    smiles: "[CH3:1][CH2:2][CH2:3][CH3:4]"
+    name: "anti"
+    dihedrals: [[1, 2, 3, 4, 180]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [1, 2, 3, 4]
+  - id: s2
+    from: I1
+    to: I2
+    kind: irc
+    hints:
+      dihedral: [1, 2, 3, 4]
+  - id: s3
+    from: I2
+    to: I3
+    kind: irc
+    hints:
+      dihedral: [1, 2, 3, 4]
+
+exercises: [EX-C01, EX-C02, EX-C03, EX-C04]

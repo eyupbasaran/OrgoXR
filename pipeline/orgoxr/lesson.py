@@ -127,7 +127,9 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
         except arrows.ArrowError as exc:
             raise ValueError(f"step {step.id}, arrow {number}: {exc}") from None
 
-    focus = _focus(atoms, pairs, roles)
+    turning = [row[n] for n in step.dihedral]  # a conformation step: the dihedral it turns
+    ring = _ring(numbered[step.source], turning, row) if turning else []
+    focus = _focus(atoms, pairs, roles, ring or turning)
     orders = np.stack([frames.bond_orders[:, i, j] for i, j in pairs], axis=1)
     changing = [k for k, r in enumerate(roles) if r != "spectator"]
     core = [k for k, weight in enumerate(focus) if weight > 0] or list(range(atoms))
@@ -138,7 +140,11 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     if joined:
         smaller = next(m for m in structures.fragments(numbered[step.source]) if joined[0][1] in m)
         stack = ([row[a] for a, _ in joined], [row[b] for _, b in joined], sorted(row[n] for n in smaller))
-    quaternion = view.default_view(frames.positions, core, left, plane, frames.ts_frame or 0, stack)
+    if turning:
+        quaternion = (view.chair(frames.positions, ring, *_substituted(numbered[step.source], ring, row)) if ring
+                      else view.newman(frames.positions, turning))
+    else:
+        quaternion = view.default_view(frames.positions, core, left, plane, frames.ts_frame or 0, stack)
     arrow_entries = _arrows(sites, anchors, frames, pairs, roles, core, quaternion, numbers)
     kinds = frames.segments if frames.segments is not None else np.full(count, KINDS.index("path"))
     path = np.flatnonzero(kinds == KINDS.index("path"))
@@ -156,6 +162,7 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
                   for (i, j), r, (a, b) in zip(pairs, roles, lewis)],
         "arrows": arrow_entries,
         "focus": focus,
+        **({"dihedral": turning} if turning else {}),
         # the pivot is the reactive centre, which B1.1 pins at the origin
         "view": {"quaternion": _rounded(quaternion, 6), "pivot": [0.0, 0.0, 0.0]},
     }
@@ -180,7 +187,7 @@ def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: li
         neighbours[i].add(j)
         neighbours[j].add(i)
     viewer = Rotation.from_quat(quaternion).inv().apply([0.0, 0.0, 1.0])  # from the molecule towards the camera
-    ring = _ring(pairs, roles)  # a cyclic step (Diels–Alder): every arrow bulges out of the ring
+    ring = _cyclic(pairs, roles)  # a cyclic step (Diels–Alder): every arrow bulges out of the ring
     entries = []
     for number, (site, anchor) in enumerate(zip(sites, anchors), 1):
         pair = pairs[anchor]
@@ -193,7 +200,7 @@ def _arrows(sites: list[dict], anchors: list[int], frames: StepFrames, pairs: li
     return entries
 
 
-def _ring(pairs: list[tuple[int, int]], roles: list[str]) -> list[int]:
+def _cyclic(pairs: list[tuple[int, int]], roles: list[str]) -> list[int]:
     """The atoms of the step's changing bonds when those bonds close one ring, each atom in two of them
     (Diels–Alder: the six atoms of the new ring; a four-centre addition: four); otherwise none."""
     changing = [pair for pair, r in zip(pairs, roles) if r != "spectator"]
@@ -247,8 +254,26 @@ def _segments(kinds: np.ndarray, interpolated: np.ndarray) -> list[dict]:
             for a, b in zip(starts, ends)]
 
 
-def _focus(atoms: int, pairs: list[tuple[int, int]], roles: list[str]) -> list[float]:
-    """1 for atoms in a bond that changes, 0.5 for the atoms bonded to them, 0 for the rest."""
-    reacting = {atom for pair, r in zip(pairs, roles) if r != "spectator" for atom in pair}
+def _ring(mol, turning: list[int], row: dict[int, int]) -> list[int]:
+    """The rows of the smallest ring of `mol` that holds the turning dihedral's bond b–c, if any."""
+    rings = [sorted(row[mol.GetAtomWithIdx(k).GetAtomMapNum()] for k in ring) for ring in mol.GetRingInfo().AtomRings()]
+    holding = [ring for ring in rings if {turning[1], turning[2]} <= set(ring)]
+    return min(holding, key=len) if holding else []
+
+
+def _substituted(mol, ring: list[int], row: dict[int, int]) -> tuple[int, int | None]:
+    """The ring atom with the most heavy atoms bonded to it outside the ring (methylcyclohexane's C1),
+    and the first of those, if any."""
+    outside = {row[atom.GetAtomMapNum()]: sorted(row[other.GetAtomMapNum()] for other in atom.GetNeighbors()
+                                                 if other.GetAtomicNum() > 1 and row[other.GetAtomMapNum()] not in ring)
+               for atom in mol.GetAtoms() if row[atom.GetAtomMapNum()] in ring}
+    anchor = max(ring, key=lambda k: (len(outside[k]), -k))
+    return anchor, (outside[anchor] or [None])[0]
+
+
+def _focus(atoms: int, pairs: list[tuple[int, int]], roles: list[str], turning: list[int] | None = None) -> list[float]:
+    """1 for atoms in a bond that changes, 0.5 for the atoms bonded to them, 0 for the rest. In a
+    conformation step, the turning dihedral's atoms, or the ring it lies in, count as changing."""
+    reacting = {atom for pair, r in zip(pairs, roles) if r != "spectator" for atom in pair} | set(turning or [])
     near = {b for i, j in pairs for a, b in ((i, j), (j, i)) if a in reacting}
     return [1.0 if k in reacting else 0.5 if k in near else 0.0 for k in range(atoms)]

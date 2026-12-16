@@ -1,0 +1,48 @@
+# C2 — the chair flip of methylcyclohexane: the axial methyl becomes equatorial as the ring inverts,
+# chair → half-chair → twist-boat → half-chair → chair. No bond changes. Each step turns one ring dihedral
+# in a relaxed scan; its highest point is the TS guess, and the path is the IRC from that saddle, a
+# half-chair. (The scan alone would not do: it climbs to the half-chair, then drops 5 kcal/mol between two
+# points into the twist-boat.) Step 1 turns C6–C1–C2–C3, the bond next to the methyl, through zero; step 2
+# turns C3–C4–C5–C6, across the ring, through zero the other way. A twist-boat lies next to both chairs,
+# so the boat itself is not on the way.
+# The conformers are named by dihedrals (ring C6–C1–C2–C3 and C3–C4–C5–C6, and the methyl's C7–C1–C2–C3:
+# near ±70 when axial, near 180 when equatorial); the build takes the embedded conformer closest to them
+# and minimizes it. Gas phase, as conformational energies are usually quoted.
+schema: orgoxr.reaction/0.1.0
+id: c2-chair-flip-methylcyclohexane
+module: C2
+title: "Chair flip: methylcyclohexane"
+source: "CHEM 206 textbook, conformations of cyclohexanes (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH:1]1([CH3:7])[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+    name: "chair, methyl axial"
+    dihedrals: [[6, 1, 2, 3, 55], [3, 4, 5, 6, -55], [7, 1, 2, 3, -70]]
+  I1:
+    smiles: "[CH:1]1([CH3:7])[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+    name: "twist-boat"
+    dihedrals: [[6, 1, 2, 3, -65], [1, 2, 3, 4, 30], [3, 4, 5, 6, -65], [7, 1, 2, 3, 170]]
+  I2:
+    smiles: "[CH:1]1([CH3:7])[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+    name: "chair, methyl equatorial"
+    dihedrals: [[6, 1, 2, 3, -55], [3, 4, 5, 6, 55], [7, 1, 2, 3, 180]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [6, 1, 2, 3]
+  - id: s2
+    from: I1
+    to: I2
+    kind: irc
+    hints:
+      dihedral: [3, 4, 5, 6]
+
+exercises: [EX-C05]

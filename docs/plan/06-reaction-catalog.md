@@ -184,9 +184,24 @@ One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because 
 
 ### Conformation (C)
 - **C1 Butane rotation.** A relaxed C1–C2–C3–C4 dihedral scan from 0° to 360° in 10° steps (GFN2-xTB). It gives the torsional profile and the frames for the Newman exercises.
+- **Built (W6), C1.** `content/reactions/c1-butane.yaml`, in the gas phase. A full turn as three irc steps, anti → gauche → gauche → anti, rather than one scan:
+  - each eclipsed conformation is then a computed TS, marked ‡ in the energy panel, and the lesson holds on each staggered conformer;
+  - each step's TS guess is the highest point of a relaxed scan of the dihedral (5° steps);
+  - TSs: H/CH₃ eclipsed at ±120°, −114.4 cm⁻¹; syn at 0°, −174.3 cm⁻¹;
+  - energies from anti: gauche +0.60 kcal/mol, H/CH₃ eclipsed +2.57, syn +4.95. Textbooks give about 0.9, 3.6–3.8 and 4.5–6. GFN2-xTB has the order right but puts the H/CH₃ eclipsing about 1 kcal/mol low;
+  - the default view is the Newman projection along C2→C3, turned 20° aside so that C3 shows; C1 and C2 stay still, and only the far side turns;
+  - 3 × 150 frames; it builds in 14 s.
 - **C2 Cyclohexane chair flip (methylcyclohexane, axial ↔ equatorial).**
   - Path: chair → half-chair → twist-boat → chair, computed as a chain-of-states or a constrained scan.
   - If too costly, a schematic interpolation labeled schematic. This is item 6 on the cut list.
+- **Built (W6), C2.** `content/reactions/c2-chair-flip.yaml`, in the gas phase. Two irc steps: the axial chair → half-chair → twist-boat, then twist-boat → half-chair → the equatorial chair.
+  - A relaxed scan of one ring dihedral would not do as the path. It climbs to the half-chair, then drops 5 kcal/mol between two points into the twist-boat. So the scan only gives the TS guess, and each step is an IRC from a Sella saddle.
+  - Step 1 turns C6–C1–C2–C3, next to the methyl; step 2 turns C3–C4–C5–C6, across the ring. A twist-boat lies next to both chairs, so the boat is not on the way.
+  - Half-chair 1: −160.2 cm⁻¹, 9.75 kcal/mol above the axial chair. Twist-boat: +3.81. Half-chair 2: −230.5 cm⁻¹, +9.50. Equatorial chair: −1.51.
+  - From the equatorial chair, that is: half-chairs 11.3 and 11.0, twist-boat 5.3, axial chair 1.5. Textbooks give about 10.8, 5.5 and 1.7 (cyclohexane's half-chair and twist-boat, methyl's A-value). GFN2-xTB is close on all three.
+  - The default view looks at the ring edge-on from 20° above, C1 on the right with its axial methyl up.
+  - 2 × 150 frames; it builds in 24 s.
+- **Both.** The conformers are named in the definition by dihedrals. The build takes, of 30 ETKDG embeddings, the one closest to those values and minimizes it. Each IRC must end, minimized, at the conformers the step joins, or the build fails. The energy panel names the conformers instead of reactants, I and products. Exercises are not built yet.
 - **Exercises.** EX-C01 to EX-C05 ([exercise catalog](07-exercise-catalog.md)).
 
 ### Stereochemistry (S)

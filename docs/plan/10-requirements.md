@@ -138,8 +138,8 @@ Each elementary step is one of three kinds:
 
 | Module | Content | Status |
 |---|---|---|
-| C1 Butane rotation | A relaxed C1–C2–C3–C4 dihedral scan, 0–360° in 10° steps | W4 |
-| C2 Cyclohexane chair flip | Methylcyclohexane, axial ↔ equatorial, through the half-chair and twist-boat; schematic if too costly (cut list) | W5 |
+| C1 Butane rotation | A relaxed C1–C2–C3–C4 dihedral scan, 0–360° in 10° steps | **Built (W6)**, as three irc steps: anti → gauche → gauche → anti, each eclipsed conformation a computed TS (catalog §3) |
+| C2 Cyclohexane chair flip | Methylcyclohexane, axial ↔ equatorial, through the half-chair and twist-boat; schematic if too costly (cut list) | **Built (W6)**, as two irc steps through the twist-boat, each over a computed half-chair (catalog §3). Not schematic |
 | S Stereochemistry | Static molecules from the scaffold library (butan-2-ol, 2-bromobutane, alanine, lactic acid, glyceraldehyde, 2,3-dibromobutane, tartaric acid, 1,2-dimethylcyclohexane, but-2-ene) and generated variants | W7 |
 
 **Conventions** ([ADR-10](05-decisions.md#adr-10-reaction-scope-and-conventions)):
@@ -420,3 +420,4 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under base (R7a) built (FR-P03, P04, P06, P14). A saddle's second imaginary mode is nudged off, and an IRC that runs on through an intermediate that is no minimum ends at that intermediate. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: epoxide opening under acid (R7b) built (FR-P03, P04, P14, U01): an irc step after another step, joined by an interpolated bridge; molecules placed for later steps move with the one they were placed on. No requirement changed |
 | 1.0 draft | 3 Dec 2026 | Build status: bromine addition (R4) tried and not built: at GFN2-xTB with one Br₂ the bromonium does not form; question 14 added. No requirement changed |
+| 1.0 draft | 3 Dec 2026 | Build status: the conformation modules built. Butane rotation (C1) and the chair flip (C2) run as irc steps that turn a dihedral, each TS found from a relaxed dihedral scan. No requirement changed |
