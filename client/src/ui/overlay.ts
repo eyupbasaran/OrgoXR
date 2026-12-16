@@ -89,7 +89,27 @@ export class Overlay {
       menu.blur(); // the keys go back to playback
     });
     menu.title = 'Play from a step';
-    this.scrub.before(menu);
+    // previous and next step (FR-L08), beside the menu; [ and ] do the same
+    const go = (by: number) => {
+      const now = timeline.place(timeline.time).index;
+      const next = Math.min(Math.max(now + by, 0), names.length - 1);
+      timeline.seek(timeline.starts[next]);
+      timeline.playing = true;
+    };
+    const button = (text: string, label: string, by: number) => {
+      const item = document.createElement('button');
+      item.textContent = text;
+      item.className = 'step-nav';
+      item.setAttribute('aria-label', label);
+      item.title = label;
+      item.addEventListener('click', () => go(by));
+      return item;
+    };
+    this.scrub.before(button('‹', 'Previous step', -1), menu, button('›', 'Next step', 1));
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'BracketLeft') go(-1);
+      else if (event.code === 'BracketRight') go(1);
+    });
     this.steps = menu;
   }
 
