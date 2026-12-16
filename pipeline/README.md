@@ -44,6 +44,9 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **Selectivity pairs** on the same atoms or under the same conditions: furan Diels–Alder endo and exo (`r6h-…`,
+  `r6i-…`), SN2 against E2 (`r1h-…`, `r3h-…`), bromoethane against neopentyl bromide (`r1i-…`, `r1j-…`); and a
+  nitrile oxide cycloaddition (`r11g-…`).
 - **Huisgen azide–alkyne cycloadditions, the Nazarov cyclization, E1, an epoxide closure, an aldol addition, the
   Cope elimination, the Finkelstein SN2, a nitrone cycloaddition and the anionic oxy-Cope** (`r11b-…`, `r11d-…`,
   `r10d-…`, `r2c-…`, `r1e-…`, `r8b-…`, `r3g-…`, `r1g-…`, `r11f-…`, `r9e-…`). Gate 1 reads a Wiberg order across a three-centre π

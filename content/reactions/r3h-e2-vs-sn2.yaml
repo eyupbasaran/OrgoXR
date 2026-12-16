@@ -1,0 +1,41 @@
+# R3 — E2 at a secondary carbon: 2-bromopropane + ethoxide gives propene. Shown with its partner lesson
+# r1h (the SN2 of the same molecules): same atoms, so the two TS energies compare. With a strong,
+# unhindered base a secondary bromide gives mostly the alkene; substitution competes. At GFN2-xTB the E2
+# TS lies 4.23 kcal/mol below the SN2 TS, so elimination wins, while the ether is the more stable product
+# (kinetic control).
+# Heavy atoms carry map numbers; H6 is the hydrogen the base takes, anti to the bromine. Ethanol.
+schema: orgoxr.reaction/0.1.0
+id: r3h-e2-secondary
+module: R3
+title: "SN2 against E2, elimination: 2-bromopropane + ethoxide"
+source: "CHEM 206 textbook, SN2/E2 competition (to confirm with the instructor, T1.1.3)"
+solvent: ethanol
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[H:6][CH2:1][CH:2]([CH3:3])[Br:5].[O-:7][CH2:8][CH3:9]"
+    name: "2-bromopropane + ethoxide"
+  I1:
+    smiles: "[CH2:1]=[CH:2][CH3:3].[H:6][O:7][CH2:8][CH3:9].[Br-:5]"
+    name: "propene + ethanol + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[7, 6]]
+      breaking: [[1, 6], [2, 5]]
+      collinear: [7, 6, 1]
+      anti_periplanar: [6, 1, 2, 5]
+    arrows:
+      - { from: { lone_pair: 7 }, to: { atom: 6 } }
+      - { from: { bond: [1, 6] }, to: { bond: [1, 2] } }
+      - { from: { bond: [2, 5] }, to: { atom: 5 } }
+
+exercises: []

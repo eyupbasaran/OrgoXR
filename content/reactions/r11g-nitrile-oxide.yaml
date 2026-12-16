@@ -1,0 +1,36 @@
+# R11 — 1,3-dipolar cycloaddition of a nitrile oxide: acetonitrile oxide + ethylene gives
+# 3-methyl-2-isoxazoline (4,5-dihydroisoxazole) in one concerted step. The dipole is C1≡N2(+)–O3(−); C1
+# bonds to C4 and O3 to C5. Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r11g-nitrile-oxide
+module: R11
+title: "1,3-Dipolar cycloaddition: a nitrile oxide + ethylene"
+source: "CHEM 207 textbook, cycloadditions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:6][C:1]#[N+:2][O-:3].[CH2:4]=[CH2:5]"
+    name: "acetonitrile oxide + ethylene"
+  I1:
+    smiles: "[CH3:6][C:1]1=[N:2][O:3][CH2:5][CH2:4]1"
+    name: "3-methyl-4,5-dihydroisoxazole"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 4], [3, 5]]
+      breaking: []
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [3, 5] } }
+      - { from: { bond: [4, 5] }, to: { bond: [1, 4] } }
+      - { from: { bond: [1, 2] }, to: { atom: 2 } }
+
+exercises: []
