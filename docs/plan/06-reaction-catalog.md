@@ -312,6 +312,8 @@ Each built at the first try, with no pipeline change:
 - **R1, ring size in an SN2 within one molecule** (`r1s-thf-closure.yaml`): 4-bromobutan-1-olate → tetrahydrofuran + bromide, water.
   - Five-membered (5-exo-tet), beside the epoxide closure (three-membered). The chain is named folded so the oxygen reaches the back of the C–Br bond; two different folds gave the same TS.
   - TS −404.3 cm⁻¹ (O···C 2.25, C···Br 2.18 Å), 4.8 kcal/mol above the folded chain, against 6.2 for the epoxide: the five-membered ring closes faster, as the textbook says.
+- **R1, a ring closure by sulfur** (`r1ah-thiirane-closure.yaml`): 2-bromoethanethiolate → thiirane + bromide, water.
+  - Beside the epoxide closure: 3.1 kcal/mol against 6.2 (TS −334.9 cm⁻¹), the softer sulfur closing faster; thiirane lies 15.1 below, oxirane 25.9.
 - **R1, a ring closure by nitrogen** (`r1ae-pyrrolidinium.yaml`): 4-bromobutan-1-amine → pyrrolidinium bromide, water.
   - A neutral nucleophile makes a ring and a salt. TS −454.4 cm⁻¹, 8.5 kcal/mol above the folded chain, against the alkoxide's 4.8 for tetrahydrofuran; the salt lies 34.8 below.
 - **R1, a four-membered ring closure** (`r1aa-oxetane-closure.yaml`): 3-bromopropan-1-olate → oxetane + bromide, water.
@@ -444,6 +446,7 @@ Each built at the first try, with no pipeline change:
   - *2,2'-Dimethylbiphenyl* (`c1e-dimethylbiphenyl.yaml`): twisted 96° → planar, methyls passing hydrogens → −96°. TS −105.5 cm⁻¹, 19.8 kcal/mol (experiment about 18): the hindered rotation behind atropisomers.
   - *Butadiene* (`c1g-butadiene.yaml`): s-trans → s-cis, the shape a Diels–Alder diene must take. s-cis lies 2.1 kcal/mol up, twisted only 18° (about 35° measured); the TS at 96° lies 5.4 up (experiment: about 3 and 6). TS −161.3 cm⁻¹.
   - *An ester C–O bond* (`c1h-ester.yaml`): methyl formate, Z → E. E lies 5.3 kcal/mol up and the TS 16.1 (experiment: about 4.8 and 13). TS −308.8 cm⁻¹. Why lactones, forced E, react faster.
+  - *N,N-Dimethylformamide* (`c1j-dmf.yaml`): the C–N rotation that swaps its two methyls, slow on the NMR timescale. TS −226.7 cm⁻¹, 22.1 kcal/mol (experiment about 21).
   - *Tried, not built:* the gauche effect in 1,2-difluoroethane. GFN2-xTB puts gauche 0.94 kcal/mol above anti, where it lies about 0.8 below.
   - *Tried, not built:* ammonia's inversion. The definitions name conformers by dihedrals along bonds, and an inversion is no rotation about a bond.
 - **Both.** The conformers are named in the definition by dihedrals. The build takes, of 30 ETKDG embeddings, the one closest to those values and minimizes it. When none comes within 30°, as for a cis amide (ETKDG embeds every amide trans), the closest is first turned rigidly to the named values about each b–c bond not in a ring. (A reaction step's named conformer is not turned: one that is no minimum is held, as for the 6π closure.) Each IRC must end, minimized, at the conformers the step joins, or the build fails. The energy panel names the conformers instead of reactants, I and products. Exercises are not built yet.

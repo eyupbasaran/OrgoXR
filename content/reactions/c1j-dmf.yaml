@@ -1,0 +1,32 @@
+# C1 — rotation about the C–N bond of N,N-dimethylformamide: the two methyls trade places as the C(=O)–N bond
+# turns half a turn. Slow on the NMR timescale at room temperature, so DMF shows two methyl signals that merge
+# only on heating: the classic measurement of an amide barrier (about 21 kcal/mol). The O1=C2–N3–C4 dihedral
+# goes from 0° (C4 cis to O) to 180°. At GFN2-xTB the barrier is 22.1 kcal/mol. No bond changes. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: c1j-dmf-rotation
+module: C1
+title: "Amide rotation: N,N-dimethylformamide"
+source: "CHEM 207 textbook, amides and NMR (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O:1]=[CH:2][N:3]([CH3:4])[CH3:5]"
+    name: "C4 cis to O"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[O:1]=[CH:2][N:3]([CH3:4])[CH3:5]"
+    name: "C4 trans to O (the methyls swapped)"
+    dihedrals: [[1, 2, 3, 4, 180]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [1, 2, 3, 4]
+
+exercises: []

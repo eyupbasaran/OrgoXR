@@ -44,6 +44,7 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **The DMF rotation and a thiirane closure** (`c1j-…`, `r1ah-…`).
 - **Hydroboration of propyne and the opening of ethylene oxide by ammonia** (`r5e-…`, `r7c-…`).
 - **Butadiene + p-benzoquinone and + maleic anhydride, diazomethane + acetylene** (`r6w-…`, `r6x-…`, `r11i-…`).
 - **The diene series and an oxa-Diels–Alder** (`r6s-…` 2,3-dimethylbutadiene, `r6t-…` furan, `r6v-…` acrolein as

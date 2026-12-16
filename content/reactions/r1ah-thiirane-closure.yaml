@@ -1,0 +1,38 @@
+# R1 — an SN2 within one molecule by sulfur: 2-bromoethanethiolate closes to thiirane, the thiolate displacing
+# the bromide from the back. Beside the epoxide closure (r1e) the barriers compare: sulfur, the softer and
+# more polarizable nucleophile, against oxygen. At GFN2-xTB the barrier is 3.1 kcal/mol, against 6.2 for the
+# epoxide, and thiirane lies 15.1 below, against oxirane's 25.9. The S–C–C–Br chain is named anti. Heavy atoms
+# carry map numbers; hydrogens are numbered by the pipeline. Water.
+schema: orgoxr.reaction/0.1.0
+id: r1ah-thiirane-closure
+module: R1
+title: "Intramolecular SN2: 2-bromoethanethiolate closes to thiirane"
+source: "CHEM 207 textbook, sulfur compounds (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[S-:3][CH2:1][CH2:2][Br:4]"
+    name: "2-bromoethanethiolate"
+    dihedrals: [[3, 1, 2, 4, 180]]
+  I1:
+    smiles: "[S:3]1[CH2:1][CH2:2]1.[Br-:4]"
+    name: "thiirane + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    hints:
+      forming: [[3, 2]]
+      breaking: [[2, 4]]
+      collinear: [3, 2, 4]
+    arrows:
+      - { from: { lone_pair: 3 }, to: { bond: [3, 2] } }
+      - { from: { bond: [2, 4] }, to: { atom: 4 } }
+
+exercises: []
