@@ -1,0 +1,40 @@
+# R11 — Huisgen cycloaddition regiochemistry: methyl azide + propyne. N2 bonds to C5 (the CH end) and N4 to C6 (the methyl end): the 1,4-triazole.
+# Heated, the two orientations are close in energy and give a mixture; the copper-catalysed reaction
+# ("click"), which is stepwise and not shown, gives the 1,4 product alone. The 1,5 path was computed too, on
+# the same atoms: its TS lies 0.78 kcal/mol lower and its product 1.51 lower, so GFN2-xTB has the two
+# within a kcal/mol, a mixture. It is not a lesson: its frames fail gate 4 (a 0.156 Å step) and the bridge
+# from its complex rises above the TS (catalog §2).
+# Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r11d-azide-propyne
+module: R11
+title: "Huisgen cycloaddition: methyl azide + propyne"
+source: "CHEM 207 textbook, cycloadditions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][N:2]=[N+:3]=[N-:4].[CH:5]#[C:6][CH3:7]"
+    name: "methyl azide + propyne"
+  I1:
+    smiles: "[CH3:1][N:2]1[CH:5]=[C:6]([CH3:7])[N:4]=[N:3]1"
+    name: "1,4-dimethyl-1H-1,2,3-triazole"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[2, 5], [4, 6]]
+      breaking: []
+    arrows:
+      - { from: { lone_pair: 4 }, to: { bond: [4, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [2, 5] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []

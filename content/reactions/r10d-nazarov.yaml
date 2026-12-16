@@ -1,0 +1,41 @@
+# R10 — the Nazarov cyclization: a protonated divinyl ketone, a pentadienyl cation, closes to a
+# cyclopentenyl (2-hydroxyallyl) cation. Four π electrons over five atoms: a thermal closure is
+# conrotatory, like the cyclobutene opening, so the two outward methyls of the E,E cation end trans.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline. The cation
+# is C8–C5=C4–C3(=O6H+)–C2=C1–C7; C1 bonds to C5. It is named in the U shape that can close. The product is
+# racemic; the lesson follows one sense of conrotation. Within one molecule, dichloromethane (ALPB ch2cl2).
+schema: orgoxr.reaction/0.1.0
+id: r10d-nazarov
+module: R10
+title: "Nazarov cyclization: a protonated divinyl ketone"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: ch2cl2
+charge: 1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: '[CH3:7]/[CH:1]=[CH:2]/[C:3](=[OH+:6])/[CH:4]=[CH:5]/[CH3:8]'
+    name: "protonated (2E,5E)-hepta-2,5-dien-4-one"
+    dihedrals: [[1, 2, 3, 4, 20], [2, 3, 4, 5, 20]]
+  I1:
+    smiles: "[CH3:7][C@@H:1]1[CH:2]=[C:3]([OH:6])[CH+:4][C@H:5]1[CH3:8]"
+    name: "trans-4,5-dimethyl-2-hydroxycyclopent-2-en-1-yl cation"
+    cip: { "1": S, "5": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 5]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [2, 3] } }
+      - { from: { bond: [3, 6] }, to: { atom: 6 } }
+      - { from: { bond: [4, 5] }, to: { bond: [1, 5] } }
+
+exercises: []

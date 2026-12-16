@@ -253,6 +253,32 @@ Each built at the first try, with no pipeline change:
   - The two orientations of the dienophile give the methoxy and the nitrile 1,4 (para) or 1,3 (meta) on the new ring.
   - Same atoms, so the energies compare. The meta TS lies 1.42 kcal/mol above the para one, so para wins, as the textbook's "ortho/para rule" says.
   - Both TSs are asynchronous: the bond to the nitrile-bearing carbon forms later (para C···C 2.10 and 2.72 Å, meta 2.12 and 2.59 Å). TSs −322.2 and −370.3 cm⁻¹.
+- **R11, the Huisgen azide–alkyne cycloaddition** (`r11b-azide-alkyne.yaml`, `r11d-azide-propyne.yaml`): methyl azide + acetylene → 1-methyl-1,2,3-triazole, and methyl azide + propyne → the 1,4-dimethyltriazole, gas phase.
+  - Concerted, asynchronous: N···C 2.28 and 2.09 Å (−374.5 cm⁻¹) and 2.29 and 2.07 Å (−380.0 cm⁻¹). 9.9 and 13.0 kcal/mol above the complexes; GFN2-xTB puts these far below the 25 or so that DFT and experiment give.
+  - The 1,5 path with propyne was computed on the same atoms: its TS lies 0.78 kcal/mol below the 1,4 one and its product 1.51 below. Within a kcal/mol, so heated, the two form together, which is why the copper-catalysed "click" reaction (stepwise, not shown) is used to get the 1,4 product alone.
+  - The 1,5 path is not a lesson: its frames fail gate 4 (a step of 0.156 Å) and the bridge from its complex rises above the TS.
+  - Gate 1 needed one rule for it. GFN2-xTB gives the azide's two end nitrogens a Wiberg order of 0.66 across the centre, 2.30 Å apart (1.6 × their radii sum), and the graph read that as a bond. A Wiberg bond between two atoms bonded to one common neighbour, farther apart than 1.3 × their radii sum, is now that 1,3 order of a three-centre π system and not a bond. No other lesson changes.
+- **R11, a nitrone cycloaddition** (`r11f-nitrone.yaml`): N-methylnitrone + ethylene → 2-methylisoxazolidine, gas phase.
+  - Concerted: C···C 2.36 Å, O···C 2.24 Å, −292.5 cm⁻¹, 3.4 kcal/mol above the complex; product 53 below.
+- **R9, the anionic oxy-Cope rearrangement** (`r9e-anionic-oxy-cope.yaml`): (R)-hexa-1,5-dien-3-olate → the (E)-enolate of hex-5-enal, THF, potassium left out.
+  - Chair TS, the alkoxide pseudo-equatorial, so the enolate is E (gate 3). TS −403.7 cm⁻¹ (C1···C6 2.17 Å, C3···C4 1.86 Å), 7.5 kcal/mol above the alkoxide; enolate 19.9 below.
+  - From the other enantiomer's embedding the search found the boat TS: 6.2 kcal/mol above the chair, close to the 6 or so measured for the parent Cope. The lesson follows the enantiomer whose path runs through the chair.
+- **R10, the Nazarov cyclization** (`r10d-nazarov.yaml`): protonated (2E,5E)-hepta-2,5-dien-4-one → the trans-4,5-dimethyl-2-hydroxycyclopentenyl cation, dichloromethane.
+  - A pentadienyl cation (four π electrons) closes conrotatory, like the cyclobutene opening: gate 3 reads the two methyls trans from 3D. The lesson follows one of the two enantiomers.
+  - The U-shaped cation, named by two dihedrals, is a minimum, so it is not held. TS −276.5 cm⁻¹, C···C 2.09 Å, 11.0 kcal/mol above it; the cyclic cation 4.5 below.
+  - Gate 2 judges it by the forming bond's rate along the mode, as for the other electrocyclic steps (overlap 0.458).
+- **R2, E1** (`r2c-e1.yaml`): tert-butyl bromide in water → 2-methylpropene + hydronium + bromide, two scans.
+  - The ionization is the SN1 lesson's (it climbs to a 20.5 kcal/mol plateau). A water placed on the line of a C–H of a methyl then takes that proton; the scan is nearly flat (within 2 kcal/mol) and snaps three times as the water turns. It ends with the hydronium still on the alkene's π face (H···C 1.73 Å).
+  - Beside r2-sn1 it shows the cation's two fates: water at the carbon (SN1) or at a neighbouring hydrogen (E1).
+- **R1, an SN2 within one molecule** (`r1e-epoxide-closure.yaml`): 2-bromoethanolate → oxirane + bromide, water.
+  - The O–C–C–Br chain is named anti, so the oxygen reaches the back of the C–Br bond. TS −449.5 cm⁻¹ (O···C 1.94 Å, C···Br 2.31 Å), 6.2 kcal/mol above the anti conformer; products 25.9 below.
+- **R3, a syn elimination: the Cope elimination** (`r3g-cope-elimination.yaml`): N,N-dimethylethylamine N-oxide → ethylene + N,N-dimethylhydroxylamine, gas phase.
+  - The oxide's own oxygen takes a hydrogen from the carbon next to the C–N bond, on the same side: a five-membered ring, syn, against E2's anti. The O–N–C–C chain is named near eclipsed.
+  - TS −973.5 cm⁻¹ (O···H 1.22, H···C 1.39, C···N 2.07 Å), 22.3 kcal/mol above the oxide; the products lie 13.2 above it in the gas phase, which the heat of the real reaction pays.
+- **R1, the Finkelstein reaction** (`r1g-finkelstein.yaml`): iodide + bromomethane → iodomethane + bromide, acetone.
+  - TS −382.2 cm⁻¹ (I···C 2.66 Å, C···Br 2.38 Å), 8.9 kcal/mol above the complex; the products 3.9 below it. With the approach and the bromide's departure.
+- **R8, aldol addition** (`r8b-aldol.yaml`): the enolate of acetaldehyde + formaldehyde → 3-oxidopropanal, water.
+  - Like cyanide in the cyanohydrin lesson, the addition has no barrier at GFN2-xTB/ALPB(water): the placed molecules fall into the alkoxide. A relaxed scan of the new C–C bond from 6.5 Å, played inwards, with the qualitative label. It falls 36 kcal/mol.
 
 ### Added beyond the catalog (W7): more cycloadditions and an SN2 with a neutral nucleophile
 
@@ -271,6 +297,10 @@ Each built at the first try, with no pipeline change:
   - *Epoxidation by a peracid* (ethylene + performic acid). The butterfly TS is found: both C–O 2.03 Å, O–O 1.68 Å, −406.7 cm⁻¹, 8.2 kcal/mol above the complex. But the peracid's proton moves to its carbonyl O only after the TS, so the two arrows of that transfer grow after the TS region, and gate 5 refuses them. Splitting the step would need an intermediate, and there is none: the IRC runs straight on. This needs a decision on arrows for asynchronous concerted steps.
   - *Hydride addition by borohydride* (BH₄⁻ + acetaldehyde, methanol). The scan of the forming C–H bond is nearly flat, with no clean maximum, and ends in a B–H–C bridge with the hydride not fully moved.
   - *Ester hydrolysis under base* (methyl acetate + hydroxide, water). The hydroxide adds with no barrier, and the methoxide's departure climbs 19 kcal/mol with no maximum, so all three steps would be scans. Even so, the addition scan snaps once, and its bridge leaves the line by 1.0 Å (the no-homing check fails), and the final proton transfer climbs 24 kcal/mol before it drops. Not built.
+  - *Ozone + ethylene* (the first step of ozonolysis, a 1,3-dipolar cycloaddition). At GFN2-xTB there is no barrier: the stacked complex relaxes straight into the primary ozonide (both C–O 1.41 Å). Experiment gives about 5 kcal/mol, and ozone's diradical character is beyond a closed-shell tight-binding method.
+  - *Cheletropic addition of SO₂ to butadiene* (to 3-sulfolene). The TS is found once SO₂'s sulfur is stacked over the diene's ends, but its mode overlaps the two forming bonds at 0.462, under gate 2's 0.5. It is also only 1.35 kcal/mol above the complex, which experiment does not support (the addition needs heating). Not built, and the stacking for a shared atom was not kept.
+  - *Ester pyrolysis* (ethyl formate → ethylene + formic acid, a six-membered syn elimination). The relaxed scan of the forming O–H bond has no maximum from the named conformer.
+  - *SN2 with cyanide* (cyanide + bromoethane, DMSO and then water). The relaxed scan of the forming C–C bond has no maximum in either solvent.
   - *Radical hydrogen abstraction*, Cl· or Br· + methane (a doublet). At GFN2-xTB neither has a maximum along the H–X scan: Br· climbs 17.7 kcal/mol to the products with the TS merged into them. As a qualitative scan it fails too, since the relaxed Br···H–CH3 complex does not match either intermediate's bond graph. Arrows for single electrons (fishhooks) are not supported either.
 
 ## 3. Non-reaction modules

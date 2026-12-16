@@ -1,0 +1,42 @@
+# R9 — the anionic oxy-Cope rearrangement: hexa-1,5-dien-3-olate gives the enolate of hex-5-enal in one
+# concerted [3,3]-sigmatropic step. The alkoxide at C3 speeds the neutral Cope by many powers of ten: the
+# C3–C4 bond it weakens is the one that breaks, and the product is an enolate. Heavy atoms carry map
+# numbers; hydrogens are numbered by the pipeline. The chain is C1=C2–C3(O7−)–C4–C5=C6; C1 bonds to C6 as
+# C3–C4 breaks. In the chair TS the alkoxide sits pseudo-equatorial, so the enolate comes out E: gate 3
+# reads it from 3D. From the other enantiomer's embedding the search found a boat TS instead, 6.2 kcal/mol
+# above the chair. The alkoxide is racemic; the lesson follows (R), whose path runs through the chair. The potassium counter-ion is left
+# out. Within one molecule, THF.
+schema: orgoxr.reaction/0.1.0
+id: r9e-anionic-oxy-cope
+module: R9
+title: "Anionic oxy-Cope rearrangement: hexa-1,5-dien-3-olate"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: thf
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][C@H:3]([O-:7])[CH2:4][CH:5]=[CH2:6]"
+    name: "(R)-hexa-1,5-dien-3-olate"
+    cip: { "3": R }
+  I1:
+    smiles: "[CH2:4]=[CH:5][CH2:6][CH2:1]/[CH:2]=[CH:3]/[O-:7]"
+    name: "(E)-hex-5-enal enolate"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 6]]
+      breaking: [[3, 4]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 6] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 5] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []

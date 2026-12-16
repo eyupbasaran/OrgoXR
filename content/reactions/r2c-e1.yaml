@@ -1,0 +1,47 @@
+# R2 — E1: tert-butyl bromide ionizes as in SN1, and a water takes a proton from a carbon next to the
+# cation, giving 2-methylpropene. The competition with SN1 (r2-sn1) comes from the same cation.
+# Heavy atoms carry map numbers; H7 is the hydrogen that leaves, from C2. The water O6 waits on the line
+# through H7 from the start (step 2's collinear hint places it). Water as the implicit solvent.
+schema: orgoxr.reaction/0.1.0
+id: r2c-e1-tert-butyl-bromide
+module: R2
+title: "E1: tert-butyl bromide in water"
+source: "CHEM 206 textbook, E1 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[H:7][CH2:2][C:1]([CH3:3])([CH3:4])[Br:5].[OH2:6]"
+    name: "tert-butyl bromide + water"
+  I1:
+    smiles: "[H:7][CH2:2][C+:1]([CH3:3])[CH3:4].[Br-:5].[OH2:6]"
+    name: "tert-butyl cation + bromide"
+  I2:
+    smiles: "[CH2:2]=[C:1]([CH3:3])[CH3:4].[Br-:5].[H:7][OH2+:6]"
+    name: "2-methylpropene + hydronium + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: scan
+    hints:
+      forming: []
+      breaking: [[1, 5]]
+    arrows:
+      - { from: { bond: [1, 5] }, to: { atom: 5 } }
+  - id: s2
+    from: I1
+    to: I2
+    kind: scan
+    hints:
+      forming: [[6, 7]]
+      breaking: [[2, 7]]
+      collinear: [6, 7, 2]
+    arrows:
+      - { from: { lone_pair: 6 }, to: { atom: 7 } }
+      - { from: { bond: [2, 7] }, to: { bond: [1, 2] } }
+
+exercises: []
