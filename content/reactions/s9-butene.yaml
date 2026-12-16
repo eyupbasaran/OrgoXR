@@ -30,4 +30,4 @@ steps:
     to: I1
     kind: static
 
-exercises: [EX-S06]
+exercises: [EX-S09, EX-S06]

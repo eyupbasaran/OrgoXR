@@ -16,6 +16,18 @@ the client shows.
   the build instead of reaching a student.
 - **EX-S03** (rank, VAL-RANK), between those two: the same four neighbours, which the student picks
   from the highest priority to the lowest.
+- **EX-S04** (label, VAL-CIP), for each isomer with two stereocentres: both centres, their priorities, and the
+  two labels, as "R,S" in the order of the centres' map numbers.
+- **EX-S05** (superimpose, VAL-RMSD), for a lesson with an enantiomer pair: two tasks, the first isomer against a
+  copy of itself turned 120° about (1, 1, 1) (it superimposes), and against its enantiomer, turned the same way
+  (it cannot: the closest a proper rotation brings them, `closest`, must exceed the tolerance, or the build
+  stops).
+- **EX-S06** (predict, VAL-CHOICE): identical, enantiomers or diastereomers, for each pair of isomers, and for
+  each meso isomer against its own mirror image (identical).
+- **EX-S07** (modify, VAL-CIP), for each isomer with one stereocentre whose four groups are apart (no ring
+  through the centre): the centre, its priorities, each group's atoms (by priority), and the label the student
+  must make by swapping groups: the other one. One swap, made as the client makes it, must give it.
+- **EX-S09** (label, VAL-EZ): E or Z, for each double bond of each isomer with a label.
 - **EX-R3-ANTI** (set a conformation, VAL-DIHEDRAL), for an E2 step whose definition names the
   anti-periplanar H–Cβ–Cα–LG: the atoms on the Cα side of the Cα–Cβ bond, which the student turns,
   and the turn that starts them gauche (±60°) on the side where they keep farther from the other
@@ -69,7 +81,8 @@ from . import definitions, structures, validators
 BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-PRODUCT", "EX-R3-PRODUCT",
          "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS", "EX-R2-ARROWS", "EX-R5-ARROWS",
          "EX-R7-ARROWS", "EX-R8-ARROWS", "EX-C03", "EX-C05", "EX-C06", "EX-C07", "EX-R1-PROFILE", "EX-R6-SCIS",
-         "EX-R1-APPROACH", "EX-R8-APPROACH", "EX-R6-ENDO", "EX-R2-FACES")  # the types with keys so far
+         "EX-R1-APPROACH", "EX-R8-APPROACH", "EX-R6-ENDO", "EX-R2-FACES", "EX-S04", "EX-S05", "EX-S06", "EX-S07",
+         "EX-S09")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
@@ -85,6 +98,9 @@ SN2_WINDOW = (150.0, 180.0)
 BURGI_DUNITZ = (95.0, 120.0, 30.0)  # degrees, Nu–C=O, and the most the attack may lean off the carbonyl's normal
 HELD = (3.5, 6.5)  # Å: the nearest and farthest the client holds the nucleophile from the carbon
 ENDO_MARGIN = 0.3  # Å: how far to one side the substituents must lie for endo or exo to be called
+RMSD_TOLERANCE = 0.5  # Å, the catalog's VAL-RMSD default
+SUPERPOSE_TURN = [0.5, 0.5, 0.5, 0.5]  # the quaternion (x, y, z, w) of 120° about (1, 1, 1): how EX-S05 turns its target
+RELATIONS = ["identical", "enantiomers", "diastereomers"]  # EX-S06's options
 DEPTH = 8  # spheres that CIP rule 1a reads before it calls two branches equal
 
 
@@ -107,7 +123,8 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
     makers = {"EX-R3-ANTI": _anti, "EX-C01": _conformation, "EX-C02": _conformation, "EX-R6-SCIS": _conformation,
               "EX-R1-PRODUCT": _sn2_product, "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio,
               "EX-R7-REGIO": _regio, "EX-C05": _chair, "EX-C07": _energy_order, "EX-R1-APPROACH": _approach,
-              "EX-R8-APPROACH": _approach, "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces}
+              "EX-R8-APPROACH": _approach, "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces, "EX-S04": _both_centres,
+              "EX-S05": _superimpose, "EX-S06": _relations, "EX-S07": _swaps, "EX-S09": _alkenes}
     for name in defn.exercises:
         if name in makers:
             found += makers[name](defn, arrays, row, name)
@@ -195,11 +212,8 @@ def _spheres(mol: Chem.Mol, centre: int, start: int, depth: int = DEPTH) -> list
 
 
 def handedness(positions: np.ndarray, centre: int, priorities: list[int]) -> str:
-    """R or S, from the 3D positions and the centre's neighbours in priority order: with the lowest
-    priority pointing away, 1 → 2 → 3 runs clockwise for R. That is when the triple product of the
-    bonds to 1, 2 and 3 is negative."""
-    v1, v2, v3 = (positions[i] - positions[centre] for i in priorities[:3])
-    return "R" if float(np.cross(v1, v2) @ v3) < 0 else "S"
+    """R or S, from the 3D positions and the centre's neighbours in priority order (`validators.configuration`)."""
+    return validators.configuration(positions, centre, priorities)
 
 
 def _anti(defn, arrays, row: dict[int, int], name: str = "EX-R3-ANTI") -> list[dict]:
@@ -344,6 +358,119 @@ def _regio(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
         return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id,
                  "options": [row[n] for n in candidates], "answer": row[answer], **extra, "then": "play"}]
     raise ExerciseError(f"{defn.id}: no step where {name}'s reagent bonds to one of two candidates")
+
+
+def _isomers(defn, arrays) -> list[tuple]:
+    """Each static step of a stereochemistry lesson, with its intermediate's key and its positions."""
+    return [(step, step.source, np.asarray(arrays[step.id]["positions"][0], float))
+            for step in defn.steps if step.kind == "static"]
+
+
+def _both_centres(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S04: both stereocentres of each isomer that has two."""
+    found = []
+    for step, key, positions in _isomers(defn, arrays):
+        labels = structures.cip_labels(defn.intermediates[key].mol)
+        if len(labels) != 2:
+            continue
+        centres = sorted(labels)
+        found.append({"id": name, "template": "LAB", "validator": "VAL-CIP", "step": step.id,
+                      "centres": [row[c] for c in centres],
+                      "priorities": [priorities(defn, key, c, positions, row, labels[c], step.id) for c in centres],
+                      "answer": ",".join(labels[c] for c in centres)})
+    return found
+
+
+def _kabsch(a: np.ndarray, b: np.ndarray) -> float:
+    """The least RMSD (Å) between corresponding atoms of `a` and `b` that a proper rotation (no mirror) reaches."""
+    a, b = a - a.mean(axis=0), b - b.mean(axis=0)
+    u, _, vt = np.linalg.svd(a.T @ b)
+    d = np.sign(np.linalg.det(vt.T @ u.T)) or 1.0
+    turn = vt.T @ np.diag([1.0, 1.0, d]) @ u.T
+    return float(np.sqrt((((a @ turn.T) - b) ** 2).sum(axis=1).mean()))
+
+
+def _superimpose(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S05: the first isomer of an enantiomer pair against a turned copy of itself, then against its enantiomer."""
+    isomers = _isomers(defn, arrays)
+    own = {key: structures.canonical(defn.intermediates[key].mol) for _, key, _ in isomers}
+    mirror = {key: structures.canonical(defn.intermediates[key].mol, mirror=True) for _, key, _ in isomers}
+    pair = next(((a, b) for i, a in enumerate(isomers) for b in isomers[i + 1:] if mirror[a[1]] == own[b[1]]), None)
+    if pair is None:
+        raise ExerciseError(f"{defn.id}: {name} needs an enantiomer pair")
+    (first, _, p), (other, _, q) = pair
+    closest = _kabsch(p, q)
+    if closest <= RMSD_TOLERANCE:
+        raise ExerciseError(f"{defn.id}: the enantiomers come within {closest:.2f} Å of each other")
+    common = {"id": name, "template": "SUP", "validator": "VAL-RMSD", "step": first.id, "turn": SUPERPOSE_TURN,
+              "tolerance": RMSD_TOLERANCE}
+    return [{**common, "other": first.id, "answer": "superimposable"},
+            {**common, "other": other.id, "answer": "impossible", "closest": round(closest, 2)}]
+
+
+def _relations(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S06: how each pair of isomers relate, then each meso isomer against its own mirror image."""
+    isomers = _isomers(defn, arrays)
+    own = {key: structures.canonical(defn.intermediates[key].mol) for _, key, _ in isomers}
+    mirror = {key: structures.canonical(defn.intermediates[key].mol, mirror=True) for _, key, _ in isomers}
+    found = []
+    for i, (a, key_a, _) in enumerate(isomers):
+        for b, key_b, _ in isomers[i + 1:]:
+            kind = ("identical" if own[key_a] == own[key_b] else "enantiomers" if mirror[key_a] == own[key_b]
+                    else "diastereomers")
+            found.append({"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": a.id, "other": b.id,
+                          "options": RELATIONS, "answer": kind})
+    for step, key, _ in isomers:
+        if own[key] == mirror[key] and structures.cip_labels(defn.intermediates[key].mol):
+            found.append({"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id, "other": step.id,
+                          "mirror": True, "options": RELATIONS, "answer": "identical"})
+    return found
+
+
+def _swap(positions: np.ndarray, centre: int, a: list[int], b: list[int], degrees: float = 180.0) -> np.ndarray:
+    """`positions` with groups `a` and `b` (their first atoms bonded to `centre`) turned `degrees` about the
+    line through the centre that bisects their bonds: at 180° each takes the other's place. How the client swaps
+    them."""
+    p = np.asarray(positions, float)
+    u, v = (p[g[0]] - p[centre] for g in (a, b))
+    axis = u / np.linalg.norm(u) + v / np.linalg.norm(v)
+    end = p[centre] + axis
+    q = np.vstack([p, end])
+    return validators.turn(q, [centre, len(p)], list(a) + list(b), degrees)[:-1]
+
+
+def _swaps(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S07: for each isomer with one stereocentre, the groups to swap and the label to make."""
+    found = []
+    number = {r: n for n, r in row.items()}
+    for step, key, positions in _isomers(defn, arrays):
+        labels = structures.cip_labels(defn.intermediates[key].mol)
+        if len(labels) != 1:
+            continue
+        (centre, label), = labels.items()
+        ranked = priorities(defn, key, centre, positions, row, label, step.id)
+        graph = structures.bonds(definitions.numbered(defn, key))
+        groups = []
+        for first in ranked:
+            side = _side(graph, number[first], centre)
+            if centre in side:
+                raise ExerciseError(f"{defn.id}: a ring runs through atom {centre}, so {name}'s groups cannot swap")
+            groups.append([first] + sorted(row[n] for n in side if n != number[first]))
+        target = "S" if label == "R" else "R"
+        swapped = _swap(positions, row[centre], groups[0], groups[1])
+        if validators.configuration(swapped, row[centre], ranked) != target:
+            raise ExerciseError(f"{defn.id}: one swap at atom {centre} does not give {target}")
+        found.append({"id": name, "template": "MOD", "validator": "VAL-CIP", "step": step.id, "centre": row[centre],
+                      "priorities": ranked, "groups": groups, "answer": target})
+    return found
+
+
+def _alkenes(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-S09: E or Z, each labelled double bond of each isomer."""
+    return [{"id": name, "template": "LAB", "validator": "VAL-EZ", "step": step.id, "atoms": [row[a], row[b]],
+             "answer": label}
+            for step, key, _ in _isomers(defn, arrays)
+            for (a, b), label in sorted(structures.bond_labels(defn.intermediates[key].mol).items())]
 
 
 def _through(defn, arrays) -> tuple[list[int], np.ndarray, np.ndarray]:

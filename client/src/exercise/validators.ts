@@ -147,6 +147,32 @@ export function axeq(positions: ArrayLike<number>, ring: readonly number[], atom
   return { passed: chair && (measured <= tolerance) === (answer === 'axial'), measured };
 }
 
+/** VAL-RMSD: the molecule the student turned lies on the target, atom by atom: the RMSD between corresponding atoms,
+ * each molecule centred on its own middle, is at most `tolerance` Å. It measures the RMSD. */
+export function rmsd(answer: ArrayLike<number>, key: ArrayLike<number>, tolerance = 0.5): Verdict {
+  const n = answer.length / 3;
+  const middle = (p: ArrayLike<number>): V => {
+    const m: V = [0, 0, 0];
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) m[j] += p[3 * i + j] / n;
+    return m;
+  };
+  const [ma, mb] = [middle(answer), middle(key)];
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) sum += (answer[3 * i + j] - ma[j] - (key[3 * i + j] - mb[j])) ** 2;
+  }
+  const measured = rounded(Math.sqrt(sum / n));
+  return { passed: measured <= tolerance, measured };
+}
+
+/** R or S, from the positions and the centre's neighbours in priority order: R when the triple product of the bonds to
+ * priorities 1, 2 and 3 is negative (1 → 2 → 3 clockwise, the lowest away). */
+export function configuration(positions: ArrayLike<number>, centre: number, priorities: readonly number[]): 'R' | 'S' {
+  const c = at(positions, centre);
+  const [v1, v2, v3] = priorities.slice(0, 3).map((i) => sub(at(positions, i), c));
+  return dot(cross(v1, v2), v3) < 0 ? 'R' : 'S';
+}
+
 /** `positions` with `atoms` turned rigidly by `degrees` about the axis from atom axis[0] to atom axis[1],
  * right-handed (Rodrigues), written into `out` (which may be `positions`). */
 export function turn(positions: ArrayLike<number>, axis: [number, number], atoms: number[], degreesBy: number,

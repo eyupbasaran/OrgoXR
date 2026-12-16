@@ -23,6 +23,11 @@
 //   conformations): the dial (or ← →) moves through every frame of every step in turn, the panel drawing the
 //   profile over the dial for a profile task; the check measures the frame shown. In EX-C07 each word button
 //   shows its conformation as it is pressed.
+// - Stereochemistry, one task per isomer or pair (EX-S04 to S09): label both centres at once; swap two groups (pick
+//   one atom bonded to the centre, then another: both groups turn half a turn about the line between their bonds);
+//   superimpose the left molecule, turned by hand, on a turned copy of itself or on its enantiomer, held still on
+//   the right (the check measures the RMSD), or say it cannot be done; say how two isomers relate (a meso isomer
+//   against its own mirror image, drawn beside it); call an alkene E or Z.
 import {
   ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, QuadraticBezierCurve3,
   Quaternion, SphereGeometry, TubeGeometry, Vector3, type Camera, type Object3D, type Raycaster,
@@ -30,14 +35,15 @@ import {
 import type { ArrowSiteKey, Lesson, Step } from '../lesson/package';
 import type { LessonTimeline } from '../lesson/timeline';
 import { label } from '../render/labels';
-import type { MoleculeView } from '../render/molecule';
+import { MoleculeView } from '../render/molecule';
 import { ARROW, INK, atomRadius } from '../render/palette';
 import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
 import { ExercisePanel, type Dial, type ExerciseView } from './panel';
 import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, type Exercise, type Outcome, type Task } from './session';
 import {
-  approach, arrow, axeq, choice, cip, dihedral, dihedralAngle, ez, orient, profile, rank, turn, type Move, type Verdict,
+  approach, arrow, axeq, choice, cip, configuration, dihedral, dihedralAngle, ez, orient, profile, rank, rmsd, turn, type Move,
+  type Verdict,
 } from './validators';
 
 export interface ExerciseScene {
@@ -72,11 +78,15 @@ const LEFT = new Vector3(-1, 0, 0); // in the camera's frame: where an approach 
 // student, so the nucleophile would come in along the plane.
 const FRONT_SIDE = new Vector3(-0.5, 0.6, 0.62);
 const [UP, TOWARDS] = [new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+const SWAP_TIME = 0.7; // s, for two groups to swap places
+const APART = 1.0; // Å between two molecules shown side by side, beyond their own size
+const MIRROR_GAP = 1.4; // Å from a meso isomer's farthest atom to the mirror its image is drawn in
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
 type Animation = { kind: 'spin'; from: Quaternion; to: Quaternion; t: number; then?: Animation | null }
   | { kind: 'twist'; from: number; to: number; t: number; then: Animation | null }
-  | { kind: 'pause'; t: number; then: () => void };
+  | { kind: 'pause'; t: number; then: () => void }
+  | { kind: 'swap'; groups: number[]; centre: number; axis: Vector3; from: Float32Array; t: number };
 
 export class ExerciseController {
   readonly panel = new ExercisePanel();
@@ -93,6 +103,10 @@ export class ExerciseController {
   // an approach task's nucleophile, held in the world: its atoms, where each sits from the carbon (Å, world axes)
   private held: { rows: number[]; offsets: Vector3[] } | null = null;
   private guide: Mesh | null = null; // the line of attack, in an approach task
+  // a second molecule beside the first: a meso isomer's mirror image (in the molecule's frame), or the target of a
+  // superimposition task (in the holder's, so it holds still as the student turns the first)
+  private second: { view: MoleculeView; positions: Float32Array; parent: Object3D } | null = null;
+  private swaps = 0; // swaps made so far, in a swap task
   private animation: Animation | null = null;
   private started = 0; // ms, when the task began
   private readonly marks = new Group(); // highlights, priority numbers, the R/S badge
@@ -138,9 +152,24 @@ export class ExerciseController {
     if (!run || run.outcome !== 'open' || this.animation) return false;
     const task = run.task;
     if (task.kind === 'arrows') return this.drawAt(ray);
-    if (task.kind !== 'pick' && task.kind !== 'rank') return false;
+    if (task.kind !== 'pick' && task.kind !== 'rank' && task.kind !== 'swap') return false;
     const atom = this.scene.views[this.step].atoms.atomAt(ray);
     if (atom === null) return false;
+    if (task.kind === 'swap') {
+      const { groups, centre } = task.key;
+      const group = groups.findIndex((members) => members.includes(atom) && atom !== centre);
+      if (group < 0) return true;
+      const first = run.picked[0];
+      if (first === undefined) run.picked = [group];
+      else if (first === group) run.picked = [];
+      else {
+        run.picked = [];
+        this.swapGroups(task, first, group);
+      }
+      this.marksFor();
+      this.refresh();
+      return true;
+    }
     if (task.kind === 'pick') {
       if (task.key.options.includes(atom)) this.answer(choice(atom, task.key.answer));
       return true;
@@ -201,6 +230,10 @@ export class ExerciseController {
         const k = smooth(animation.t / SPIN_TIME);
         this.scene.spin.quaternion.slerpQuaternions(animation.from, animation.to, k);
         if (k >= 1) this.animation = animation.then ?? null;
+      } else if (animation.kind === 'swap') {
+        const k = smooth(animation.t / SWAP_TIME);
+        this.turnGroups(animation, 180 * k);
+        if (k >= 1) this.animation = null;
       } else if (animation.kind === 'twist') {
         const k = smooth(animation.t / TWIST_TIME);
         this.setTwist(animation.from + (animation.to - animation.from) * k);
@@ -259,6 +292,7 @@ export class ExerciseController {
     this.run = null;
     this.animation = null;
     this.held = null;
+    this.dropSecond();
     this.clearMarks();
     scene.holder.scale.setScalar(this.saved.scale);
     scene.molecule.position.copy(this.saved.position);
@@ -284,11 +318,19 @@ export class ExerciseController {
     this.started = performance.now();
     this.twist = 0;
     this.held = null;
+    this.swaps = 0;
+    this.dropSecond();
+    this.showStep(task);
     this.positions = this.base.slice();
+    const pair = task.kind === 'relation' || task.kind === 'superpose';
+    this.scene.holder.scale.setScalar(pair ? this.saved.scale : this.scene.scale); // two molecules: the lesson's scale
+    if (pair) this.scene.spin.quaternion.identity();
     if (task.kind === 'twist') this.setTwist(0);
     if (ALONG.has(task.kind)) this.setThrough(0);
     this.pivot(task);
     if (task.kind === 'approach') this.startApproach(task);
+    if (task.kind === 'relation') this.startRelation(task);
+    if (task.kind === 'superpose') this.startSuperpose(task);
     if (task.kind === 'choice' && task.key.id === 'EX-R6-ENDO' && task.key.atoms?.length === 2) {
       // look along the dienophile's C=C (its two substituents lie along it): the diene's middle and its bridge then
       // show on either side, and the substituents lean over one of them
@@ -339,6 +381,13 @@ export class ExerciseController {
       run.chosen = [];
       return this.refresh();
     }
+    if (name === 'clear' && task.kind === 'swap' && !this.animation) {
+      this.positions = this.base.slice();
+      this.swaps = 0;
+      run.picked = [];
+      this.marksFor();
+      return this.refresh();
+    }
     if ((name === 'clear' || name === 'undo') && task.kind === 'arrows' && run.outcome === 'open') {
       if (name === 'clear') run.drawn = [];
       else run.drawn.pop();
@@ -363,6 +412,13 @@ export class ExerciseController {
       return this.answer(axeq(this.positions, ring, atom, substituent, answer, tolerance));
     }
     if (task.kind === 'approach' && name === 'check') return this.answer(this.measureApproach(task));
+    if (task.kind === 'both' && /^[RS],[RS]$/.test(name)) return this.answer(cip(name, task.key.answer));
+    if (task.kind === 'relation' && task.key.options.includes(name)) return this.answer(choice(name, task.key.answer));
+    if (task.kind === 'swap' && name === 'check') {
+      return this.answer(cip(configuration(this.positions, task.key.centre, task.key.priorities), task.key.answer));
+    }
+    if (task.kind === 'superpose' && name === 'check') return this.answer(this.measureSuperpose(task));
+    if (task.kind === 'superpose' && name === 'impossible') return this.answer(choice('impossible', task.key.answer));
     if (task.kind === 'order' && name in task.key.items && !run.chosen.includes(name)) {
       run.chosen.push(name);
       this.setThrough(task.key.items[name]);
@@ -416,6 +472,10 @@ export class ExerciseController {
         this.setThrough(nearest);
       }
       if (task.kind === 'chair') this.setThrough(this.total - 1);
+      if (task.kind === 'swap' && configuration(this.positions, task.key.centre, task.key.priorities) !== task.key.answer) {
+        this.swapGroups(task, 0, 1);
+      }
+      if (task.kind === 'superpose' && task.key.answer === 'superimposable') this.spinToTarget(task);
     }
     if (outcome !== 'open' && task.key.then === 'play') {
       if (task.kind === 'twist') this.solveTwist();
@@ -459,6 +519,20 @@ export class ExerciseController {
     } else if (run.outcome === 'open') {
       if (task.kind === 'label') buttons.push({ name: 'R', label: 'R' }, { name: 'S', label: 'S' });
       else if (task.kind === 'ez') buttons.push({ name: 'E', label: 'E' }, { name: 'Z', label: 'Z' });
+      else if (task.kind === 'both') {
+        const names = task.key.centres.map((row) => this.atomName(row));
+        buttons.push(...['R,R', 'R,S', 'S,R', 'S,S'].map((pair) => {
+          const [a, b] = pair.split(',');
+          return { name: pair, label: `${names[0]} ${a} · ${names[1]} ${b}` };
+        }));
+      } else if (task.kind === 'relation') {
+        buttons.push(...(task.key.options as string[]).map((option) => ({ name: option, label: option[0].toUpperCase() + option.slice(1) })));
+      } else if (task.kind === 'superpose') {
+        buttons.push({ name: 'check', label: 'Check' }, { name: 'impossible', label: 'Cannot be done' });
+      } else if (task.kind === 'swap') {
+        buttons.push({ name: 'check', label: 'Check' });
+        if (this.swaps) buttons.push({ name: 'clear', label: 'Start again' });
+      }
       else if (task.kind === 'choice') buttons.push(...task.key.options.map((option) => ({ name: String(option), label: String(option) })));
       else if (task.kind === 'order') {
         buttons.push(...Object.keys(task.key.items).map((item) => {
@@ -511,6 +585,144 @@ export class ExerciseController {
     this.twist = degrees;
     turn(this.base, task.key.turn.axis, task.key.turn.atoms, task.key.turn.start + this.twist, this.positions);
     this.panel.setDial(0.5 + shortest(0, this.twist) / 360);
+  }
+
+  /** The name a student reads for atom `row`: its element and map number. */
+  private atomName(row: number): string {
+    const atom = this.scene.lesson.manifest.atoms[row];
+    return atom.element === 'H' ? 'H' : `${atom.element}${atom.map}`;
+  }
+
+  /** Show the step a task is set on, when it is not the one shown (each isomer of a stereochemistry exercise). */
+  private showStep(task: Task): void {
+    if (ALONG.has(task.kind)) return;
+    const { lesson, views } = this.scene;
+    const index = lesson.steps.findIndex((step) => step.manifest.id === task.key.step);
+    const other = task.kind === 'relation' && task.key.other !== task.key.step
+      ? lesson.steps.findIndex((step) => step.manifest.id === task.key.other) : -1;
+    views.forEach((view, k) => (view.atoms.group.visible = k === index || k === other));
+    if (other >= 0) views[other].atoms.update(lesson.steps[other].positions, 0);
+    if (index === this.step || index < 0) return;
+    this.step = index;
+    const step = lesson.steps[index];
+    this.frame = 0;
+    this.base = step.positions.slice(0, step.atoms * 3);
+  }
+
+  /** Take away the second molecule, and put the first back where the spin turns it. */
+  private dropSecond(): void {
+    if (!this.second) return;
+    const { view, parent } = this.second;
+    parent.remove(view.group);
+    view.group.traverse((item) => {
+      const mesh = item as Mesh;
+      mesh.geometry?.dispose();
+      (mesh.material as MeshBasicMaterial | undefined)?.dispose();
+    });
+    this.second = null;
+    this.scene.spin.position.set(0, 0, 0);
+  }
+
+  /** A molecule of step `index` with `positions`, drawn under `parent`. */
+  private addSecond(index: number, positions: Float32Array, parent: Object3D): MoleculeView {
+    const view = new MoleculeView(this.scene.lesson.steps[index], this.scene.lesson.elements);
+    view.update(positions, 0);
+    parent.add(view.group);
+    this.second = { view, positions, parent };
+    return view;
+  }
+
+  /** A relation task: the two isomers where the lesson lays them out, or a meso isomer and its mirror image beside it,
+   * reflected in a plane past its farthest atom; turned together about their middle. */
+  private startRelation(task: Extract<Task, { kind: 'relation' }>): void {
+    const { lesson, molecule } = this.scene;
+    const rows = lesson.elements.map((_, row) => row);
+    let points = rows.map((row) => this.local(row));
+    if (task.key.mirror) {
+      const mirror = Math.max(...points.map((point) => point.x)) + MIRROR_GAP;
+      const image = this.positions.slice();
+      for (let i = 0; i < rows.length; i++) image[3 * i] = 2 * mirror - image[3 * i];
+      this.addSecond(this.step, image, molecule);
+      points = points.concat(rows.map((row) => new Vector3().fromArray(image, 3 * row)));
+    } else {
+      const other = lesson.steps.find((step) => step.manifest.id === task.key.other)!;
+      points = points.concat(rows.map((row) => new Vector3().fromArray(other.positions, 3 * row)));
+    }
+    const middle = points.reduce((sum, point) => sum.add(point), new Vector3()).multiplyScalar(1 / points.length);
+    molecule.position.copy(middle.applyQuaternion(molecule.quaternion).negate());
+  }
+
+  /** A superimposition task: the first isomer on the left, turned by the student about its middle; the target on the
+   * right, held still: the other isomer, centred and turned by the key's turn from where the first starts. */
+  private startSuperpose(task: Extract<Task, { kind: 'superpose' }>): void {
+    const { lesson, holder, spin, molecule } = this.scene;
+    const n = lesson.elements.length;
+    const centre = (p: ArrayLike<number>) => {
+      const sum = new Vector3();
+      for (let i = 0; i < n; i++) sum.add(new Vector3(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
+      return sum.multiplyScalar(1 / n);
+    };
+    const reach = (p: ArrayLike<number>, middle: Vector3) => Math.max(...Array.from({ length: n },
+      (_, i) => new Vector3(p[3 * i], p[3 * i + 1], p[3 * i + 2]).distanceTo(middle)));
+    const own = centre(this.positions);
+    molecule.position.copy(own.clone().applyQuaternion(molecule.quaternion).negate());
+    const index = lesson.steps.findIndex((step) => step.manifest.id === task.key.other);
+    const other = lesson.steps[index].positions.slice(0, n * 3);
+    const theirs = centre(other);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) other[3 * i + j] -= theirs.getComponent(j);
+    const apart = reach(this.positions, own) + reach(other, new Vector3()) + APART;
+    holder.updateWorldMatrix(true, false);
+    const toHolder = holder.getWorldQuaternion(new Quaternion()).invert();
+    const right = new Vector3(1, 0, 0).applyQuaternion(this.cameraTurn()).applyQuaternion(toHolder);
+    spin.position.copy(right.clone().multiplyScalar(-apart / 2));
+    const target = this.addSecond(index, other, holder);
+    target.group.position.copy(right.multiplyScalar(apart / 2));
+    const [x, y, z, w] = task.key.turn;
+    target.group.quaternion.copy(toHolder.multiply(molecule.getWorldQuaternion(new Quaternion())).multiply(new Quaternion(x, y, z, w)));
+  }
+
+  /** The superimposition as it stands: every atom of the first and of the target, in the world, in Å. */
+  private measureSuperpose(task: Extract<Task, { kind: 'superpose' }>): Verdict {
+    const second = this.second!;
+    const size = this.scene.holder.getWorldScale(new Vector3()).x;
+    second.view.group.updateWorldMatrix(true, false);
+    const n = this.scene.lesson.elements.length;
+    const mine: number[] = [];
+    const theirs: number[] = [];
+    for (let i = 0; i < n; i++) {
+      mine.push(...this.world(i).multiplyScalar(1 / size).toArray());
+      theirs.push(...second.view.group.localToWorld(new Vector3().fromArray(second.positions, 3 * i)).multiplyScalar(1 / size).toArray());
+    }
+    return rmsd(mine, theirs, task.key.tolerance);
+  }
+
+  /** Turn the first molecule onto the target: its turn from the start is then the key's turn. */
+  private spinToTarget(task: Extract<Task, { kind: 'superpose' }>): void {
+    const { spin, molecule } = this.scene;
+    const [x, y, z, w] = task.key.turn;
+    const to = molecule.quaternion.clone().multiply(new Quaternion(x, y, z, w)).multiply(molecule.quaternion.clone().invert());
+    this.animation = { kind: 'spin', from: spin.quaternion.clone(), to, t: 0 };
+  }
+
+  /** Swap groups `a` and `b` of a swap task (by priority): both turn half a turn about the line through the centre
+   * that bisects their bonds, as the compiler checked. */
+  private swapGroups(task: Extract<Task, { kind: 'swap' }>, a: number, b: number): void {
+    const { centre, groups } = task.key;
+    const [u, v] = [groups[a][0], groups[b][0]].map((row) => this.local(row).sub(this.local(centre)).normalize());
+    this.animation = { kind: 'swap', groups: [...groups[a], ...groups[b]], centre, axis: u.add(v).normalize(),
+      from: this.positions.slice(), t: 0 };
+    this.swaps++;
+  }
+
+  /** A swap animation's groups, `degrees` of the way round. */
+  private turnGroups(animation: Extract<Animation, { kind: 'swap' }>, degrees: number): void {
+    const origin = new Vector3().fromArray(animation.from, 3 * animation.centre);
+    const point = new Vector3();
+    this.positions.set(animation.from);
+    for (const row of animation.groups) {
+      point.fromArray(animation.from, 3 * row).sub(origin).applyAxisAngle(animation.axis, (degrees * Math.PI) / 180).add(origin);
+      point.toArray(this.positions, 3 * row);
+    }
   }
 
   /** Show the frame `through` frames into the lesson (counting every step's frames in turn): its step's atoms, at
@@ -619,7 +831,9 @@ export class ExerciseController {
           : task.kind === 'arrows' ? middle([...new Set(task.key.sets[0].flat().flatMap((site) => site.slice(1) as number[]))])
             : task.kind === 'ez' ? middle(task.key.atoms)
               : task.kind === 'rank' || task.kind === 'orient' || task.kind === 'label' || task.kind === 'approach'
-                ? this.local(task.key.centre) : new Vector3();
+                || task.kind === 'swap' ? this.local(task.key.centre)
+                : task.kind === 'both' ? middle(task.key.centres)
+                  : middle(this.scene.lesson.elements.map((_, row) => row)); // a pair: see startRelation, startSuperpose
     this.scene.molecule.position.copy(local.applyQuaternion(this.scene.molecule.quaternion).negate());
   }
 
@@ -753,7 +967,18 @@ export class ExerciseController {
           new MeshBasicMaterial({ color: ARROW, transparent: true, opacity: 0.45, depthWrite: false }));
         this.marks.add(this.guide);
       }
-    } else if (task.kind === 'profile' || task.kind === 'order') {
+    } else if (task.kind === 'both') {
+      task.key.centres.forEach((row, k) => {
+        halo(row);
+        tag(row, run.outcome === 'open' ? this.atomName(row) : task.key.answer.split(',')[k], 0.42);
+      });
+    } else if (task.kind === 'swap') {
+      halo(task.key.centre);
+      const picked = run.picked[0];
+      if (picked !== undefined) halo(task.key.groups[picked][0]);
+      if (run.hints >= 2 || run.outcome !== 'open') task.key.priorities.forEach((row, k) => tag(row, String(k + 1), 0.46));
+      if (run.outcome !== 'open') tag(task.key.centre, task.key.answer, 0.62).center.set(1.15, -0.15);
+    } else if (task.kind === 'profile' || task.kind === 'order' || task.kind === 'relation' || task.kind === 'superpose') {
       // nothing to mark: the structure itself is the answer
     } else if (task.kind === 'arrows') {
       if (run.pending?.[0] === 'lp') halo(run.pending[1]);

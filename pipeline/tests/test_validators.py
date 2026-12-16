@@ -35,6 +35,8 @@ def _verdict(case: dict) -> validators.Verdict:
     if case["validator"] == "VAL-APPROACH":
         return validators.approach(given["positions"], given["nucleophile"], given["centre"], given["reference"],
                                    given["low"], given["high"], given.get("plane"), given.get("normal"))
+    if case["validator"] == "VAL-RMSD":
+        return validators.rmsd(given["answer"], given["key"], given["tolerance"])
     if case["validator"] == "VAL-AXEQ":
         return validators.axeq(given["positions"], given["ring"], given["atom"], given["substituent"], given["answer"],
                                given["tolerance"])
@@ -53,6 +55,12 @@ def test_turn_gives_the_golden_positions(case):
     given = case["input"]
     turned = validators.turn(given["positions"], given["axis"], given["atoms"], given["degrees"])
     assert np.abs(turned - np.array(case["expected"]["positions"], float)).max() <= 1e-6
+
+
+@pytest.mark.parametrize("case", [c for c in VECTORS if c.get("function") == "configuration"], ids=lambda c: c["name"])
+def test_configuration_gives_the_golden_label(case):
+    given = case["input"]
+    assert validators.configuration(given["positions"], given["centre"], given["priorities"]) == case["expected"]["label"]
 
 
 def test_a_turn_changes_the_dihedral_about_its_axis_by_as_much():

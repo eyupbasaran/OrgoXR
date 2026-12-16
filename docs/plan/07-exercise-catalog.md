@@ -6,11 +6,15 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** 27 types (20 of the 30 core types and 7 stretch types), with VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RANK, VAL-PROFILE and VAL-ARROW.
+**Built (14 Dec 2026):** 32 types (24 of the 30 core types and 8 stretch types), with VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
 
 | Types | On |
 |---|---|
-| EX-S01, EX-S02, EX-S03 | The eight stereochemistry lessons with a stereocentre |
+| EX-S01, EX-S02, EX-S03, EX-S05 | The eight stereochemistry lessons with a stereocentre |
+| EX-S04 | The three with two stereocentres (2,3-dibromobutane, tartaric acid, 1,2-dimethylcyclohexane) |
+| EX-S06 | All nine stereochemistry lessons |
+| EX-S07 | The five with one stereocentre |
+| EX-S09 | But-2-ene |
 | EX-C01, EX-C02, EX-C03, EX-C07 | Butane |
 | EX-C05, EX-C06 | The chair flip of methylcyclohexane |
 | EX-R1-APPROACH, EX-R1-PRODUCT, EX-R1-PROFILE | SN2 |
@@ -24,7 +28,7 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 | EX-R1-ARROWS, EX-R2-ARROWS, EX-R3-ARROWS, EX-R5-ARROWS, EX-R6-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS | SN2, SN1 (the ionization), E2, hydroboration, Diels–Alder, the epoxide opened under base, cyanide addition |
 
 Not built, of the core 30:
-- **EX-S04 to EX-S08 and EX-C04** need a second molecule on screen, a drawing to match, or a structure the student edits; they come next.
+- **EX-S08 and EX-C04** match the 3D model to a drawing (wedge-dash, Newman) with VAL-POSE; they need the drawing on the exercise panel.
 - **EX-R2-PROFILE.** The SN1 lesson's energies come from relaxed scans, labelled qualitative, and their highest point lies on water's capture of the cation (20.3 kcal/mol), not on the ionization (19.1). Marking the rate-determining step on that profile would teach the wrong step. It waits for the instructor (reaction catalog §4, question 15).
 - **EX-R4-APPROACH, EX-R4-PRODUCT.** There is no bromine lesson: GFN2-xTB does not form the bromonium (reaction catalog §4, question 13).
 - **EX-R5-SYN.** The hydroboration lessons stop before the oxidation (question 6).
@@ -53,6 +57,12 @@ Not built, of the core 30:
 - **EX-R6-ENDO** looks along the dienophile's C=C: the diene's middle and its bridge show on either side, and the anhydride leans over one of them. The key is read from the TS: endo when the substituents lie on the side of the diene's middle C–C bond.
 - **EX-R2-FACES** asks what water's attack on each face of the flat tert-butyl cation gives: the same product, since the carbon is no stereocentre.
 - **EX-R3-PRODUCT** now uses VAL-EZ, as this catalog had it.
+- **Stereochemistry exercises after the per-isomer ones** run one type at a time over every isomer, or pair:
+  - **EX-S04**: four buttons, R or S for each of the two centres, which are tagged with their names. The meso isomer is told it is meso.
+  - **EX-S07**: pick one atom bonded to the centre, then another; both groups turn half a turn about the line that bisects their bonds, so they trade places, and the check reads the label from the structure as it now is. Any one swap turns R into S (the compiler checks every pair); two swaps turn it back.
+  - **EX-S05**: the left isomer, turned by the student, against a target held still on the right. First a copy of the same isomer, turned 120° about (1, 1, 1): it superimposes (RMSD 0.5 Å or less, each molecule centred on its own middle). Then its enantiomer, turned the same way: the student must say it cannot be done; the closest a proper rotation brings them (1.3 to 1.9 Å in these lessons) is told afterwards.
+  - **EX-S06**: each pair of isomers where the lesson lays them out, then each meso isomer beside its own mirror image (identical). The answers are the lesson's own relations.
+  - **EX-S09**: E or Z, for each isomer of but-2-ene.
 - Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
 
 ## 1. Templates (proposal §2.1)

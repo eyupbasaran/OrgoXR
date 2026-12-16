@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB",
     "solvent": null,
-    "definition_sha256": "669dc600834f7cdc8c23388bdaaf57a7951eb91c4841fa6a7bf44fbf57b5d246",
+    "definition_sha256": "b2cb19c69048df4a080b64cb58b05b2b57f9672bad263ee95583a62b0dac2dcd",
     "qualitative_energies": true
   },
   "binary": {
@@ -396,6 +396,91 @@
       "centre": 2,
       "priorities": [5, 1, 3, 10],
       "answer": "S"
+    },
+    {
+      "id": "EX-S04",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centres": [1, 2],
+      "priorities": [[4, 2, 0, 9], [5, 1, 3, 10]],
+      "answer": "R,R"
+    },
+    {
+      "id": "EX-S04",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centres": [1, 2],
+      "priorities": [[4, 2, 0, 9], [5, 1, 3, 10]],
+      "answer": "S,S"
+    },
+    {
+      "id": "EX-S04",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s3",
+      "centres": [1, 2],
+      "priorities": [[4, 2, 0, 9], [5, 1, 3, 10]],
+      "answer": "R,S"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s1",
+      "answer": "superimposable"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s2",
+      "answer": "impossible",
+      "closest": 1.93
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "other": "s2",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "enantiomers"
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "other": "s3",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "diastereomers"
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s2",
+      "other": "s3",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "diastereomers"
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s3",
+      "other": "s3",
+      "mirror": true,
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "identical"
     }
   ]
 }

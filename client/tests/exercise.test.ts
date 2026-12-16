@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, record } from '../src/exercise/log';
 import { ATTEMPTS, Run, arrowError, energiesOf, exercisesOf, frameOf, type Task } from '../src/exercise/session';
-import { approach, arrow, axeq, dihedral, off, profile, turn, type Move } from '../src/exercise/validators';
+import {
+  approach, arrow, axeq, configuration, dihedral, off, profile, rmsd, turn, type Move,
+} from '../src/exercise/validators';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -16,12 +18,21 @@ function fixture(name: string): Lesson {
 }
 
 describe('exercises of a lesson', () => {
-  it('gives each isomer an exercise: orient, rank, then label, for every stereocentre', () => {
+  it('gives each isomer an exercise: orient, rank, then label, for every stereocentre; then one per stereo type', () => {
     const found = exercisesOf(fixture('s6-dibromobutane'));
-    expect(found.map((exercise) => exercise.step)).toEqual(['s1', 's2', 's3']);
-    for (const exercise of found) {
+    expect(found.map((exercise) => exercise.step)).toEqual(['s1', 's2', 's3', 's1', 's1', 's1']);
+    for (const exercise of found.slice(0, 3)) {
       expect(exercise.tasks.map((task) => task.kind)).toEqual(['orient', 'rank', 'label', 'orient', 'rank', 'label']);
     }
+    expect(found.slice(3).map((exercise) => exercise.tasks.map((task) => `${task.key.id} ${task.kind} ${task.key.step}`))).toEqual([
+      ['EX-S04 both s1', 'EX-S04 both s2', 'EX-S04 both s3'],
+      ['EX-S05 superpose s1', 'EX-S05 superpose s1'],
+      ['EX-S06 relation s1', 'EX-S06 relation s1', 'EX-S06 relation s2', 'EX-S06 relation s3'],
+    ]);
+    expect(exercisesOf(fixture('s1-bromobutane')).map((exercise) => exercise.tasks[0].kind))
+      .toEqual(['orient', 'orient', 'swap', 'superpose', 'relation']);
+    expect(exercisesOf(fixture('s9-butene')).map((exercise) => exercise.tasks.map((task) => task.kind)))
+      .toEqual([['ez', 'ez'], ['relation']]);
   });
 
   it('gives a reaction lesson one exercise per key, and a lesson without keys none', () => {
@@ -190,6 +201,63 @@ describe('tasks along the lesson', () => {
     const levels = key.answer.map((item) => energy[key.items[item]]);
     expect([...levels].sort((a, b) => a - b)).toEqual(levels);
     expect(new Run({ step: 's1', tasks: [taskOf(lesson, 'order')] }, lesson).words.passed).toContain('anti 0.0 < gauche 0.6 < syn 4.9');
+  });
+});
+
+describe('stereochemistry types', () => {
+  it('labels both centres of each isomer, the meso one R,S', () => {
+    const lesson = fixture('s6-dibromobutane');
+    const both = exercisesOf(lesson).flatMap((exercise) => exercise.tasks).filter((task) => task.kind === 'both');
+    expect(both.map((task) => task.key.answer)).toEqual(['R,R', 'S,S', 'R,S']);
+    expect(new Run({ step: 's3', tasks: [both[2]] }, lesson).words.passed).toContain('meso');
+    for (const task of both) {
+      if (task.kind !== 'both') continue;
+      const step = lesson.steps.find((s) => s.manifest.id === task.key.step)!;
+      const labels = task.key.centres.map((centre, k) => configuration(step.positions, centre, task.key.priorities[k]));
+      expect(labels.join(',')).toBe(task.key.answer);
+    }
+  });
+
+  it('swaps two groups to turn the centre over, as the compiler checked', () => {
+    const lesson = fixture('s1-bromobutane');
+    const { key } = taskOf(lesson, 'swap');
+    const step = lesson.steps.find((s) => s.manifest.id === key.step)!;
+    const before = configuration(step.positions, key.centre, key.priorities);
+    expect(before).not.toBe(key.answer);
+    // half a turn about the line bisecting the two bonds, as the controller turns them
+    const p = Array.from(step.positions);
+    const at = (row: number) => [p[3 * row], p[3 * row + 1], p[3 * row + 2]];
+    const c = at(key.centre);
+    const unit = (v: number[]) => v.map((x) => x / Math.hypot(...v));
+    const [u, v] = [key.groups[2][0], key.groups[3][0]].map((row) => unit(at(row).map((x, j) => x - c[j])));
+    const axis = unit(u.map((x, j) => x + v[j]));
+    for (const row of [...key.groups[2], ...key.groups[3]]) { // 180° about axis: 2(r·a)a − r
+      const r = at(row).map((x, j) => x - c[j]);
+      const along = r.reduce((sum, x, j) => sum + x * axis[j], 0);
+      r.forEach((x, j) => (p[3 * row + j] = 2 * along * axis[j] - x + c[j]));
+    }
+    expect(configuration(p, key.centre, key.priorities)).toBe(key.answer);
+  });
+
+  it('superimposes a turned copy exactly, and never the enantiomer', () => {
+    const lesson = fixture('s3-alanine');
+    const [copy, mirror] = exercisesOf(lesson).flatMap((exercise) => exercise.tasks).filter((task) => task.kind === 'superpose');
+    if (copy.kind !== 'superpose' || mirror.kind !== 'superpose') throw new Error('expected superimposition tasks');
+    expect([copy.key.answer, mirror.key.answer]).toEqual(['superimposable', 'impossible']);
+    const first = lesson.steps[0].positions;
+    const other = lesson.steps[1].positions;
+    expect(rmsd(first, first, copy.key.tolerance).passed).toBe(true);
+    expect(rmsd(first, other, mirror.key.tolerance).passed).toBe(false);
+    expect(mirror.key.closest!).toBeGreaterThan(mirror.key.tolerance);
+  });
+
+  it('relates each pair, and a meso isomer to its own mirror image', () => {
+    const lesson = fixture('s7-tartaric-acid');
+    const pairs = exercisesOf(lesson).flatMap((exercise) => exercise.tasks).filter((task) => task.kind === 'relation');
+    expect(pairs.map((task) => `${task.key.step}-${(task.key as { other: string }).other} ${task.key.answer}`))
+      .toEqual(['s1-s2 enantiomers', 's1-s3 diastereomers', 's2-s3 diastereomers', 's3-s3 identical']);
+    const relations = lesson.manifest.stereo!.relations.map((relation) => relation.relation);
+    expect(pairs.slice(0, 3).map((task) => task.key.answer)).toEqual(relations);
   });
 });
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.spatial.transform import Rotation
 
 from orgoxr import definitions, exercises, package, structures, validators
 
@@ -28,7 +29,7 @@ def test_every_lesson_that_lists_a_built_type_has_keys():
                               "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r7a-epoxide-base",
                               "r7b-epoxide-acid", "r8-cyanohydrin", "s1-bromobutane", "s2-butanol", "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
-                              "s8-dimethylcyclohexane"]
+                              "s8-dimethylcyclohexane", "s9-butene"]
 
 
 @pytest.mark.parametrize("name", WITH_EXERCISES)
@@ -37,7 +38,7 @@ def test_the_committed_keys_are_the_ones_the_compiler_works_out(name):
     assert stored.manifest["exercises"] == exercises.keys(defn, stored.arrays, maps, stored.manifest["steps"])
 
 
-@pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith("s")])
+@pytest.mark.parametrize("name", [n for n in WITH_EXERCISES if n.startswith("s") and n != "s9-butene"])  # no centre
 def test_the_priorities_give_each_label_and_the_lowest_one_points_away(name):
     _, stored, _ = _lesson(name)
     elements = [atom["element"] for atom in stored.manifest["atoms"]]
@@ -79,7 +80,8 @@ def test_the_anti_exercise_starts_gauche_and_the_first_frame_passes(name):
 def test_only_listed_types_get_keys(tmp_path):
     source = (REACTIONS / "s1-bromobutane.yaml").read_text(encoding="utf-8")
     only = tmp_path / "s1.yaml"
-    only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S03, EX-S05, EX-S06]", "exercises: [EX-S01]"), encoding="utf-8")
+    only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S03, EX-S07, EX-S05, EX-S06]", "exercises: [EX-S01]"),
+                    encoding="utf-8")
     defn = definitions.load(only)
     stored = package.read(FIXTURES / "s1-bromobutane")
     found = exercises.keys(defn, stored.arrays, [atom["map"] for atom in stored.manifest["atoms"]], stored.manifest["steps"])
@@ -198,3 +200,57 @@ def test_the_approach_window_holds_on_the_steps_own_path():
 def test_both_faces_of_the_tert_butyl_cation_give_one_product():
     _, stored, _ = _lesson("r2-sn1")
     assert _key(stored, "EX-R2-FACES")["answer"] == "The same product"
+
+
+@pytest.mark.parametrize("name", ["s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane"])
+def test_both_labels_are_the_ones_the_structure_gives(name):
+    _, stored, _ = _lesson(name)
+    keys = [key for key in stored.manifest["exercises"] if key["id"] == "EX-S04"]
+    assert len(keys) == 3
+    for key in keys:
+        positions = stored.arrays[key["step"]]["positions"][0].astype(float)
+        labels = [validators.configuration(positions, c, ranked) for c, ranked in zip(key["centres"], key["priorities"])]
+        assert ",".join(labels) == key["answer"]
+
+
+@pytest.mark.parametrize("name", ["s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid", "s5-glyceraldehyde"])
+def test_any_one_swap_gives_the_answer_and_two_give_it_back(name):
+    _, stored, _ = _lesson(name)
+    for key in (k for k in stored.manifest["exercises"] if k["id"] == "EX-S07"):
+        positions = stored.arrays[key["step"]]["positions"][0].astype(float)
+        groups, centre = key["groups"], key["centre"]
+        assert sorted(sum(groups, [])) == sorted(set(sum(groups, [])))  # no atom in two groups
+        for a in range(4):
+            for b in range(a + 1, 4):
+                once = exercises._swap(positions, centre, groups[a], groups[b])
+                assert validators.configuration(once, centre, key["priorities"]) == key["answer"]
+                assert np.abs(np.linalg.norm(once - once[centre], axis=1)
+                              - np.linalg.norm(positions - positions[centre], axis=1)).max() < 1e-9
+        twice = exercises._swap(exercises._swap(positions, centre, groups[0], groups[1]), centre, groups[2], groups[3])
+        assert validators.configuration(twice, centre, key["priorities"]) != key["answer"]
+
+
+def test_a_turned_copy_superimposes_and_the_enantiomer_does_not():
+    _, stored, _ = _lesson("s1-bromobutane")
+    copy, mirror = [key for key in stored.manifest["exercises"] if key["id"] == "EX-S05"]
+    first = stored.arrays[copy["step"]]["positions"][0].astype(float)
+    x, y, z, w = copy["turn"]
+    turned = first @ np.array(Rotation.from_quat([x, y, z, w]).as_matrix()).T + 3.0
+    assert validators.rmsd(turned, turned, 0.5).passed
+    assert not validators.rmsd(first, turned, 0.5).passed  # it must be turned back
+    other = stored.arrays[mirror["other"]]["positions"][0].astype(float)
+    assert exercises._kabsch(first, turned) < 1e-6
+    assert exercises._kabsch(first, other) == pytest.approx(mirror["closest"], abs=0.005) and mirror["closest"] > 0.5
+
+
+@pytest.mark.parametrize("name", ["s1-bromobutane", "s6-dibromobutane", "s9-butene"])
+def test_the_relations_are_the_lessons_own(name):
+    _, stored, _ = _lesson(name)
+    keys = [key for key in stored.manifest["exercises"] if key["id"] == "EX-S06"]
+    steps = {step["id"]: step["from"] for step in stored.manifest["steps"]}
+    told = {tuple(r["between"]): r["relation"] for r in stored.manifest["stereo"]["relations"]}
+    for key in keys:
+        if key.get("mirror"):
+            assert key["answer"] == "identical" and not stored.manifest["stereo"]["chiral"][steps[key["step"]]]
+        else:
+            assert told[(steps[key["step"]], steps[key["other"]])] == key["answer"]

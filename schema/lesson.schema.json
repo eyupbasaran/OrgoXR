@@ -285,9 +285,19 @@
             "validator": { "const": "VAL-CIP" },
             "centre": { "$ref": "#/$defs/index" },
             "priorities": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4, "description": "The centre's neighbours, highest CIP priority first" },
-            "answer": { "enum": ["R", "S"] }
+            "answer": { "enum": ["R", "S"] },
+            "groups": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/index" } }, "description": "EX-S07: each neighbour's group, by priority, its atom bonded to the centre first; the student swaps two to make the answer" }
           },
           "required": ["centre", "priorities", "answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-CIP" },
+            "centres": { "$ref": "#/$defs/pair", "description": "EX-S04: two stereocentres, labelled together" },
+            "priorities": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4 } },
+            "answer": { "type": "string", "pattern": "^[RS],[RS]$", "description": "The two labels, in the order of the centres" }
+          },
+          "required": ["centres", "priorities", "answer"]
         },
         {
           "properties": {
@@ -337,9 +347,22 @@
             "options": { "type": "array", "minItems": 2, "items": { "type": ["string", "integer"] }, "description": "Words, or atom rows to pick among" },
             "answer": { "type": ["string", "integer"] },
             "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" } },
-            "condition": { "enum": ["acid", "base"] }
+            "condition": { "enum": ["acid", "base"] },
+            "other": { "type": "string", "description": "EX-S06: the step shown beside this one" },
+            "mirror": { "type": "boolean", "description": "EX-S06: the other is shown as the mirror image of this step's isomer" }
           },
           "required": ["options", "answer"]
+        },
+        {
+          "properties": {
+            "validator": { "const": "VAL-RMSD" },
+            "other": { "type": "string", "description": "The step whose isomer is the target, shown beside, turned by `turn`" },
+            "turn": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "A quaternion (x, y, z, w), in the molecule's frame" },
+            "tolerance": { "type": "number", "exclusiveMinimum": 0, "description": "Å" },
+            "answer": { "enum": ["superimposable", "impossible"] },
+            "closest": { "type": "number", "description": "Å: the least RMSD a proper rotation reaches, when they cannot superimpose" }
+          },
+          "required": ["other", "turn", "tolerance", "answer"]
         },
         {
           "properties": {
