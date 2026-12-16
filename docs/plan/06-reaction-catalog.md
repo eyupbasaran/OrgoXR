@@ -80,6 +80,19 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
 - **Teaching points.** The bridged bromonium ion; anti addition; stereospecificity.
 - **Exercises.** EX-R4-APPROACH, EX-R4-PRODUCT (stretch: EX-R4-ARROWS).
 - **For the instructor.** Which arrow convention do you use for bromonium formation (two or three arrows)?
+- **Tried (W6), not built.** `content/reactions/r4-br2-addition.yaml` (one Br₂, implicit CH₂Cl₂, three arrows for step 1) validates, but at GFN2-xTB the textbook bromonium does not appear.
+  - Br₂ lies side-on over the double bond, both Br atoms about 4 Å from the carbons.
+  - Pushing Br₂ onto the double bond, both C–Br shortened together, climbs about 22 kcal/mol. Near 2.5 Å the Br–Br bond snaps, which gives the bromonium and bromide 24–25 kcal/mol above the complex. The saddle search from there finds no saddle: no imaginary mode.
+  - Released, the bridged bromonium opens to a β-bromo carbocation, with Br on one carbon. With the bromide nearby it collapses to the dibromide from the same face (syn, the cis product). With the bromide placed on the far face, behind C1, it stays apart.
+  - The fallback planned above, stretching Br–Br from the complex, climbs to +33 kcal/mol at 4 Å. It then jumps to a loose Br over the double bond (C–Br 2.6–2.7 Å) at +26 kcal/mol and never reaches a bromonium.
+  - The force fields cannot embed the bromonium either: MMFF and UFF put both C–Br at 1.02 Å.
+  - In this low-polarity solvent the method does not separate the charges, which is the expected issue above.
+  - A second Br₂, with Br₃⁻ as the leaving group, was tried as well. The end-on complex forms: Br6 2.96 Å over the double bond, the second Br₂ halogen-bonded in line (Br7···Br8 3.57 Å). But as Br6 comes within 2.8 Å of the carbons, GFN2-xTB's SCF stops converging. It fails with small steps, with 1000 cycles and with 1500 K electronic temperature alike. (RDKit cannot write Br₃⁻ as a bonded ion either.)
+  - **DFT probe (3 Dec).** B3LYP/def2-SVP with C-PCM (CH₂Cl₂), without dispersion, one thread. Two optimizations started from the GFN2 bromonium:
+    - With the bromide above Br6, where step 1 would end, the bromonium stays bridged and symmetric (both C–Br 2.13 Å), the bromide 3.5 Å from C1: a genuine bromonium–bromide ion pair, which GFN2-xTB cannot hold.
+    - With the bromide behind C1, where step 2 would start, the bridge opens towards a β-bromo carbocation (C1–Br 2.89 Å, C2–Br 2.04 Å), the bromide 3.86 Å away, 26 kcal/mol lower than the bridged pair above.
+    - Cost: about 1 min per DFT gradient and 1 hour per optimization on one thread, against seconds at GFN2-xTB.
+  - Two ways forward remain: a summary step for the bromonium formation, or DFT for this step. The summary step needs a design, and the bromide's attack cannot be computed from a free bromonium either, since that opens at this level. Question 13 asks the instructor.
 
 ### R5 — Hydroboration (–oxidation)
 - **Example.** 1-Methylcyclopentene + BH₃ → (2-methylcyclopentyl)borane, in THF. B adds to C2 and H to C1, syn. Oxidation with H₂O₂/NaOH then gives trans-2-methylcyclopentan-1-ol with retention.
@@ -204,3 +217,4 @@ Exercises: EX-S01 to EX-S08.
 10. Could you review the compiled paths and arrows for 45 minutes in W6 (30 Nov – 6 Dec)? Could you help us reach students for the study (W6–W7 announcement)?
 11. At GFN2-xTB the separated reactants of E2 and of Diels–Alder lie above the TS (by 1.5 and 8.2 kcal/mol), because the method overbinds the complexes and underestimates these barriers. Both lessons therefore start at the reactant complex, with no approach, and label their energies qualitative. Is that acceptable, or would you rather see the approach with a schematic energy profile, labelled as such?
 12. Carbonyl addition at GFN2-xTB: the addition of cyanide has no barrier and is about 60 kcal/mol too exothermic, and water cannot protonate the alkoxide (uphill, as the pKa values also say). The lesson shows both steps as qualitative scans. Would you rather see hydride from NaBH₄ (question 8), protonation by HCN as textbooks often draw it, or the energy profile hidden for this module?
+13. Bromine addition at GFN2-xTB: with one Br₂ in implicit CH₂Cl₂ the bromonium does not form. There is no TS; the bromonium and bromide lie about 24 kcal/mol above the Br₂ complex and collapse to the cis dibromide; and the free bromonium opens to a β-bromo carbocation. A second Br₂, Br₃⁻ leaving, does not converge at this level either. Would you accept the whole addition as a schematic lesson (summary steps: structures and arrows, no computed path)? Or should we compute it with DFT?
