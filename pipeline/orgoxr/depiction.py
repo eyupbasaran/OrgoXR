@@ -5,7 +5,10 @@ the bonds change. It is drawn from the union of the intermediates' bonds, with
 the reaction centre placed first. For a step with a collinear hint, the
 nucleophile sits on the left, the centre in the middle and the leaving group on
 the right; the centre's other substituents go one up and two down, the largest
-up, as in a textbook SN2 transition state. RDKit lays out the rest. Without a
+up, as in a textbook SN2 transition state. RDKit lays out the rest. An addition
+through a bridge (Br₂ on an alkene, the bromonium ion) has the double bond upright
+on the right of its molecule, the bridging atom beside it, and the atom that
+leaves and comes back where both its bonds can be drawn (`BRIDGE`). Without a
 hint, RDKit lays out everything, mirrored if needed so that the first arrow
 starts on the left.
 
@@ -32,6 +35,9 @@ from . import definitions, structures
 BOND = 1.5  # RDKit's bond length, in its own units
 SCALE = 30.0  # SVG units per RDKit unit, so a bond is 45 units long
 PADDING = 0.1  # fraction of the drawing left free around it
+# An addition through a bridge, in RDKit units: the double bond's two carbons (the one the second bond goes to first),
+# the bridging atom, the atom it lets go, which then bonds to the first carbon, and where a drawn hydrogen of each carbon goes
+BRIDGE = {"ends": ((0.0, 0.75), (0.0, -0.75)), "atom": (1.45, -0.45), "leaving": (1.75, 1.3), "hydrogens": ((0.15, 2.1), (0.15, -2.1))}
 UP_AND_DOWN = {1: [90.0], 2: [90.0, 270.0], 3: [90.0, 240.0, 300.0]}  # degrees for the centre's other substituents
 
 
@@ -106,6 +112,8 @@ def _drawn_atoms(defn: definitions.ReactionDefinition, numbered: dict[str, Chem.
 
 def _layout(defn: definitions.ReactionDefinition, drawn: frozenset[int], orders: dict) -> dict[int, tuple[float, float]]:
     """2D positions (RDKit units, y up) of the drawn atoms, by map number."""
+    if bridged := _bridge_layout(defn, drawn, orders):
+        return bridged
     union = {}
     for bonds in orders.values():
         for pair, order in bonds.items():
@@ -142,6 +150,44 @@ def _layout(defn: definitions.ReactionDefinition, drawn: frozenset[int], orders:
         if start > np.mean([x for x, _ in layout.values()]):
             layout = {n: (-x, y) for n, (x, y) in layout.items()}
     return layout
+
+
+def _bridge_layout(defn: definitions.ReactionDefinition, drawn: frozenset[int], orders: dict) -> dict[int, tuple[float, float]] | None:
+    """The layout of a lesson whose first step bridges a double bond (`structures.bridging`), with the atom that
+    leaves the bridging one; None for any other lesson. RDKit lays out the molecule of the double bond alone,
+    then the others take their places in `BRIDGE`."""
+    step = defn.steps[0]
+    mol = definitions.numbered(defn, step.source)
+    found = structures.bridging(mol, step.forming)
+    if not found or len(step.breaking) != 1 or found[0] not in (broken := next(iter(step.breaking))):
+        return None
+    atom, ends = found
+    (leaving,) = broken - {atom}
+    later = {n for other in defn.steps[1:] for pair in other.forming if leaving in pair for n in pair - {leaving}}
+    ends = tuple(sorted(ends, key=lambda n: (n not in later, n)))  # the carbon the leaving atom comes back to goes first
+    own = next(m for m in structures.fragments(mol) if ends[0] in m) & drawn
+    if drawn - own - {atom, leaving}:
+        return None
+    elements = structures.atom_maps(mol)
+    alone, index = Chem.RWMol(), {}
+    for number in sorted(own):
+        index[number] = alone.AddAtom(Chem.Atom(elements[number]))
+    for pair in sorted((p for p in orders[step.source] if p <= own), key=sorted):
+        i, j = sorted(pair)
+        alone.AddBond(index[i], index[j], Chem.BondType.SINGLE)
+    alone.UpdatePropertyCache(strict=False)
+    fixed = dict(zip(ends, BRIDGE["ends"]))
+    rdDepictor.Compute2DCoords(alone, coordMap={index[n]: Point2D(*xy) for n, xy in fixed.items()})
+    place = alone.GetConformer().GetAtomPosition
+    layout = {n: (place(index[n]).x, place(index[n]).y) for n in own}
+    rest = [x for n, (x, _) in layout.items() if n not in ends and elements[n] != "H"]
+    if rest and np.mean(rest) > 0:
+        layout = {n: (-x, y) for n, (x, y) in layout.items()}
+    for end, spot in zip(ends, BRIDGE["hydrogens"]):
+        hydrogens = [n for pair in orders[step.source] if end in pair for n in pair - {end} if elements[n] == "H"]
+        if len(hydrogens) == 1:
+            layout[hydrogens[0]] = spot
+    return {**layout, atom: BRIDGE["atom"], leaving: BRIDGE["leaving"]}
 
 
 def _branch(start: int, centre: int, union: dict) -> int:

@@ -38,7 +38,8 @@ export interface StepManifest {
   id: string;
   from: string;
   to: string;
-  kind: 'irc' | 'scan' | 'summary' | 'static'; // static: one stereoisomer, one frame
+  // summary: structures and arrows only, no computed path and no energies; static: one stereoisomer, one frame
+  kind: 'irc' | 'scan' | 'summary' | 'static';
   qualitative: boolean;
   ts_frame: number | null;
   frames: { count: number; [array: string]: BufferView | number };
@@ -117,7 +118,8 @@ export interface Step {
   frames: number;
   atoms: number;
   positions: Float32Array; // [frames, atoms, 3], Å
-  energy: Float32Array; // [frames], kcal/mol from the lesson's first frame
+  energy: Float32Array; // [frames], kcal/mol from the lesson's first frame; in a summary step, which has none, the level
+  // the step before ended on, only so that what is drawn along it has a height
   s: Float32Array; // [frames], reaction coordinate
   t: Float32Array; // [frames], seconds at 1× speed
   bondOrders: Float32Array; // [frames, bonds], Wiberg
@@ -132,8 +134,13 @@ export interface Lesson {
 
 const MAJOR = 'orgoxr.lesson/1.';
 
+/** Whether no path was computed for this step: its two structures and its arrows are shown, and what moves between
+ * them is drawn (ADR-10). Wherever the app names the method or an energy it must say so instead. */
+export const schematic = (step: StepManifest): boolean => step.kind === 'summary';
+
 export function decode(manifest: Manifest, buffer: ArrayBuffer): Lesson {
   if (!manifest.schema.startsWith(MAJOR)) throw new Error(`unsupported lesson schema ${manifest.schema}`);
+  let level = 0; // the last energy read
   const steps = manifest.steps.map((step) => {
     const read = (name: string): Float32Array => {
       const view = step.frames[name] as BufferView | undefined;
@@ -146,12 +153,14 @@ export function decode(manifest: Manifest, buffer: ArrayBuffer): Lesson {
       for (let i = 0; i < length; i++) out[i] = DataUtils.fromHalfFloat(halves[i]);
       return out;
     };
+    const energy = schematic(step) ? new Float32Array(step.frames.count).fill(level) : read('energy');
+    level = energy[energy.length - 1];
     return {
       manifest: step,
       frames: step.frames.count,
       atoms: manifest.atoms.length,
       positions: read('positions'),
-      energy: read('energy'),
+      energy,
       s: read('s'),
       t: read('t'),
       bondOrders: read('bond_orders'),

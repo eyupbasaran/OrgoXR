@@ -6,7 +6,7 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** 34 types (26 of the 30 core types and 8 stretch types), with every validator of §2 but VAL-FACE: VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-POSE, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
+**Built (16 Dec 2026):** 37 types (28 of the 30 core types and 9 stretch types), with every validator of §2 but VAL-FACE: VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-POSE, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
 
 | Types | On |
 |---|---|
@@ -22,6 +22,7 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 | EX-R1-APPROACH, EX-R1-PRODUCT, EX-R1-PROFILE | SN2 |
 | EX-R2-FACES | SN1 |
 | EX-R3-ANTI, EX-R3-PRODUCT | Both E2 conformers |
+| EX-R4-ARROWS, EX-R4-PRODUCT, EX-R4-APPROACH | Bromine addition to cyclopentene (a schematic lesson) |
 | EX-R5-REGIO | Both hydroborations |
 | EX-R6-ENDO | Four Diels–Alder lessons: cyclopentadiene and furan with maleic anhydride, endo and exo |
 | EX-R6-SCIS | Butadiene's rotation |
@@ -31,7 +32,6 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 
 Not built, of the core 30:
 - **EX-R2-PROFILE.** The SN1 lesson's energies come from relaxed scans, labelled qualitative, and their highest point lies on water's capture of the cation (20.3 kcal/mol), not on the ionization (19.1). Marking the rate-determining step on that profile would teach the wrong step. It waits for the instructor (reaction catalog §4, question 15).
-- **EX-R4-APPROACH, EX-R4-PRODUCT.** There is no bromine lesson: GFN2-xTB does not form the bromonium (reaction catalog §4, question 13).
 - **EX-R5-SYN.** The hydroboration lessons stop before the oxidation (question 6).
 
 - The compiler writes each lesson's answer keys into its manifest (`exercises[]`, `pipeline/orgoxr/exercises.py`), for the types its definition lists that are built.
@@ -51,6 +51,8 @@ Not built, of the core 30:
 - **EX-C03, EX-C06 and EX-R1-PROFILE** put the energy profile on the panel, with the dial under it; the dial moves through every frame of every step in turn, and the knob rides on the curve. The key is the frame of the profile's highest point (EX-C03, butane's syn), or of each step's TS (EX-C06: either half-chair passes; EX-R1-PROFILE), within 3 frames.
 - **EX-C05** runs the chair flip with the dial; the check passes only on a chair (all six ring dihedrals 30° or more, alternating in sign) with the methyl equatorial (more than 30° from the ring's normal), so the twist-boat between the chairs fails.
 - **EX-C07** has three buttons, anti, gauche and syn, pressed in order of energy, the most stable first; each shows its conformation as it is pressed. The order and the energies are the lesson's own (0.0, 0.6 and 4.9 kcal/mol).
+- **EX-R4-PRODUCT** asks cis or trans, with the bromide still on the first bromine's side; the answer is read from the product's 3D structure (each new C–Br bond's side of the ring's mean plane). It comes before **EX-R4-APPROACH**, which gives it away: there the bromide waits as below, and the attack must come within 30° of the back of the C–Br bond.
+- **EX-R4-ARROWS**: the double bond's arrow goes to the bridging bromine, which bonds to both its carbons, so where it is drawn does not say which bond it makes; the client settles it by the other arrow (`settled`).
 - **EX-R1-APPROACH and EX-R8-APPROACH** hold the nucleophile still on the student's left, with a line to the carbon, while the student turns the substrate. On the desktop, Shift-drag turns it in the screen's plane, the turn a trackball cannot give. A wrong SN2 approach is told which way the leaving group must still turn (towards or away from the student, up or down). The windows:
   - SN2: Nu–C–LG 150–180°. The catalog's 160° was a starting value; the lesson's computed TS has O–C–Br at 160°, and its path dips to 156° just before.
   - Carbonyl: Nu–C=O 95–120°, and within 30° of the carbonyl's normal. The lesson's scan holds the window from 2.5 Å in; its far end, made by pulling the cyanide out of the product along the new bond, comes in 36° off the normal.

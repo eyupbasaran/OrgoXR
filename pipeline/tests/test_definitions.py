@@ -161,3 +161,23 @@ def test_stereoisomers_relate_as_enantiomers_or_diastereomers():
     assert chiral == {"I0": True, "I1": True, "I2": False}  # the meso form is its own mirror image
     pairs, chiral = lesson.relations(definitions.load(REACTIONS / "s9-butene.yaml"), ["I0", "I1"])
     assert pairs == [{"between": ["I0", "I1"], "relation": "diastereomers"}] and chiral == {"I0": False, "I1": False}
+
+
+def test_held_distances_belong_to_a_structure_a_summary_step_reaches(tmp_path):
+    bromine = REACTIONS / "r4-br2-addition.yaml"
+    assert definitions.load(bromine).intermediates["I1"].held == ((1, 6, 2.13), (2, 6, 2.13), (6, 7, 3.5))
+    problems = _problems_after(tmp_path, lambda r: r["intermediates"]["I1"].update(held=[[1, 99, 2.1]]), bromine)
+    assert "I1: held distances use unknown atoms [99]" in problems
+    problems = _problems_after(tmp_path, lambda r: r["intermediates"]["I1"].update(held=[[1, 2, 2.1]]), SN2)
+    assert "I1: held distances are for a structure that a summary step reaches" in problems
+
+
+def test_a_summary_step_that_lists_its_bonds_must_balance(tmp_path):
+    bromine = REACTIONS / "r4-br2-addition.yaml"
+    problems = _problems_after(tmp_path, lambda r: r["steps"][0]["arrows"].pop(), bromine)
+    assert any(p.startswith("step s1, arrows:") for p in problems)
+    # one that lists none is a sketch with reagents left out, and is not checked
+    def sketched(r):
+        r["steps"][0]["hints"] = {}
+        r["steps"][0]["arrows"].pop()
+    assert not any(p.startswith("step s1, arrows") for p in _problems_after(tmp_path, sketched, bromine))

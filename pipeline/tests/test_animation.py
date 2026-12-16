@@ -270,3 +270,17 @@ def test_cyclic_arrows_bulge_out_of_the_ring():
         start, end = curves.ends(here, {"from": arrow["from"], "to": arrow["to"]}, pairs[arrow["anchor_bond"]], bulge)
         outward = (start + end) / 2 - centre
         assert bulge @ outward / np.linalg.norm(outward) > 0.5, arrow
+
+
+def test_a_gliding_ion_slows_to_the_pace_of_its_attack():
+    # 80 frames round the molecule at 0.12 Å each, then 40 in which it closes in at 0.02 Å while a bond changes
+    way = np.concatenate([np.arange(81) * 0.12, 80 * 0.12 + np.arange(1, 41) * 0.02])
+    frames = np.zeros((121, 2, 3))
+    frames[:, 1, 0] = way
+    orders = np.concatenate([np.zeros(81), np.linspace(0.0, 1.0, 41)[1:]])[:, None]
+    t = timing.time_map(orders, frames=frames, path=(80, 120), glide=True, ease=0.0)
+    assert t[80] == pytest.approx(timing.GLIDE_SECONDS, rel=1e-3) and np.all(np.diff(t) > 0)
+    speed = np.diff(way) / np.diff(t)
+    ratio = np.maximum(speed[1:], speed[:-1]) / np.minimum(speed[1:], speed[:-1])
+    assert ratio.max() < 1.5, "no jump, at the join or before it"
+    assert speed[0] > 5 * speed[80]

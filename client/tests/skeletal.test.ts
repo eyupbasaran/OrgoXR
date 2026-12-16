@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decode, type Lesson, type Manifest } from '../src/lesson/package';
 import {
-  arrowPath, bezier, bondEnds, bondStyle, coordsOf, neighboursOf, switchFrame, type P,
+  arrowPath, bezier, bondEnds, bondStyle, coordsOf, neighboursOf, plainBonds, switchFrame, type P,
 } from '../src/ui/skeletal';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -34,6 +34,16 @@ describe('2D panel geometry', () => {
     const at = switchFrame(scan);
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(scan.frames - 1);
+  });
+
+  it('draws a bond plainly where only the step\'s other end wedges it, since the base drawing leaves it out', () => {
+    const { manifest } = fixture('r4-br2-addition');
+    const depiction = manifest.depiction_2d!;
+    const [first, second] = manifest.steps;
+    const hydrogens = [[0, 7], [1, 8]]; // on the two carbons that become stereocentres
+    expect(plainBonds(depiction, first, 'I0')).toEqual(hydrogens);
+    expect(plainBonds(depiction, first, 'I1')).toEqual([]);
+    expect(plainBonds(depiction, second, 'I2')).toEqual([]);
   });
 
   it('stops a bond short of an atom drawn as a label, but not of a carbon', () => {

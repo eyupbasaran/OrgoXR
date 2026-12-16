@@ -1,7 +1,7 @@
 // The geometry of the 2D panel, without three.js: which bonds the panel draws over the base SVG and how,
 // where each curved arrow runs, and when a step's drawing switches from its start's wedges and charges to
 // its end's. All in the depiction's SVG units (y down). The panel (skeletalPanel.ts) turns these into meshes.
-import type { Arrow, Depiction, Step } from '../lesson/package';
+import type { Arrow, Depiction, Step, StepManifest } from '../lesson/package';
 
 export type P = [number, number];
 
@@ -22,6 +22,16 @@ const mid = (a: P, b: P): P => scale(add(a, b), 0.5);
 /** The drawn atoms' coordinates: the same for every intermediate, so the first one's serve. */
 export function coordsOf(depiction: Depiction): (P | null)[] {
   return Object.values(depiction.coords)[0];
+}
+
+/** The bonds that stay through the step but that only its other intermediate draws as a wedge or a hash: the base SVG
+ * leaves them out, so the drawing of intermediate `id` needs them as plain lines (the C–H bonds of an alkene whose
+ * carbons become stereocentres). */
+export function plainBonds(depiction: Depiction, step: StepManifest, id: string): [number, number][] {
+  const wedged = (key: string) => (depiction.stereo[key] ?? []).map(({ atoms: [a, b] }) => `${Math.min(a, b)}-${Math.max(a, b)}`);
+  const own = new Set(wedged(id));
+  const other = new Set([step.from, step.to].flatMap(wedged).filter((pair) => !own.has(pair)));
+  return step.bonds.filter(({ role, atoms }) => role === 'spectator' && other.has(atoms.join('-'))).map(({ atoms }) => atoms);
 }
 
 /** The middle of the drawing, to bow arrows and put second lines on the inside. */

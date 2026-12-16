@@ -32,7 +32,7 @@ import { XrHints } from './ui/xrHints';
 import { LonePairs } from './render/lonepairs';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { HELD, MousePointer, MouseTurner, Pointers } from './interact/pointers';
-import { load, type Lesson, type Step } from './lesson/package';
+import { load, schematic, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
 import { DensityView, loadDensity } from './render/density';
@@ -101,7 +101,8 @@ async function main(): Promise<void> {
   const timeline = new LessonTimeline(still ? [] : steps);
   const { manifest } = lesson;
   const subtitle = still ? `${manifest.provenance.method} · ${steps.length} stereoisomers, each minimized`
-    : `${manifest.provenance.method} · energies qualitative · ${describe(lesson)}`;
+    : lesson.steps.every((step) => schematic(step.manifest)) ? describe(lesson)
+      : `${manifest.provenance.method} · energies qualitative · ${describe(lesson)}`;
 
   const stage = new Group();
   const holder = new Group();
@@ -440,6 +441,7 @@ async function main(): Promise<void> {
   const positions = new Float32Array(steps[0].atoms * 3);
   let last = performance.now();
   let drawnVersion = display.version;
+  let exerciseDrawn: number | null = null; // the step whose start the 2D panel shows for an exercise
   // each step's caption, playing and held, made once rather than each frame
   const captions = steps.map((_, index) => [false, true].map((hold) => caption(lesson, { index, frame: 0, hold })));
   renderer.setAnimationLoop((now: number, frame?: XRFrame) => {
@@ -451,6 +453,9 @@ async function main(): Promise<void> {
     const exercising = exercises.update(seconds); // an exercise shows its own step, so playback waits
     advanceDisplay(seconds);
     if (annotations) annotations.group.visible = !exercising;
+    // during an exercise the 2D panel shows its step's start, without arrows: what playback left there gives answers away
+    if (exercising && exercises.shownStep !== exerciseDrawn) skeletal?.update(exerciseDrawn = exercises.shownStep, 0, 0);
+    if (!exercising) exerciseDrawn = null;
     if (still && !exercising && display.version !== drawnVersion) { // a still lesson redraws only when the view changes
       views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
     }
@@ -510,13 +515,17 @@ function lessonId(): string {
 /** What the lesson computes, for the subtitle: one IRC with its relaxed scans in and out, or its steps. */
 function describe(lesson: Lesson): string {
   const [first] = lesson.steps;
+  if (lesson.steps.every((step) => schematic(step.manifest))) {
+    return `Schematic: structures relaxed with ${lesson.manifest.provenance.method}; no computed path, no energies`;
+  }
   if (lesson.steps.length === 1 && first.manifest.kind === 'irc') {
     const kinds = new Set(first.manifest.segments.map((segment) => segment.kind));
     const scans = kinds.has('approach') && kinds.has('departure') ? ', with relaxed scans in and out'
       : kinds.has('approach') ? ', with a relaxed scan in' : kinds.has('departure') ? ', with a relaxed scan out' : '';
     return `IRC path${scans}`;
   }
-  const kinds = lesson.steps.map((step) => (step.manifest.kind === 'irc' ? 'IRC path' : `relaxed ${step.manifest.kind}`));
+  const kinds = lesson.steps.map((step) => (step.manifest.kind === 'irc' ? 'IRC path'
+    : schematic(step.manifest) ? 'schematic' : `relaxed ${step.manifest.kind}`));
   return lesson.steps.length === 1 ? kinds[0] : `${lesson.steps.length} steps: ${kinds.join(', ')}`;
 }
 

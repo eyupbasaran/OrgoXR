@@ -22,6 +22,10 @@ it. The view looks up at the pair by TILT, so the forming bonds show between the
 two molecules instead of behind the dienophile. Tried by eye on Diels–Alder
 against tilts from 30° below to 45° above, and from the other side.
 
+An addition through a bridge (Br₂ on an alkene) has its double bond in front, across the screen, with the
+bridging atom over it and the rest of the molecule behind; the view turns BRIDGE_TURN aside and looks down by
+BRIDGE_TILT, so that both faces of the double bond show, and which one each bromine takes.
+
 A conformation step has views of its own. Turning a dihedral a–b–c–d about an
 open chain (butane), the view looks along c→b, the Newman projection: b in
 front, a straight up, turned NEWMAN_TILT to the side so that c shows beside b.
@@ -38,6 +42,8 @@ from scipy.spatial.transform import Rotation
 
 ROLL_STEP = 5.0  # degrees between the rolls tried
 TILT = -15.0  # degrees a cycloaddition's view looks up from side-on (start value, tried by eye)
+BRIDGE_TURN = 25.0  # degrees a bridged addition's view turns aside from straight onto the double bond (start value)
+BRIDGE_TILT = 12.0  # degrees it looks down (start value)
 NEWMAN_TILT = 20.0  # degrees a Newman view turns aside from the bond, so the far carbon shows (start value)
 CHAIR_TILT = 20.0  # degrees a ring's view looks down onto its mean plane (start value)
 
@@ -69,6 +75,23 @@ def default_view(frames: np.ndarray, core: list[int], left: list[int], plane: li
     y = np.cross(z, x)
     if (frames.mean(axis=(0, 1)) - centre) @ y < 0:
         y, z = -y, -z
+    return Rotation.from_matrix(np.stack([x, y, z])).as_quat(canonical=True)
+
+
+def bridged(frames: np.ndarray, ends: tuple[int, int], atom: int, rest: list[int]) -> np.ndarray:
+    """The view of an addition through a bridge at the first frame: the double bond `ends` across the screen,
+    the bridging `atom` above it, and `rest`, the other atoms of the double bond's molecule, behind."""
+    first = frames[0]
+    middle = (first[ends[0]] + first[ends[1]]) / 2
+    x = _unit(first[ends[1]] - first[ends[0]])
+    y = first[atom] - middle
+    y = _unit(y - (y @ x) * x)
+    z = np.cross(x, y)
+    if rest and (first[rest].mean(axis=0) - middle) @ z > 0:
+        x, z = -x, -z
+    turn, tilt = np.radians(BRIDGE_TURN), np.radians(BRIDGE_TILT)
+    x, z = np.cos(turn) * x - np.sin(turn) * z, np.cos(turn) * z + np.sin(turn) * x
+    z, y = np.cos(tilt) * z + np.sin(tilt) * y, np.cos(tilt) * y - np.sin(tilt) * z
     return Rotation.from_matrix(np.stack([x, y, z])).as_quat(canonical=True)
 
 

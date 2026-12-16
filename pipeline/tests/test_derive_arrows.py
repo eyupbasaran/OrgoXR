@@ -17,7 +17,7 @@ def _steps():
     for path in REACTIONS:
         defn = definitions.load(path)
         for step in defn.steps:
-            if step.arrows and step.kind in ("irc", "scan"):
+            if step.arrows and step.complete:
                 yield path.stem, defn, step
 
 

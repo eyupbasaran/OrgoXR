@@ -54,7 +54,7 @@ the client shows.
 - **EX-R5-REGIO and EX-R7-REGIO** (predict, VAL-CHOICE): which atom the reagent bonds to, picked among
   candidates: the two carbons of the alkene that boron adds across, or the two ring carbons of the
   epoxide the nucleophile opens (under acid when the ring oxygen carries a positive charge).
-- **EX-R2-ARROWS, EX-R5-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS**: as the other arrow types.
+- **EX-R2-ARROWS, EX-R4-ARROWS, EX-R5-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS**: as the other arrow types.
 - **EX-C03, EX-C06 and EX-R1-PROFILE** (a point on the energy profile, VAL-PROFILE): the frames, counted through
   the lesson's steps, of the profile's highest point (EX-C03), or of each step's TS (EX-C06: either half-chair;
   EX-R1-PROFILE: the SN2's TS).
@@ -64,12 +64,14 @@ the client shows.
 - **EX-C07** (rank, VAL-RANK): anti, gauche and syn, by the energy the lesson computed, the most stable first,
   with the frame that shows each: the lowest frame within 30° of 180° and of ±60°, the highest within 30° of 0°.
 - **EX-R6-SCIS** (set a conformation, VAL-DIHEDRAL): as EX-C01, from s-trans (180°) to s-cis (0° ± 30°).
-- **EX-R1-APPROACH and EX-R8-APPROACH** (choose an approach, VAL-APPROACH): the nucleophile, the carbon it attacks
+- **EX-R1-APPROACH, EX-R4-APPROACH and EX-R8-APPROACH** (choose an approach, VAL-APPROACH): the nucleophile, the carbon it attacks
   and the reference atom of the step's hint, with the window: the leaving group at 150–180° (collinear hint), or
   the carbonyl oxygen at 95–120° and within 30° of the normal to the carbon's other three bonds (attack-angle
   hint); the nucleophile's atoms, which the client holds still while the student turns the substrate; and how
   far from the carbon it is held. (The tests check that each lesson's own path passes where the new bond is 2.5 Å
   long; package tests build this lesson on random frames, so the compiler does not.)
+- **EX-R4-PRODUCT** (predict, VAL-CHOICE): cis or trans, the two new C–Br bonds of a bromine addition, read from
+  the product's 3D structure: on one side of the ring's mean plane, or on both.
 - **EX-R6-ENDO** (predict, VAL-CHOICE): endo or exo, read from the step's TS. Endo when the dienophile's
   substituents lie on the side of its C=C towards the diene's middle C–C bond, exo when on the other side.
 - **EX-R2-FACES** (predict, VAL-CHOICE): what water's attack on each face of a planar carbocation gives: the same
@@ -91,7 +93,7 @@ BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-
          "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS", "EX-R2-ARROWS", "EX-R5-ARROWS",
          "EX-R7-ARROWS", "EX-R8-ARROWS", "EX-C03", "EX-C05", "EX-C06", "EX-C07", "EX-R1-PROFILE", "EX-R6-SCIS",
          "EX-R1-APPROACH", "EX-R8-APPROACH", "EX-R6-ENDO", "EX-R2-FACES", "EX-S04", "EX-S05", "EX-S06", "EX-S07",
-         "EX-S09", "EX-S08", "EX-C04")  # the types with keys so far
+         "EX-S09", "EX-S08", "EX-C04", "EX-R4-ARROWS", "EX-R4-APPROACH", "EX-R4-PRODUCT")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
@@ -106,6 +108,7 @@ AXIAL = 30.0  # degrees from the ring normal within which a bond is axial (VAL-A
 SN2_WINDOW = (150.0, 180.0)
 BURGI_DUNITZ = (95.0, 120.0, 30.0)  # degrees, Nu–C=O, and the most the attack may lean off the carbonyl's normal
 HELD = (3.5, 6.5)  # Å: the nearest and farthest the client holds the nucleophile from the carbon
+FACE_MARGIN = 0.3  # Å: how far off the ring's mean plane a new bond must reach for its face to be called
 ENDO_MARGIN = 0.3  # Å: how far to one side the substituents must lie for endo or exo to be called
 RMSD_TOLERANCE = 0.5  # Å, the catalog's VAL-RMSD default
 SUPERPOSE_TURN = [0.5, 0.5, 0.5, 0.5]  # the quaternion (x, y, z, w) of 120° about (1, 1, 1): how EX-S05 turns its target
@@ -135,7 +138,8 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
     makers = {"EX-R3-ANTI": _anti, "EX-C01": _conformation, "EX-C02": _conformation, "EX-R6-SCIS": _conformation,
               "EX-R1-PRODUCT": _sn2_product, "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio,
               "EX-R7-REGIO": _regio, "EX-C05": _chair, "EX-C07": _energy_order, "EX-R1-APPROACH": _approach,
-              "EX-R8-APPROACH": _approach, "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces, "EX-S04": _both_centres,
+              "EX-R8-APPROACH": _approach, "EX-R4-APPROACH": _approach, "EX-R4-PRODUCT": _faces_of_addition,
+              "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces, "EX-S04": _both_centres,
               "EX-S05": _superimpose, "EX-S06": _relations, "EX-S07": _swaps, "EX-S09": _alkenes, "EX-S08": _drawn_views,
               "EX-C04": _newman}
     for name in defn.exercises:
@@ -320,7 +324,7 @@ def _arrows(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
     definition's own set first."""
     from .analysis import arrows
 
-    step = next((step for step in defn.steps if step.arrows and step.kind in ("irc", "scan")), None)
+    step = next((step for step in defn.steps if step.arrows and step.complete), None)
     if step is None:
         raise ExerciseError(f"{defn.id}: {name} needs a step with arrows")
     found, orders = definitions._derived(defn, step)
@@ -634,8 +638,9 @@ def _energy_order(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
 
 
 def _approach(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
-    """EX-R1-APPROACH or EX-R8-APPROACH, on the first step: its collinear hint (SN2) or attack-angle hint (carbonyl)."""
-    step = defn.steps[0]
+    """EX-R1-APPROACH, EX-R4-APPROACH or EX-R8-APPROACH, on the first step with a collinear hint (SN2, the bromide
+    that opens a bromonium ion) or an attack-angle hint (carbonyl)."""
+    step = next((s for s in defn.steps if len(s.collinear) == 3 or len(s.attack_angle) == 4), defn.steps[0])
     source = definitions.numbered(defn, step.source)
     index = {atom.GetAtomMapNum(): atom.GetIdx() for atom in source.GetAtoms()}
     plane, normal = None, None
@@ -661,6 +666,32 @@ def _approach(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
            **({"plane": plane, "normal": normal} if plane else {}),
            "fragment": sorted(row[source.GetAtomWithIdx(i).GetAtomMapNum()] for i in fragment),
            "distance": round(float(np.clip(reach[0], *HELD)), 2), "then": "play"}]
+
+
+def _faces_of_addition(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R4-PRODUCT: whether the two atoms that add to a ring's double bond end on one face of the ring (cis) or
+    on both (trans), read from the last frame, against the mean plane of the ring."""
+    first, last = defn.steps[0], defn.steps[-1]
+    bridge = structures.bridging(definitions.numbered(defn, first.source), first.forming)
+    if not bridge:
+        raise ExerciseError(f"{defn.id}: {name} needs an addition through a bridge")
+    _, ends = bridge
+    product = definitions.numbered(defn, last.target)
+    ring = min((r for r in product.GetRingInfo().AtomRings()
+                if set(ends) <= {product.GetAtomWithIdx(i).GetAtomMapNum() for i in r}), key=len, default=None)
+    if ring is None:
+        raise ExerciseError(f"{defn.id}: {name} needs a double bond in a ring")
+    inside = [product.GetAtomWithIdx(i).GetAtomMapNum() for i in ring]
+    added = {n for step in defn.steps for pair in step.forming for n in pair} - set(ends)
+    bonded = structures.bonds(product)
+    p = np.asarray(arrays[last.id]["positions"][-1], float)
+    points = p[[row[n] for n in inside]]
+    normal = np.linalg.svd(points - points.mean(axis=0))[2][-1]
+    sides = [float((p[row[n]] - p[row[end]]) @ normal) for end in ends for n in added if frozenset((n, end)) in bonded]
+    if len(sides) != 2 or min(map(abs, sides)) < FACE_MARGIN:
+        raise ExerciseError(f"{defn.id}: {name} cannot tell which face each new bond is on ({sides})")
+    return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": last.id, "options": ["cis", "trans"],
+             "answer": "cis" if sides[0] * sides[1] > 0 else "trans", "atoms": [row[n] for n in ends], "then": "play"}]
 
 
 def _endo(defn, arrays, row: dict[int, int], name: str) -> list[dict]:

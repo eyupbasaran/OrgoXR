@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, record } from '../src/exercise/log';
-import { ATTEMPTS, Run, arrowError, energiesOf, exercisesOf, frameOf, type Task } from '../src/exercise/session';
+import { ATTEMPTS, Run, arrowError, energiesOf, exercisesOf, frameOf, settled, type Task } from '../src/exercise/session';
 import {
   approach, arrow, axeq, configuration, dihedral, off, profile, rmsd, turn, type Move,
 } from '../src/exercise/validators';
@@ -17,6 +17,31 @@ function fixture(name: string): Lesson {
   const bytes = readFileSync(join(FIXTURES, name, 'lesson.bin'));
   return decode(manifest, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
+
+describe('the bromine addition\'s exercises', () => {
+  const lesson = fixture('r4-br2-addition');
+
+  it('asks for the arrows, the product and then the approach, each in its own words', () => {
+    const found = exercisesOf(lesson);
+    expect(found.map((exercise) => exercise.tasks.map((task) => [task.key.id, task.kind, exercise.step])))
+      .toEqual([[['EX-R4-ARROWS', 'arrows', 's1']], [['EX-R4-PRODUCT', 'choice', 's2']], [['EX-R4-APPROACH', 'approach', 's2']]]);
+    expect(new Run(found[1], lesson).words.prompt).toContain('cis or trans');
+    expect(new Run(found[2], lesson).words.prompt).toContain('bromonium');
+  });
+
+  it('settles which carbon the double bond\'s arrow goes with by the other arrow', () => {
+    const [arrows] = exercisesOf(lesson);
+    const { sets } = arrows.tasks[0].key as { sets: Move[][] };
+    const forms = (a: number, b: number) => Math.max(a, b) === 5 && Math.min(a, b) < 2; // C1 and C2 to the bromine
+    const drawn = (carbon: number): Move[] => [[['bond', 5, 6], ['lp', 6]], [['bond', 0, 1], ['bond', 0, 5]],
+      [['lp', 5], ['bond', carbon, 5]]];
+    for (const carbon of [0, 1]) expect(arrow(settled(drawn(carbon), forms), sets).passed).toBe(true);
+    expect(arrow(drawn(0), sets).passed).toBe(false); // as drawn, both would make the same bond
+    // an arrow with nowhere else to go stays, so a wrong set stays wrong
+    const twice: Move[] = [...drawn(1), [['lp', 5], ['bond', 0, 5]]];
+    expect(settled(twice, forms)).toEqual(twice);
+  });
+});
 
 describe('exercises of a lesson', () => {
   it('gives each isomer an exercise: orient, rank, then label, for every stereocentre; then one per stereo type', () => {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decode, fromBase64, type Lesson, type Manifest } from '../src/lesson/package';
+import { decode, fromBase64, schematic, type Lesson, type Manifest } from '../src/lesson/package';
 import { INTERMEDIATE_HOLD, LessonTimeline, Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
 import { bracketWindow } from '../src/render/brackets';
 import { descriptor } from '../src/render/labels';
@@ -143,6 +143,28 @@ describe('lesson package', () => {
       const before = lesson.steps[k];
       expect(Array.from(step.positions.subarray(0, size))).toEqual(Array.from(before.positions.subarray(149 * size)));
     });
+  });
+
+  it('decodes the schematic bromine addition: no energies, only interpolated frames, the bromide round to the back', () => {
+    const { steps } = fixture('r4-br2-addition');
+    expect(steps.map((step) => schematic(step.manifest))).toEqual([true, true]);
+    for (const step of steps) {
+      expect(step.manifest.frames).not.toHaveProperty('energy');
+      expect(new Set(step.energy)).toEqual(new Set([0])); // a level line to draw along, not a value to show
+      expect(step.energy.length).toBe(step.frames);
+      expect(step.manifest.segments.every((segment) => segment.interpolated)).toBe(true);
+    }
+    expect(steps[1].manifest.segments.map((segment) => segment.kind)).toEqual(['approach', 'path']);
+    const last = (steps[0].frames - 1) * steps[0].atoms * 3;
+    steps[0].positions.subarray(last).forEach((x, i) => expect(x).toBeCloseTo(steps[1].positions[i], 4));
+    expect(steps[1].manifest.view).toEqual(steps[0].manifest.view); // one view serves the lesson
+  });
+
+  it('still refuses a computed step without energies', () => {
+    const { manifest } = fixture('r1-sn2');
+    const bare = structuredClone(manifest);
+    delete (bare.steps[0].frames as Record<string, unknown>).energy;
+    expect(() => decode(bare, new ArrayBuffer(8))).toThrow('no energy array');
   });
 
   it('decodes the butane rotation: three irc steps that turn C1–C2–C3–C4, joined end to start', () => {

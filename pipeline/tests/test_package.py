@@ -201,3 +201,23 @@ def test_segments_split_the_step_by_kind(tmp_path):
         ("approach", 0, 2), ("path", 3, 8), ("departure", 9, 11)]
     assert np.all(np.diff(built.arrays["s1"]["t"]) > 0)
     assert package.validate(package.write(built, tmp_path / "r1-sn2")) == []
+
+
+@needs_drawing
+def test_only_a_summary_step_has_no_energies(tmp_path):
+    # the schema asks for energies of every step but a summary step, which must not have any
+    bare = tmp_path / "bare.yaml"  # without the exercises, one of which reads the profile
+    bare.write_text(SN2.read_text(encoding="utf-8").split("exercises:")[0], encoding="utf-8")
+    built = lesson.assemble(bare, {"s1": dataclasses.replace(_sn2_frames(), energies=None)})
+    assert "energy" not in built.arrays["s1"]
+    assert any("'energy' is a required property" in p for p in package.validate(package.write(built, tmp_path / "none")))
+    stored = FIXTURE.with_name("r4-br2-addition")
+    assert package.validate(stored) == []
+    manifest = json.loads((stored / "manifest.json").read_text(encoding="utf-8"))
+    frames = manifest["steps"][0]["frames"]
+    frames["energy"] = dict(frames["s"])
+    folder = tmp_path / "some"
+    folder.mkdir()
+    (folder / "lesson.bin").write_bytes((stored / "lesson.bin").read_bytes())
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert package.validate(folder), "energies that were never computed"

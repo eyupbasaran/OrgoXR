@@ -45,6 +45,18 @@
           "minItems": 1,
           "description": "The conformation, for a lesson about conformations: [a, b, c, d, degrees] for each dihedral that names it (butane's anti: [1, 2, 3, 4, 180]). The build takes the embedded conformer closest to these values and minimizes it",
           "items": { "$ref": "#/$defs/dihedralValue" }
+        },
+        "held": {
+          "type": "array",
+          "minItems": 1,
+          "description": "For an intermediate that a summary step reaches and that is no minimum at the method's level: [a, b, Å] for each distance held while everything else relaxes (the bromonium's two C–Br bonds). Say in a comment where the values come from",
+          "items": {
+            "type": "array",
+            "prefixItems": [{ "$ref": "#/$defs/map" }, { "$ref": "#/$defs/map" }, { "type": "number", "exclusiveMinimum": 0 }],
+            "minItems": 3,
+            "maxItems": 3,
+            "items": false
+          }
         }
       }
     },
@@ -79,7 +91,7 @@
         "id": { "type": "string", "pattern": "^s[0-9]+$" },
         "from": { "type": "string", "pattern": "^I[0-9]+$" },
         "to": { "type": "string", "pattern": "^I[0-9]+$" },
-        "kind": { "enum": ["irc", "scan", "summary", "static"], "description": "static: one stereoisomer, from an intermediate to itself, with no path (the stereochemistry module)" },
+        "kind": { "enum": ["irc", "scan", "summary", "static"], "description": "irc: a transition state and its intrinsic reaction coordinate; scan: a relaxed scan, where there is no clean TS; summary: structures and arrows only, with no computed path (the motion between them is interpolated, and the step has no energies); static: one stereoisomer, from an intermediate to itself, with no path (the stereochemistry module)" },
         "approach": { "type": "boolean", "default": false },
         "departure": { "type": "boolean", "default": false },
         "hints": {

@@ -49,7 +49,7 @@ def sheet(folder: str | Path) -> list[dict]:
         defn = definitions.load(path)
         written_by_hand = {step["id"]: bool(step.get("arrows")) for step in raw.get("steps", [])}
         for step in defn.steps:
-            if step.kind not in ("irc", "scan") or not step.arrows:
+            if not step.complete or not step.arrows:
                 continue
             before = definitions.numbered(defn, step.source)
             names = {atom.GetAtomMapNum(): f"{atom.GetSymbol()}{atom.GetAtomMapNum()}" for atom in before.GetAtoms()}

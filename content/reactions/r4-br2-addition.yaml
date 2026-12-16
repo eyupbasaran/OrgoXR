@@ -6,10 +6,15 @@
 # follows one enantiomer, (1S,2S), reached through the bromonium on one face of the alkene.
 # Bromonium formation is drawn with three arrows (the pi bond to Br, a Br lone pair to C2, the Br-Br bond
 # to Br7); the instructor's convention is still to be confirmed (catalog §4, question 4).
-# NOT BUILT: `orgoxr build` fails on step 1. At GFN2-xTB/ALPB(CH2Cl2) with one Br2 the bromonium does not
-# form: there is no TS, the bromonium + bromide lie about 24 kcal/mol above the Br2 complex and collapse syn,
-# and the free bromonium opens to a beta-bromo carbocation (catalog §2, R4; §4, question 13). This file is
-# the starting point once the route is decided.
+#
+# SCHEMATIC: both steps are `summary` steps, with no computed path. At GFN2-xTB/ALPB(CH2Cl2) with one Br2
+# the bromonium does not form: there is no TS, and the free bromonium opens to a beta-bromo carbocation
+# (catalog §2, R4; §4, question 13, still to be answered by the instructor). What is relaxed at GFN2-xTB:
+# - I0, a minimum: Br2 end-on over the double bond, both C-Br 3.01 A, Br-Br 2.36 A;
+# - I1, with three distances held: both C-Br at 2.13 A, where a B3LYP/def2-SVP optimization of the ion pair
+#   puts them (catalog §2, R4, DFT probe), and the bromide 3.5 A from Br6, a distance chosen for the drawing;
+# - I2, a minimum: the conformer with the two C-Br bonds anti, as the bromide's attack leaves them.
+# The motion between them is interpolated, and the lesson shows no energies.
 schema: orgoxr.reaction/0.1.0
 id: r4-br2-addition-cyclopentene
 module: R4
@@ -27,22 +32,21 @@ intermediates:
     smiles: "[C@H:1]12[C@H:2]([CH2:3][CH2:4][CH2:5]1)[Br+:6]2.[Br-:7]"
     name: "bromonium ion + bromide"
     cip: { "1": R, "2": S }
+    held: [[1, 6, 2.13], [2, 6, 2.13], [6, 7, 3.5]]
   I2:
     smiles: "[C@@H:1]1([Br:7])[C@@H:2]([Br:6])[CH2:3][CH2:4][CH2:5]1"
     name: "trans-1,2-dibromocyclopentane"
     cip: { "1": S, "2": S }
+    dihedrals: [[7, 1, 2, 6, 165]]
 
 steps:
   - id: s1
     from: I0
     to: I1
-    kind: irc
-    approach: false
-    departure: false
+    kind: summary
     hints:
       forming: [[6, 1], [6, 2]]
       breaking: [[6, 7]]
-      attack_angle: [6, 1, 2, 79]
     arrows:
       - { from: { bond: [1, 2] }, to: { bond: [1, 6] } }
       - { from: { lone_pair: 6 }, to: { atom: 2 } }
@@ -50,9 +54,8 @@ steps:
   - id: s2
     from: I1
     to: I2
-    kind: irc
-    approach: false
-    departure: false
+    kind: summary
+    approach: true
     hints:
       forming: [[7, 1]]
       breaking: [[1, 6]]
@@ -61,4 +64,4 @@ steps:
       - { from: { lone_pair: 7 }, to: { atom: 1 } }
       - { from: { bond: [1, 6] }, to: { atom: 6 } }
 
-exercises: [EX-R4-APPROACH, EX-R4-PRODUCT]
+exercises: [EX-R4-ARROWS, EX-R4-PRODUCT, EX-R4-APPROACH]

@@ -159,3 +159,16 @@ def test_molecules_placed_for_later_steps_move_with_the_one_they_were_placed_on_
     radii = np.array([complexes.covalent_radii[z] for z in atoms.numbers])
     gaps = np.linalg.norm(atoms.positions[:, None] - atoms.positions[None], axis=2) - radii[:, None] - radii[None]
     assert gaps[owner[:, None] != owner[None]].min() > 0
+
+
+def test_bromine_sits_end_on_over_the_double_bond_on_the_face_the_labels_name():
+    defn = definitions.load(E2.with_name("r4-br2-addition.yaml"))
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    assert structures.bridging(definitions.numbered(defn, "I0"), defn.steps[0].forming) == (6, (1, 2))
+    p = complexes.build(defn, "I0", defn.steps[0]).positions
+    near, far = p[row[6]], p[row[7]]
+    middle = (p[row[1]] + p[row[2]]) / 2
+    line = (near - middle) / np.linalg.norm(near - middle)
+    assert abs((p[row[2]] - p[row[1]]) @ line) < 1e-6
+    assert np.linalg.norm(np.cross(far - near, line)) < 1e-6 and (far - near) @ line > 2.0, "in line, pointing away"
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), p) == {1: "R", 2: "S"}

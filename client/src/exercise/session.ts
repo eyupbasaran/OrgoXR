@@ -104,6 +104,27 @@ function nucleophileName(elements: string[]): string {
 
 const kcal = (value: number) => value.toFixed(1);
 
+/** The arrows drawn, with a double bond's arrow to a bridging atom (Br₂ on an alkene) settled: both its carbons bond to
+ * that atom, so where it was drawn does not say which bond it makes. When another arrow makes the same one, this one
+ * makes the other, if that forms too (`forms`) and nothing else makes it. */
+export function settled(drawn: readonly Move[], forms: (a: number, b: number) => boolean): Move[] {
+  const bond = (a: number, b: number): ArrowSiteKey => ['bond', Math.min(a, b), Math.max(a, b)];
+  const same = (a: ArrowSiteKey, b: ArrowSiteKey) => JSON.stringify(a) === JSON.stringify(b);
+  const moves = drawn.map((move): Move => [...move]);
+  moves.forEach((move, k) => {
+    const [source, sink] = move as [ArrowSiteKey, ArrowSiteKey];
+    if (source[0] !== 'bond' || sink[0] !== 'bond') return;
+    const ends = [source[1], source[2]];
+    const atom = [sink[1], sink[2]].find((row) => !ends.includes(row));
+    const end = ends.find((row) => sink.includes(row));
+    if (atom === undefined || end === undefined) return;
+    const free = ends[0] === end ? ends[1] : ends[0];
+    const taken = (site: ArrowSiteKey) => moves.some((other, n) => n !== k && same(other[1] as ArrowSiteKey, site));
+    if (taken(sink) && forms(free, atom) && !taken(bond(free, atom))) moves[k] = [source, bond(free, atom)];
+  });
+  return moves;
+}
+
 /** The exercises of a lesson, from its answer keys: an isomer's orient, rank and label keys make one exercise; the keys
  * of one stereochemistry type in a row (EX-S04 to S09: each isomer, or pair) make another; any other key makes one of
  * its own. */
@@ -319,6 +340,17 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       shown: `${why[0].toUpperCase()}${why.slice(1)}.${watch}`,
     };
   }
+  if (task.kind === 'choice' && task.key.id === 'EX-R4-PRODUCT') {
+    return {
+      title: 'Predict the product',
+      prompt: 'The bromide now opens the bromonium ion. Will the two C–Br bonds of the product be cis or trans?',
+      hints: ['The first bromine covers one face of the ring, so the bromide cannot come in on that side.',
+        'The bromide attacks a highlighted carbon from the back of its C–Br bond: the face opposite the first bromine.'],
+      passed: `Right: ${task.key.answer}, an anti addition.${watch}`,
+      failed: () => 'Not quite. Which face is still open, with the first bromine bridging the two carbons?',
+      shown: `The ${task.key.answer} dibromide forms: an anti addition.${watch}`,
+    };
+  }
   if (task.kind === 'choice') { // EX-R6-ENDO
     return {
       title: 'Predict the product',
@@ -403,6 +435,18 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
         failed: (measured) => `Not yet: the ${nucleophile} meets the C=O bond at ${Math.round(measured ?? 0)}°; `
           + `the Bürgi–Dunitz angle is ${task.key.low}–${task.key.high}°.`,
         shown: `Like this: onto a face, about 107° to the C=O bond.${watch}`,
+      };
+    }
+    if (task.key.id === 'EX-R4-APPROACH') {
+      return {
+        title: 'Choose the approach',
+        prompt: 'The bromide waits on the left. Turn the bromonium ion so it can open the ring at the highlighted carbon, then check.',
+        hints: ['The bromide opens the three-membered ring as in an SN2: from the back of the C–Br bond it breaks.',
+          `Turn the ${bond} bond of the highlighted carbon until it points straight away from the bromide.`],
+        passed: `Right: from the face opposite the first bromine, an anti attack.${watch}`,
+        failed: (measured) => `Not yet: ${Math.round(measured ?? 0)}° between the bromide and the ${bond} bond `
+          + `(${task.key.low}° or more passes).`,
+        shown: `From the back, opposite the bridging bromine.${watch}`,
       };
     }
     return {

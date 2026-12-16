@@ -14,8 +14,8 @@
 // - Draw the arrows (EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS): pick where a pair starts (an atom for its lone
 //   pair, or a bond), then where it goes (an atom or a bond); each pick pair draws an arrow. The check compares
 //   the set with the textbook one and its accepted alternatives, and names the error when it is neither.
-// - Predict (EX-R6-ENDO, EX-R2-FACES): word buttons, with the atoms that decide it highlighted; then the step plays.
-// - Choose the approach (EX-R1-APPROACH, EX-R8-APPROACH): the nucleophile is held still on the student's left, in
+// - Predict (EX-R6-ENDO, EX-R2-FACES, EX-R4-PRODUCT): word buttons, with the atoms that decide it highlighted; then the step plays.
+// - Choose the approach (EX-R1-APPROACH, EX-R4-APPROACH, EX-R8-APPROACH): the nucleophile is held still on the student's left, in
 //   the world, while the student turns the substrate about the carbon it attacks; the check measures the angle
 //   Nu–C–reference (and, for a carbonyl, how far the attack leans off the carbonyl's normal). Then the substrate
 //   turns the last bit, so the step's own first frame lines up with where the nucleophile was, and the step plays.
@@ -32,7 +32,7 @@ import {
   ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, QuadraticBezierCurve3,
   Quaternion, SphereGeometry, TubeGeometry, Vector3, type Camera, type Object3D, type Raycaster,
 } from 'three';
-import type { ArrowSiteKey, Lesson, Step } from '../lesson/package';
+import { schematic, type ArrowSiteKey, type Lesson, type Step } from '../lesson/package';
 import type { LessonTimeline } from '../lesson/timeline';
 import { label } from '../render/labels';
 import { MoleculeView } from '../render/molecule';
@@ -40,7 +40,7 @@ import { ARROW, INK, atomRadius } from '../render/palette';
 import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
 import { ExercisePanel, type Dial, type ExerciseView } from './panel';
-import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, type Exercise, type Outcome, type Task } from './session';
+import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, settled, type Exercise, type Outcome, type Task } from './session';
 import {
   approach, arrow, axeq, choice, cip, configuration, dihedral, dihedralAngle, ez, orient, pose, profile, rank, rmsd, turn, type Move,
   type Verdict,
@@ -130,6 +130,11 @@ export class ExerciseController {
 
   get active(): boolean {
     return this.run !== null;
+  }
+
+  /** The step the running exercise is set on. */
+  get shownStep(): number {
+    return this.step;
   }
 
   /** Handle a panel action; false when it is not the exercises' (playback takes it). */
@@ -227,7 +232,7 @@ export class ExerciseController {
     const start = run.pending;
     const same = site !== null && JSON.stringify(site) === JSON.stringify(start);
     if (site && !same) {
-      run.drawn.push([start, this.sink(start, site)]);
+      run.drawn = settled([...run.drawn, [start, this.sink(start, site)]], (a, b) => this.formsBond(a, b));
       run.pending = null;
     } else if (same && !from) run.pending = null;
     else if (!site && from) run.pending = null;
@@ -298,10 +303,14 @@ export class ExerciseController {
     const atom = site[1];
     if (start[0] === 'bond' && (start[1] === atom || start[2] === atom)) return ['lp', atom];
     const ends = start[0] === 'lp' ? [start[1]] : [start[1], start[2]];
-    const bonds = this.scene.lesson.steps[this.step].manifest.bonds;
-    const forms = (end: number) => bonds.some((b) => b.atoms.includes(end) && b.atoms.includes(atom) && b.order_end > b.order_start);
-    const end = ends.find(forms) ?? ends[0];
+    const end = ends.find((row) => this.formsBond(row, atom)) ?? ends[0];
     return ['bond', Math.min(end, atom), Math.max(end, atom)];
+  }
+
+  /** Whether the step forms, or strengthens, a bond between two atoms. */
+  private formsBond(a: number, b: number): boolean {
+    return this.scene.lesson.steps[this.step].manifest.bonds
+      .some((bond) => bond.atoms.includes(a) && bond.atoms.includes(b) && bond.order_end > bond.order_start);
   }
 
   /** Per frame; false when no exercise runs. */
@@ -349,7 +358,10 @@ export class ExerciseController {
     // does, after an approach (SN2's hydroxide is 6.5 Å away at the first frame)
     const path = step.manifest.segments.find((segment) => segment.kind === 'path');
     const first = exercise.tasks[0].kind;
-    const frame = first === 'twist' || first === 'newman' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
+    // In a schematic step the bromide first swings round to the face it attacks: an approach starts with it there, and
+    // any other task before it moves, since where it goes is the answer
+    const frame = schematic(step.manifest) ? (first === 'approach' ? path?.start ?? 0 : 0)
+      : first === 'twist' || first === 'newman' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
     this.base = step.positions.slice(frame * step.atoms * 3, (frame + 1) * step.atoms * 3);
     this.frame = frame;
     this.positions = this.base.slice();
@@ -376,6 +388,7 @@ export class ExerciseController {
   private end(play: boolean): void {
     const { scene } = this;
     if (!this.run) return;
+    const from = this.run.task.kind === 'approach' ? this.frame : 0; // an approach plays on from where it left the atoms
     this.run = null;
     this.animation = null;
     this.held = null;
@@ -397,7 +410,7 @@ export class ExerciseController {
     if (scene.footer) scene.footer.hidden = false;
     scene.setMouse(false);
     if (scene.timeline) {
-      scene.timeline.seek(scene.timeline.starts[this.step]);
+      scene.timeline.seek(play && from ? scene.timeline.timeAt(this.step, from) : scene.timeline.starts[this.step]);
       scene.timeline.playing = play;
     }
   }
@@ -558,7 +571,8 @@ export class ExerciseController {
     if (verdict.passed) this.scene.buzz?.(0.6, 80);
     const outcome = run.outcome as Outcome; // check() has moved it on from open
     if (task.kind === 'arrows' && outcome === 'passed' && (verdict.measured ?? 0) >= 1) {
-      run.feedback = 'Right: an accepted alternative, the same pairs going the other way round the ring.'
+      run.feedback = (task.key.id === 'EX-R4-ARROWS' ? 'Right: the same bridge, drawn with the two carbons the other way round.'
+        : 'Right: an accepted alternative, the same pairs going the other way round the ring.')
         + (task.key.then === 'play' ? ' Watch it happen.' : '');
     }
     if (task.kind === 'arrows' && outcome === 'open') {
