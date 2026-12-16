@@ -300,6 +300,24 @@ Each built at the first try, with no pipeline change:
 - **R1, the leaving group** (`r1q-sn2-chloroethane.yaml`): chloroethane + hydroxide, water, beside bromoethane (`r1i`).
   - Barrier from the complex 9.3 kcal/mol against bromoethane's 5.2 (TS −535.7 cm⁻¹): chloride is the poorer leaving group, as the textbook says.
   - Iodoethane was computed too. Its barrier is 5.2, no lower than bromoethane's, so GFN2-xTB does not order Br and I, and its path fails the pace check (a speed ratio of 1.61 at a join, limit 1.5). Not built.
+- **R1, ring size in an SN2 within one molecule** (`r1s-thf-closure.yaml`): 4-bromobutan-1-olate → tetrahydrofuran + bromide, water.
+  - Five-membered (5-exo-tet), beside the epoxide closure (three-membered). The chain is named folded so the oxygen reaches the back of the C–Br bond; two different folds gave the same TS.
+  - TS −404.3 cm⁻¹ (O···C 2.25, C···Br 2.18 Å), 4.8 kcal/mol above the folded chain, against 6.2 for the epoxide: the five-membered ring closes faster, as the textbook says.
+- **R9, a [1,7]-hydrogen shift** (`r9j-17-hydrogen-shift.yaml`): (3Z,5Z)-hepta-1,3,5-triene, degenerate (the same triene, numbered the other way), gas phase.
+  - Eight electrons: a thermal shift is antarafacial, and the TS is. The hydrogen sits on the same side of the two ends' planes read inward along the chain, where in the suprafacial [1,5] shift (`r9c`) it sits on opposite sides; a check run on both TSs.
+  - TS −1109.4 cm⁻¹, H 1.33 Å from both ends, 9.4 kcal/mol above the named helical conformer.
+- **R8, decarboxylation of a β-keto acid** (`r8c-decarboxylation.yaml`): acetoacetic acid → acetone's enol + CO₂, gas phase.
+  - The ketone's oxygen takes the acid's proton as the C–C bond breaks, through a six-membered ring: the last step of the acetoacetic ester synthesis. The acid is named in that ring-shaped conformation, which is a minimum.
+  - TS −975.5 cm⁻¹ (O···H 1.15 Å, H···O 1.33 Å, C···C 1.70 Å), 10.3 kcal/mol above the named conformer; experiment gives about 24. The enol and CO₂ lie 7.8 below.
+- **R8, keto–enol tautomerization with one water** (`r8d-enolization.yaml`): acetaldehyde + water → vinyl alcohol + water, gas phase.
+  - Two protons move at once through a six-membered ring: H from C1 to the water, the water's H to the carbonyl O. TS −1828.1 cm⁻¹, 37.1 kcal/mol above the complex, which is why the textbook calls on acid or base catalysis.
+  - The product complex could not be placed and is left out of the report (the build's rule from #64).
+- **R3, the Hofmann elimination** (`r3i-hofmann-elimination.yaml`): ethyltrimethylammonium + hydroxide → ethylene + trimethylamine + water.
+  - An E2 with a neutral leaving group, anti-periplanar. TS −1191.8 cm⁻¹ (after the refinement of a soft methyl rotation), 16.7 kcal/mol above the complex.
+- **R3, the Hofmann rule: the leaving group turns the regiochemistry** (`r3j-ammonium-zaitsev.yaml`, `r3k-ammonium-hofmann.yaml`): (2-methylbutan-2-yl)trimethylammonium + ethoxide, ethanol.
+  - The skeleton, base and solvent of the bromide pair (`r3d`, `r3e`), so only the leaving group differs. Same atoms within the pair, so the TS energies compare.
+  - With trimethylammonium the Hofmann TS (the base on a methyl) lies 3.8 kcal/mol below the Zaitsev TS. With bromide the Zaitsev TS is the lower, by 0.36. The Hofmann alkene is 2.0 the less stable, so its preference is kinetic, as the textbook says.
+  - TSs −486.0 (Zaitsev) and −416.2 cm⁻¹ (Hofmann), 12.3 and 8.7 kcal/mol above their complexes.
 - **R8, aldol addition** (`r8b-aldol.yaml`): the enolate of acetaldehyde + formaldehyde → 3-oxidopropanal, water.
   - Like cyanide in the cyanohydrin lesson, the addition has no barrier at GFN2-xTB/ALPB(water): the placed molecules fall into the alkoxide. A relaxed scan of the new C–C bond from 6.5 Å, played inwards, with the qualitative label. It falls 36 kcal/mol.
 

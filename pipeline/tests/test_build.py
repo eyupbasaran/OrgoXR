@@ -31,7 +31,8 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r1h-sn2-vs-e2", "r3h-e2-vs-sn2", "r1i-sn2-ethyl",
            "r1j-sn2-neopentyl", "r11g-nitrile-oxide",
            "r9i-cope-racemic", "r6k-da-alkyne", "r1m-sn2-azide", "r1n-sn2-thiolate", "r1p-sn2-phosphine",
-           "r1q-sn2-chloroethane"]
+           "r1q-sn2-chloroethane", "r8c-decarboxylation", "r8d-enolization", "r3i-hofmann-elimination",
+           "r3j-ammonium-zaitsev", "r3k-ammonium-hofmann", "r1s-thf-closure", "r9j-17-hydrogen-shift"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -464,6 +465,13 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r1n-sn2-thiolate", [], [(1, 2)]),  # bromide off (C-S, 1.8 A, is past this test's 1.7 A for a bond)
     ("r1p-sn2-phosphine", [], [(1, 2)]),  # bromide off (C-P, 1.8 A, likewise)
     ("r1q-sn2-chloroethane", [(4, 2)], [(2, 3)]),
+    ("r8c-decarboxylation", [(3, 8)], [(7, 8), (4, 5)]),  # the enol's O-H formed, CO2 gone
+    ("r8d-enolization", [(4, 6), (3, 7)], [(1, 6)]),  # both protons moved (H7 still H-bonded to the water, 1.89 A)
+    ("r3i-hofmann-elimination", [(8, 6)], [(1, 6), (2, 3)]),  # the base took H6, trimethylamine left
+    ("r3j-ammonium-zaitsev", [(8, 7)], [(3, 7), (2, 6)]),  # H7 from C3: the more substituted alkene
+    ("r3k-ammonium-hofmann", [(8, 7)], [(1, 7), (2, 6)]),  # H7 from the methyl: the less substituted one
+    ("r1s-thf-closure", [(5, 4)], [(4, 6)]),  # the five-membered ring closed, the bromide gone
+    ("r9j-17-hydrogen-shift", [(1, 8)], [(7, 8)]),  # H8 moved end to end
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)

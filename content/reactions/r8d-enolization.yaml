@@ -1,0 +1,39 @@
+# R8 — keto–enol tautomerization helped by one water: acetaldehyde's C–H proton goes to the water as the
+# water's own proton goes to the carbonyl oxygen, all at once through a six-membered ring, giving vinyl
+# alcohol (the enol). Without the water the proton would have to jump 1,3, which is far harder; acid or base
+# catalysis does still better. Heavy atoms carry map numbers; H6 leaves C1, H7 leaves the water. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r8d-enolization-water
+module: R8
+title: "Keto–enol tautomerization with one water: acetaldehyde"
+source: "CHEM 207 textbook, enols and enolates (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[H:6][CH2:1][CH:2]=[O:3].[H:7][OH:4]"
+    name: "acetaldehyde + water"
+  I1:
+    smiles: "[CH2:1]=[CH:2][O:3][H:7].[H:6][OH:4]"
+    name: "vinyl alcohol (the enol) + water"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[4, 6], [3, 7]]
+      breaking: [[1, 6], [4, 7]]
+    arrows:
+      - { from: { lone_pair: 4 }, to: { atom: 6 } }
+      - { from: { bond: [1, 6] }, to: { bond: [1, 2] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+      - { from: { lone_pair: 3 }, to: { atom: 7 } }
+      - { from: { bond: [4, 7] }, to: { atom: 4 } }
+
+exercises: []

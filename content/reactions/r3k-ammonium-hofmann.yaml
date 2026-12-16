@@ -1,0 +1,42 @@
+# R3 — E2 regiochemistry with an ammonium leaving group, Hofmann: (2-methylbutan-2-yl)trimethylammonium +
+# ethoxide. The base takes H7 from C1, a methyl: the less substituted alkene (Hofmann). Shown with its partner lesson (r3j Zaitsev, r3k Hofmann), same atoms, so
+# the two TS energies compare; and beside the bromide pair (r3d, r3e) on the same carbon skeleton, base and
+# solvent, so that only the leaving group differs. At GFN2-xTB the Hofmann TS lies 3.8 kcal/mol below the
+# Zaitsev TS here, where with bromide the Zaitsev TS is 0.36 the lower: the leaving group turns the
+# regiochemistry round, though the Hofmann alkene is 2.0 the less stable (kinetic control). Heavy atoms carry
+# map numbers; H7 is the hydrogen the base takes. Ethanol.
+schema: orgoxr.reaction/0.1.0
+id: r3k-ammonium-hofmann
+module: R3
+title: "E2 with an ammonium leaving group, Hofmann"
+source: "CHEM 207 textbook, Hofmann elimination (to confirm with the instructor, T1.1.3)"
+solvent: ethanol
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]([H:7])[C:2]([CH3:5])([N+:6]([CH3:11])([CH3:12])[CH3:13])[CH2:3][CH3:4].[O-:8][CH2:9][CH3:10]"
+    name: "(2-methylbutan-2-yl)trimethylammonium + ethoxide"
+  I1:
+    smiles: "[CH2:1]=[C:2]([CH3:5])[CH2:3][CH3:4].[H:7][O:8][CH2:9][CH3:10].[N:6]([CH3:11])([CH3:12])[CH3:13]"
+    name: "2-methylbut-1-ene + ethanol + trimethylamine"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[8, 7]]
+      breaking: [[1, 7], [2, 6]]
+      collinear: [8, 7, 1]
+      anti_periplanar: [7, 1, 2, 6]
+    arrows:
+      - { from: { lone_pair: 8 }, to: { atom: 7 } }
+      - { from: { bond: [1, 7] }, to: { bond: [1, 2] } }
+      - { from: { bond: [2, 6] }, to: { atom: 6 } }
+
+exercises: []
