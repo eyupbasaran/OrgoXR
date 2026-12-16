@@ -9,16 +9,18 @@
 // - A reaction or conformation lesson offers one exercise per key: predict the product (R/S, E/Z), pick the
 //   atom the reagent bonds to, or turn a bond into a conformation. A key with `then: 'play'` plays its step
 //   once answered, so the student sees the prediction checked against the computed path.
-import type { ExerciseKey, Lesson } from '../lesson/package';
-import type { Verdict } from './validators';
+import type { ArrowSiteKey, ExerciseKey, Lesson, Step } from '../lesson/package';
+import type { Move, Verdict } from './validators';
 
 export type OrientKey = Extract<ExerciseKey, { validator: 'VAL-ORIENT' }>;
 export type LabelKey = Extract<ExerciseKey, { validator: 'VAL-CIP' }>;
 export type TwistKey = Extract<ExerciseKey, { validator: 'VAL-DIHEDRAL' }>;
 export type RankKey = Extract<ExerciseKey, { validator: 'VAL-RANK' }>;
 export type ChoiceKey = Extract<ExerciseKey, { validator: 'VAL-CHOICE' }>;
+export type ArrowKey = Extract<ExerciseKey, { validator: 'VAL-ARROW' }>;
 export type Task = { kind: 'orient'; key: OrientKey } | { kind: 'label'; key: LabelKey } | { kind: 'twist'; key: TwistKey }
-  | { kind: 'rank'; key: RankKey } | { kind: 'choice'; key: ChoiceKey } | { kind: 'pick'; key: ChoiceKey };
+  | { kind: 'rank'; key: RankKey } | { kind: 'choice'; key: ChoiceKey } | { kind: 'pick'; key: ChoiceKey }
+  | { kind: 'arrows'; key: ArrowKey };
 
 /** One exercise: the step it is set on (an isomer, or the reaction step) and its tasks in order. */
 export interface Exercise {
@@ -34,6 +36,7 @@ function taskOf(key: ExerciseKey): Task {
     case 'VAL-CIP': return { kind: 'label', key };
     case 'VAL-DIHEDRAL': return { kind: 'twist', key };
     case 'VAL-RANK': return { kind: 'rank', key };
+    case 'VAL-ARROW': return { kind: 'arrows', key };
     default: return key.options.every((option) => typeof option === 'number') ? { kind: 'pick', key } : { kind: 'choice', key };
   }
 }
@@ -118,6 +121,19 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       shown: `It is ${task.key.answer}: 1 → 2 → 3 runs ${turn}.`,
     };
   }
+  if (task.kind === 'arrows') {
+    const count = task.key.sets[0].length;
+    return {
+      title: 'Draw the arrows',
+      prompt: 'Draw the curved arrows of this step: pick where each electron pair starts (an atom, for its lone pair, '
+        + 'or a bond), then where it goes (an atom, or a bond).',
+      hints: ['Arrows start at electrons, a lone pair or a bond, and end where they go: a new bond, or a lone pair.',
+        `This step needs ${count} arrow${count > 1 ? 's' : ''}. The bonds that form and break are highlighted.`],
+      passed: `Right: these are the textbook arrows.${watch}`,
+      failed: () => 'Not quite.',
+      shown: `These are the arrows.${watch}`,
+    };
+  }
   if (task.kind === 'choice') {
     return {
       title: 'Predict the product',
@@ -196,6 +212,8 @@ export class Run {
   feedback = '';
   tone: Tone = 'plain';
   picked: number[] = []; // atoms picked so far, in a rank task
+  drawn: Move[] = []; // arrows drawn so far, in an arrow task
+  pending: ArrowSiteKey | null = null; // where the arrow being drawn starts
   private readonly centres: number;
 
   constructor(readonly exercise: Exercise, private readonly lesson: Lesson) {
@@ -245,8 +263,34 @@ export class Run {
     this.attempts = 0;
     this.hints = 0;
     this.picked = [];
+    this.drawn = [];
+    this.pending = null;
     this.outcome = 'open';
     [this.feedback, this.tone] = ['', 'plain'];
     return true;
   }
+}
+
+/** Why a set of drawn arrows is wrong, in the error types students make most (catalog §2, VAL-ARROW): an arrow
+ * from no electrons, electrons sent to an atom that is not a neighbour, arrows missing or too many; else the
+ * set simply does not turn the reactants into the products. `step` is the step the arrows are drawn on, and
+ * `pairs` the lone pairs of each atom at its start. */
+export function arrowError(drawn: Move[], key: ArrowKey, step: Step, pairs: number[]): string {
+  const present = new Set(step.manifest.bonds.filter((bond) => bond.order_start >= 0.5).map((bond) => bond.atoms.join('-')));
+  const atomsOf = (site: ArrowSiteKey) => (site[0] === 'lp' ? [site[1]] : [site[1], site[2]]);
+  for (const [source, sink] of drawn) {
+    if (source[0] === 'lp' && (pairs[source[1]] ?? 0) < 1) {
+      return 'An arrow starts at an atom with no lone pair. Arrows start at electrons: a lone pair or a bond.';
+    }
+    if (source[0] === 'bond' && !present.has(`${source[1]}-${source[2]}`)) {
+      return 'An arrow starts at a bond that is not there yet. Arrows start at electrons the reactants have.';
+    }
+    if (!atomsOf(sink).some((atom) => atomsOf(source).includes(atom))) {
+      return 'An arrow sends electrons to atoms its start is not part of: electrons move to a neighbouring atom or bond.';
+    }
+  }
+  const needed = key.sets[0].length;
+  if (drawn.length < needed) return `Some arrows are missing: this step moves ${needed} electron pairs.`;
+  if (drawn.length > needed) return `There are more arrows than electron pairs that move: this step moves ${needed}.`;
+  return 'These arrows do not turn the reactants into the products. Look at which bonds form and which break.';
 }

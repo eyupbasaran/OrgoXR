@@ -11,19 +11,23 @@
 //   passes, the atoms turn on to the step's first frame and the elimination plays from there.
 // - Predict (EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO, EX-R7-REGIO): R/S or E/Z buttons, or pick one of the
 //   highlighted atoms; then the step plays, so the prediction meets the computed path.
+// - Draw the arrows (EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS): pick where a pair starts (an atom for its lone
+//   pair, or a bond), then where it goes (an atom or a bond); each pick pair draws an arrow. The check compares
+//   the set with the textbook one and its accepted alternatives, and names the error when it is neither.
 import {
-  Group, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3, type Camera, type Object3D, type Raycaster,
+  ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, QuadraticBezierCurve3, Quaternion, SphereGeometry,
+  TubeGeometry, Vector3, type Camera, type Object3D, type Raycaster,
 } from 'three';
-import type { Lesson, Step } from '../lesson/package';
+import type { ArrowSiteKey, Lesson, Step } from '../lesson/package';
 import type { LessonTimeline } from '../lesson/timeline';
 import { label } from '../render/labels';
 import type { MoleculeView } from '../render/molecule';
-import { INK, atomRadius } from '../render/palette';
+import { ARROW, INK, atomRadius } from '../render/palette';
 import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
 import { ExercisePanel, type ExerciseView } from './panel';
-import { Run, exercisesOf, type Exercise, type Outcome, type Task } from './session';
-import { choice, cip, dihedral, dihedralAngle, orient, rank, turn, type Verdict } from './validators';
+import { Run, arrowError, exercisesOf, type Exercise, type Outcome, type Task } from './session';
+import { arrow, choice, cip, dihedral, dihedralAngle, orient, rank, turn, type Move, type Verdict } from './validators';
 
 export interface ExerciseScene {
   lesson: Lesson;
@@ -65,6 +69,7 @@ export class ExerciseController {
   private base = new Float32Array(0); // the step's first frame
   private positions = new Float32Array(0); // what is shown
   private twist = 0; // degrees turned from the compiler's start, in a conformation task
+  private frame = 0; // the step's frame the exercise shows
   private animation: Animation | null = null;
   private started = 0; // ms, when the task began
   private readonly marks = new Group(); // highlights, priority numbers, the R/S badge
@@ -105,6 +110,7 @@ export class ExerciseController {
     const run = this.run;
     if (!run || run.outcome !== 'open' || this.animation) return false;
     const task = run.task;
+    if (task.kind === 'arrows') return this.drawAt(ray);
     if (task.kind !== 'pick' && task.kind !== 'rank') return false;
     const atom = this.scene.views[this.step].atoms.atomAt(ray);
     if (atom === null) return false;
@@ -121,6 +127,41 @@ export class ExerciseController {
     this.marksFor();
     this.refresh();
     return true;
+  }
+
+  /** An arrow task's pick: the first site starts an arrow, the second ends it. A pick on the starting site again
+   * lets it go. False when the ray meets neither an atom nor a bond. */
+  private drawAt(ray: Raycaster): boolean {
+    const run = this.run!;
+    const view = this.scene.views[this.step].atoms;
+    const bond = view.bondAt(ray);
+    const atom = bond ? null : view.atomAt(ray);
+    if (!bond && atom === null) return false;
+    const site: ArrowSiteKey = bond ? ['bond', Math.min(...bond), Math.max(...bond)] : ['lp', atom!];
+    const start = run.pending;
+    if (!start) run.pending = site;
+    else if (JSON.stringify(start) === JSON.stringify(site)) run.pending = null;
+    else {
+      run.drawn.push([start, this.sink(start, site)]);
+      run.pending = null;
+    }
+    this.marksFor();
+    this.refresh();
+    return true;
+  }
+
+  /** Where an arrow from `start` to the picked `site` takes its pair: a bond picked is that bond; an atom picked
+   * is a lone pair on it when the arrow leaves one of its bonds, else the bond it forms with the start (with the
+   * start's atom that bonds to it in this step, for an arrow from a bond). */
+  private sink(start: ArrowSiteKey, site: ArrowSiteKey): ArrowSiteKey {
+    if (site[0] === 'bond') return site;
+    const atom = site[1];
+    if (start[0] === 'bond' && (start[1] === atom || start[2] === atom)) return ['lp', atom];
+    const ends = start[0] === 'lp' ? [start[1]] : [start[1], start[2]];
+    const bonds = this.scene.lesson.steps[this.step].manifest.bonds;
+    const forms = (end: number) => bonds.some((b) => b.atoms.includes(end) && b.atoms.includes(atom) && b.order_end > b.order_start);
+    const end = ends.find(forms) ?? ends[0];
+    return ['bond', Math.min(end, atom), Math.max(end, atom)];
   }
 
   /** Per frame; false when no exercise runs. */
@@ -143,7 +184,7 @@ export class ExerciseController {
         return this.run !== null;
       }
     }
-    this.scene.views[this.step].atoms.update(this.positions, 0);
+    this.scene.views[this.step].atoms.update(this.positions, this.frame);
     this.place();
     return true;
   }
@@ -159,7 +200,12 @@ export class ExerciseController {
     const exercise = this.exercises[index];
     this.step = scene.lesson.steps.findIndex((step) => step.manifest.id === exercise.step);
     const step: Step = scene.lesson.steps[this.step];
-    this.base = step.positions.slice(0, step.atoms * 3);
+    // a conformation task's key is worked out on the step's first frame; any other task starts where the path
+    // does, after an approach (SN2's hydroxide is 6.5 Å away at the first frame)
+    const path = step.manifest.segments.find((segment) => segment.kind === 'path');
+    const frame = exercise.tasks[0].kind === 'twist' ? 0 : path?.start ?? 0;
+    this.base = step.positions.slice(frame * step.atoms * 3, (frame + 1) * step.atoms * 3);
+    this.frame = frame;
     this.positions = this.base.slice();
     this.run = new Run(exercise, scene.lesson);
     this.animation = null;
@@ -250,6 +296,16 @@ export class ExerciseController {
       this.marksFor();
       return this.refresh();
     }
+    if ((name === 'clear' || name === 'undo') && task.kind === 'arrows' && run.outcome === 'open') {
+      if (name === 'clear') run.drawn = [];
+      else run.drawn.pop();
+      run.pending = null;
+      this.marksFor();
+      return this.refresh();
+    }
+    if (task.kind === 'arrows' && name === 'check' && !this.animation && run.outcome === 'open') {
+      return this.answer(arrow(run.drawn, task.key.sets as Move[][]));
+    }
     if (this.animation || run.outcome !== 'open') return;
     if (task.kind === 'label' && (name === 'R' || name === 'S')) return this.answer(cip(name, task.key.answer));
     if (task.kind === 'choice' && task.key.options.includes(name)) return this.answer(choice(name, task.key.answer));
@@ -267,6 +323,15 @@ export class ExerciseController {
     this.log('check', verdict.passed, verdict.measured);
     if (verdict.passed) this.scene.buzz?.(0.6, 80);
     const outcome = run.outcome as Outcome; // check() has moved it on from open
+    if (task.kind === 'arrows' && outcome === 'passed' && (verdict.measured ?? 0) >= 1) {
+      run.feedback = 'Right: an accepted alternative, the same pairs going the other way round the ring.'
+        + (task.key.then === 'play' ? ' Watch it happen.' : '');
+    }
+    if (task.kind === 'arrows' && outcome === 'open') {
+      const step = this.scene.lesson.steps[this.step];
+      const start = this.scene.lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from);
+      run.feedback = arrowError(run.drawn, task.key, step, start?.lone_pairs ?? []);
+    }
     if (outcome === 'shown') {
       this.log('shown', null, null);
       if (task.kind === 'orient') this.spinTo(this.bond(task), this.viewDirection(task));
@@ -306,7 +371,11 @@ export class ExerciseController {
     const heading = [`Exercise ${this.current + 1} of ${this.exercises.length}`, `${task.key.id} ${words.title}`,
       ...(tasks > 1 ? [`task ${run.index + 1} of ${tasks}`] : [])].join(' · ');
     const buttons: ExerciseView['buttons'] = [];
-    if (run.outcome === 'open') {
+    if (run.outcome === 'open' && task.kind === 'arrows') {
+      buttons.push({ name: 'check', label: 'Check' });
+      if (run.drawn.length) buttons.push({ name: 'undo', label: 'Undo' }, { name: 'clear', label: 'Clear' });
+      if (run.hints < 2) buttons.push({ name: 'hint', label: run.hints ? 'Another hint' : 'Hint' });
+    } else if (run.outcome === 'open') {
       if (task.kind === 'label') buttons.push({ name: 'R', label: 'R' }, { name: 'S', label: 'S' });
       else if (task.kind === 'choice') buttons.push(...task.key.options.map((option) => ({ name: String(option), label: String(option) })));
       else if (task.kind === 'rank') {
@@ -351,7 +420,9 @@ export class ExerciseController {
       .multiplyScalar(1 / rows.length);
     const local = task.kind === 'twist' ? middle(task.key.turn.axis)
       : task.kind === 'pick' ? middle(task.key.options as number[])
-        : task.kind === 'choice' ? middle(task.key.atoms ?? [0]) : this.local(task.key.centre);
+        : task.kind === 'choice' ? middle(task.key.atoms ?? [0])
+          : task.kind === 'arrows' ? middle([...new Set(task.key.sets[0].flat().flatMap((site) => site.slice(1) as number[]))])
+            : this.local(task.key.centre);
     this.scene.molecule.position.copy(local.applyQuaternion(this.scene.molecule.quaternion).negate());
   }
 
@@ -471,6 +542,15 @@ export class ExerciseController {
       if (run.outcome !== 'open') tag(task.key.answer as number, '✓', 0.5);
     } else if (task.kind === 'choice') {
       for (const atom of task.key.atoms ?? []) halo(atom);
+    } else if (task.kind === 'arrows') {
+      if (run.pending?.[0] === 'lp') halo(run.pending[1]);
+      if (run.pending?.[0] === 'bond') this.bondMark(run.pending[1], run.pending[2]);
+      if (run.hints >= 2) { // the bonds that form and break
+        const bonds = this.scene.lesson.steps[this.step].manifest.bonds;
+        for (const bond of bonds) if (bond.role === 'forming' || bond.role === 'breaking') this.bondMark(...bond.atoms);
+      }
+      const shown = run.outcome === 'shown' ? (task.key.sets[0] as Move[]) : run.drawn;
+      for (const move of shown) this.marks.add(this.curvedArrow(move));
     } else {
       halo(task.key.centre);
       if (task.kind === 'orient' && run.hints >= 2) halo(task.key.away);
@@ -488,9 +568,65 @@ export class ExerciseController {
     this.place();
   }
 
-  /** Keep the marks on their atoms. */
+  /** Keep the marks on their atoms (arrows and bond marks are drawn where the atoms are, and stay). */
   private place(): void {
-    for (const child of this.marks.children) child.position.fromArray(this.positions, 3 * child.userData.row);
+    for (const child of this.marks.children) {
+      if (child.userData.row !== undefined) child.position.fromArray(this.positions, 3 * child.userData.row);
+    }
+  }
+
+  /** A small ring at the middle of bond a–b. */
+  private bondMark(a: number, b: number): void {
+    const mesh = new Mesh(new SphereGeometry(0.28, 20, 14),
+      new MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.35, depthWrite: false }));
+    mesh.position.copy(this.local(a).add(this.local(b)).multiplyScalar(0.5));
+    this.marks.add(mesh);
+  }
+
+  /** Where an arrow meets a site: a bond's middle, or just off an atom for a lone pair, away from the middle of
+   * the atoms the step changes. */
+  private sitePoint(site: ArrowSiteKey, middle: Vector3): Vector3 {
+    if (site[0] === 'bond') return this.local(site[1]).add(this.local(site[2])).multiplyScalar(0.5);
+    const at = this.local(site[1]);
+    const out = at.clone().sub(middle);
+    if (out.lengthSq() < 1e-6) out.set(0, 1, 0);
+    return at.add(out.normalize().multiplyScalar(0.45));
+  }
+
+  /** A drawn arrow: an orange tube bowing away from the reaction's middle, with a cone at its end. */
+  private curvedArrow([source, sink]: Move): Group {
+    const task = this.run!.task;
+    const atoms = task.kind === 'arrows' ? [...new Set(task.key.sets[0].flat().flatMap((site) => site.slice(1) as number[]))] : [];
+    const middle = atoms.reduce((sum, row) => sum.add(this.local(row)), new Vector3()).multiplyScalar(1 / Math.max(atoms.length, 1));
+    const from = this.sitePoint(source, middle);
+    let to = this.sitePoint(sink, middle);
+    if (source[0] === 'lp' && sink[0] === 'bond' && sink.slice(1).includes(source[1])) { // a lone pair forming a bond:
+      const target = this.local(sink[1] === source[1] ? sink[2] : sink[1]); // point at the atom it bonds to
+      to = target.addScaledVector(target.clone().sub(from).normalize(), -0.4);
+    }
+    const chord = to.clone().sub(from);
+    const centre = from.clone().add(to).multiplyScalar(0.5);
+    // bow across the line of sight, so the curve shows on screen, and away from the reaction's middle
+    const look = new Vector3(0, 0, -1).applyQuaternion(this.cameraTurn())
+      .applyQuaternion(this.scene.molecule.getWorldQuaternion(new Quaternion()).invert());
+    const side = chord.clone().cross(look);
+    if (side.lengthSq() < 1e-6) side.set(0, 1, 0).cross(chord);
+    if (side.dot(centre.clone().sub(middle)) < 0) side.negate();
+    side.normalize().multiplyScalar(Math.max(0.35 * chord.length(), 0.6));
+    const curve = new QuadraticBezierCurve3(from, centre.add(side), to);
+    // drawn over the atoms: the student's own arrows must never hide behind them
+    const material = new MeshStandardMaterial({ color: ARROW, emissive: ARROW, emissiveIntensity: 0.35, roughness: 0.45,
+      depthTest: false, transparent: true });
+    const group = new Group();
+    group.renderOrder = 6;
+    group.add(new Mesh(new TubeGeometry(curve, 32, 0.08, 10, false), material));
+    const head = new Mesh(new ConeGeometry(0.18, 0.36, 18), material);
+    const tangent = curve.getTangent(1).normalize();
+    head.position.copy(to).addScaledVector(tangent, -0.1);
+    head.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), tangent);
+    group.add(head);
+    group.traverse((item) => (item.renderOrder = 6));
+    return group;
   }
 
   private key(event: KeyboardEvent): void {

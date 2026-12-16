@@ -312,6 +312,17 @@
         },
         {
           "properties": {
+            "validator": { "const": "VAL-ARROW" },
+            "sets": {
+              "type": "array", "minItems": 1,
+              "description": "The accepted arrow sets, the canonical one first; each a list of moves [source, sink], a site being [\"lp\", atom] or [\"bond\", a, b] with a < b",
+              "items": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "array", "minItems": 2, "maxItems": 3 } } }
+            }
+          },
+          "required": ["sets"]
+        },
+        {
+          "properties": {
             "validator": { "const": "VAL-RANK" },
             "centre": { "$ref": "#/$defs/index" },
             "answer": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 2, "description": "The items in order, highest first" }

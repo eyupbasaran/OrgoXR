@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from orgoxr import definitions, exercises, package, validators
+from orgoxr import definitions, exercises, package, structures, validators
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
@@ -23,7 +23,8 @@ def _lesson(name: str):
 
 def test_every_lesson_that_lists_a_built_type_has_keys():
     assert WITH_EXERCISES == ["c1-butane", "r1-sn2", "r3-e2", "r3b-e2-z", "r5-hydroboration", "r5b-hydroboration-propene",
-                              "r7a-epoxide-base", "r7b-epoxide-acid", "s1-bromobutane", "s2-butanol", "s3-alanine",
+                              "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid", "s1-bromobutane", "s2-butanol",
+                              "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
                               "s8-dimethylcyclohexane"]
 
@@ -114,3 +115,21 @@ def test_butane_starts_syn_for_anti_and_anti_for_gauche():
         turned = validators.turn(positions, key["turn"]["axis"], key["turn"]["atoms"], key["turn"]["start"])
         assert validators.off(validators.dihedral_angle(turned, *key["dihedral"]), start) < 0.5
     assert c02["absolute"] and not c01.get("absolute")
+
+
+@pytest.mark.parametrize("name, sets", [("r1-sn2", 1), ("r3-e2", 1), ("r6-diels-alder", 2)])
+def test_the_arrow_key_puts_the_written_set_first_and_holds_every_derived_one(name, sets):
+    from orgoxr.analysis import arrows
+    defn, stored, maps = _lesson(name)
+    key = next(k for k in stored.manifest["exercises"] if k["validator"] == "VAL-ARROW")
+    assert len(key["sets"]) == sets and key["then"] == "play"
+    step = defn.steps[0]
+    orders = structures.bond_orders(definitions.numbered(defn, step.source))
+    written = arrows.moves_of(step.arrows, orders, structures.bond_orders(definitions.numbered(defn, step.target)))
+
+    def back(site):
+        return ("lp", maps[site[1]]) if site[0] == "lp" else ("bond", *sorted((maps[site[1]], maps[site[2]])))
+
+    first = frozenset((back(source), back(sink), 1) for source, sink in key["sets"][0])
+    assert first == written
+    assert validators.arrow(list(reversed(key["sets"][0])), key["sets"]).measured == 0.0

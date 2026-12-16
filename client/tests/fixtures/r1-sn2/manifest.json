@@ -159,6 +159,14 @@
   },
   "exercises": [
     {
+      "id": "EX-R1-ARROWS",
+      "template": "ARR",
+      "validator": "VAL-ARROW",
+      "step": "s1",
+      "sets": [[[["bond", 1, 2], ["lp", 2]], [["lp", 5], ["bond", 1, 5]]]],
+      "then": "play"
+    },
+    {
       "id": "EX-R1-PRODUCT",
       "template": "LAB",
       "validator": "VAL-CIP",
