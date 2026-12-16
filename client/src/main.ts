@@ -265,6 +265,7 @@ async function main(): Promise<void> {
     },
     footer: still ? null : document.querySelector<HTMLElement>('.controls'),
     buzz: (intensity, milliseconds) => pointers.buzz(intensity, milliseconds),
+    headset: () => renderer.xr.isPresenting,
   });
   panels.push(exercises.panel);
 

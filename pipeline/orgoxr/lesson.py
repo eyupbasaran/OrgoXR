@@ -83,7 +83,7 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
         steps.append(entry)
     drawing = depiction.depict(defn)
     still = {"stereo": _stereo(defn, frames, maps)} if all(step.kind == "static" for step in defn.steps) else {}
-    keys = exercises.keys(defn, arrays, maps)
+    keys = exercises.keys(defn, arrays, maps, steps)
     manifest = {
         "schema": SCHEMA,
         "id": defn.id,

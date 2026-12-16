@@ -1,6 +1,7 @@
 // The exercise panel, in place of the energy panel while an exercise runs: where the student is, the task,
-// the hint asked for, the feedback on the last answer, a dial for turning a bond (conformation tasks) and
-// the buttons the task takes. The same panel serves the headset and the desktop (UI-07).
+// the hint asked for, the feedback on the last answer, a dial (for turning a bond, or moving along the lesson's
+// frames) and the buttons the task takes. The same panel serves the headset and the desktop (UI-07).
+// A task on the energy profile draws the profile over the dial, its knob riding on the curve.
 // The texture is redrawn only when the text or the buttons change; the dial's knob is a mesh of its own,
 // so turning it uploads nothing.
 import { CanvasTexture, CircleGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Vector2 } from 'three';
@@ -12,6 +13,7 @@ const W = 1024;
 const H = 470;
 const ROW = { top: 382, bottom: 444 };
 const DIAL = { left: 60, right: 964, y: 352, reach: 26 };
+const CURVE = { top: 262, bottom: 344 }; // the profile's band, above the dial's line
 const MUTED = '#B9B8B2';
 const TONES: Record<Tone, string> = { plain: INK, good: '#8FD9A8', bad: '#F4B183' };
 
@@ -22,7 +24,16 @@ export interface ExerciseView {
   feedback: string;
   tone: Tone;
   buttons: { name: ExerciseButton; label: string }[];
-  dial: boolean;
+  dial: Dial | null;
+  controls?: string; // how to turn the molecule, on the desktop
+}
+
+/** The dial: what it does, and for a task on the energy profile the profile itself (energies, one per frame) and
+ * where the lesson's steps meet (frame numbers). */
+export interface Dial {
+  label: string;
+  curve?: number[];
+  joins?: number[];
 }
 
 export class ExercisePanel implements Panel {
@@ -31,8 +42,10 @@ export class ExercisePanel implements Panel {
   private readonly texture: CanvasTexture;
   private readonly knob: Mesh;
   private boxes: { name: ExerciseButton; left: number; right: number }[] = [];
-  private dial = false;
+  private dial: Dial | null = null;
   private shown = '';
+  private readonly height: number;
+  private value = 0.5; // where the knob is, 0–1 along the dial
 
   constructor() {
     this.canvas.width = W;
@@ -41,6 +54,7 @@ export class ExercisePanel implements Panel {
     this.texture.colorSpace = SRGBColorSpace;
     this.texture.anisotropy = 4;
     const height = (PANEL_WIDTH * H) / W;
+    this.height = height;
     this.mesh = new Mesh(new PlaneGeometry(PANEL_WIDTH, height),
       new MeshBasicMaterial({ map: this.texture, transparent: true, toneMapped: false, depthWrite: false }));
     this.mesh.renderOrder = 3;
@@ -54,15 +68,21 @@ export class ExercisePanel implements Panel {
     if (state === this.shown) return;
     this.shown = state;
     this.dial = view.dial;
-    this.knob.visible = view.dial;
+    this.knob.visible = view.dial !== null;
+    this.setDial(this.value); // on the curve, if there is one now
     this.draw(view);
     this.texture.needsUpdate = true;
   }
 
-  /** Put the dial's knob at `value`, 0–1 along the dial. */
+  /** Put the dial's knob at `value`, 0–1 along the dial; on a profile, on the curve there. */
   setDial(value: number): void {
-    const x = DIAL.left + Math.min(Math.max(value, 0), 1) * (DIAL.right - DIAL.left);
+    const k = Math.min(Math.max(value, 0), 1);
+    this.value = k;
+    const x = DIAL.left + k * (DIAL.right - DIAL.left);
     this.knob.position.x = (x / W - 0.5) * PANEL_WIDTH;
+    const curve = this.dial?.curve;
+    const y = curve ? curveY(curve, curve[Math.round(k * (curve.length - 1))]) : DIAL.y;
+    this.knob.position.y = (0.5 - y / H) * this.height;
   }
 
   hit(uv: Vector2): PanelAction | null {
@@ -72,10 +92,43 @@ export class ExercisePanel implements Panel {
       const box = this.boxes.find((item) => x >= item.left && x <= item.right);
       return box ? { kind: 'ex', name: box.name } : null;
     }
-    if (this.dial && Math.abs(y - DIAL.y) <= DIAL.reach && x >= DIAL.left - 30 && x <= DIAL.right + 30) {
+    const top = this.dial?.curve ? CURVE.top : DIAL.y - DIAL.reach;
+    if (this.dial && y >= top && y <= DIAL.y + DIAL.reach && x >= DIAL.left - 30 && x <= DIAL.right + 30) {
       return { kind: 'turn', value: Math.min(Math.max((x - DIAL.left) / (DIAL.right - DIAL.left), 0), 1) };
     }
     return null;
+  }
+
+  /** The energy profile over the dial: a faint fill under the curve, the curve, and a tick where steps meet. */
+  private profile(c: CanvasRenderingContext2D, curve: number[], joins: number[]): void {
+    const x = (i: number) => DIAL.left + (i / Math.max(curve.length - 1, 1)) * (DIAL.right - DIAL.left);
+    c.strokeStyle = 'rgba(240, 239, 236, 0.18)';
+    c.lineWidth = 2;
+    for (const join of joins) {
+      c.beginPath();
+      c.moveTo(x(join), CURVE.top - 4);
+      c.lineTo(x(join), DIAL.y - 8);
+      c.stroke();
+    }
+    c.beginPath();
+    curve.forEach((energy, i) => (i ? c.lineTo(x(i), curveY(curve, energy)) : c.moveTo(x(i), curveY(curve, energy))));
+    c.strokeStyle = INK;
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.lineTo(x(curve.length - 1), DIAL.y - 8);
+    c.lineTo(x(0), DIAL.y - 8);
+    c.closePath();
+    c.fillStyle = 'rgba(240, 239, 236, 0.08)';
+    c.fill();
+    c.fillStyle = MUTED;
+    c.font = '16px system-ui, sans-serif';
+    c.save();
+    c.translate(DIAL.left - 22, (CURVE.top + DIAL.y) / 2);
+    c.rotate(-Math.PI / 2);
+    c.textAlign = 'center';
+    c.fillText('energy', 0, 0);
+    c.restore();
   }
 
   private draw(view: ExerciseView): void {
@@ -90,8 +143,9 @@ export class ExercisePanel implements Panel {
     c.fillText(view.heading, 40, 50, W - 80);
     c.fillStyle = INK;
     c.font = '600 28px system-ui, sans-serif';
+    const curve = view.dial?.curve;
     let y = 94;
-    for (const line of wrap(c, view.prompt, W - 80).slice(0, 3)) {
+    for (const line of wrap(c, view.prompt, W - 80).slice(0, curve ? 2 : 3)) {
       c.fillText(line, 40, y);
       y += 36;
     }
@@ -99,7 +153,7 @@ export class ExercisePanel implements Panel {
       c.font = '22px system-ui, sans-serif';
       c.fillStyle = '#F6D58E';
       y += 4;
-      for (const line of wrap(c, `Hint: ${view.hint}`, W - 80).slice(0, 2)) {
+      for (const line of wrap(c, `Hint: ${view.hint}`, W - 80).slice(0, curve ? 1 : 2)) {
         c.fillText(line, 40, y);
         y += 29;
       }
@@ -107,8 +161,8 @@ export class ExercisePanel implements Panel {
     if (view.feedback) {
       c.font = '600 24px system-ui, sans-serif';
       c.fillStyle = TONES[view.tone];
-      y = Math.max(y + 6, view.dial ? 284 : 300);
-      for (const line of wrap(c, view.feedback, W - 80).slice(0, 2)) {
+      y = curve ? y + 8 : Math.max(y + 6, view.dial ? 284 : 300);
+      for (const line of wrap(c, view.feedback, W - 80).slice(0, curve ? 1 : 2)) {
         c.fillText(line, 40, y);
         y += 30;
       }
@@ -121,11 +175,17 @@ export class ExercisePanel implements Panel {
       c.moveTo(DIAL.left, DIAL.y);
       c.lineTo(DIAL.right, DIAL.y);
       c.stroke();
+      if (curve) this.profile(c, curve, view.dial.joins ?? []);
       c.fillStyle = MUTED;
       c.font = '18px system-ui, sans-serif';
       c.textAlign = 'center';
-      c.fillText('◀ turn the front carbon ▶', (DIAL.left + DIAL.right) / 2, DIAL.y - 14);
+      c.fillText(view.dial.label, (DIAL.left + DIAL.right) / 2, curve ? DIAL.y + 22 : DIAL.y - 14);
       c.textAlign = 'left';
+    }
+    if (view.controls && !view.dial) {
+      c.fillStyle = MUTED;
+      c.font = '17px system-ui, sans-serif';
+      c.fillText(view.controls, 40, ROW.top - 14, W - 80);
     }
     this.boxes = [];
     let x = 40;
@@ -143,6 +203,12 @@ export class ExercisePanel implements Panel {
       button(c, { left: W - 40 - width, right: W - 40, ...ROW }, exit.label);
     }
   }
+}
+
+/** Where an energy sits in the profile's band: the curve's lowest point at the bottom, its highest at the top. */
+function curveY(curve: number[], energy: number): number {
+  const [low, high] = [Math.min(...curve), Math.max(...curve)];
+  return CURVE.bottom - ((energy - low) / Math.max(high - low, 1e-6)) * (CURVE.bottom - CURVE.top);
 }
 
 /** `text` broken into lines no wider than `width` in the context's current font. */

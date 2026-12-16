@@ -6,17 +6,28 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** thirteen types, with VAL-CIP, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-RANK and VAL-ARROW.
+**Built (14 Dec 2026):** 27 types (20 of the 30 core types and 7 stretch types), with VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RANK, VAL-PROFILE and VAL-ARROW.
 
 | Types | On |
 |---|---|
 | EX-S01, EX-S02, EX-S03 | The eight stereochemistry lessons with a stereocentre |
-| EX-C01, EX-C02 | Butane |
-| EX-R1-PRODUCT | SN2 |
+| EX-C01, EX-C02, EX-C03, EX-C07 | Butane |
+| EX-C05, EX-C06 | The chair flip of methylcyclohexane |
+| EX-R1-APPROACH, EX-R1-PRODUCT, EX-R1-PROFILE | SN2 |
+| EX-R2-FACES | SN1 |
 | EX-R3-ANTI, EX-R3-PRODUCT | Both E2 conformers |
 | EX-R5-REGIO | Both hydroborations |
+| EX-R6-ENDO | Four Diels–Alder lessons: cyclopentadiene and furan with maleic anhydride, endo and exo |
+| EX-R6-SCIS | Butadiene's rotation |
 | EX-R7-REGIO | Both epoxide openings |
-| EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS | SN2, E2, Diels–Alder |
+| EX-R8-APPROACH | Cyanide and acetaldehyde |
+| EX-R1-ARROWS, EX-R2-ARROWS, EX-R3-ARROWS, EX-R5-ARROWS, EX-R6-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS | SN2, SN1 (the ionization), E2, hydroboration, Diels–Alder, the epoxide opened under base, cyanide addition |
+
+Not built, of the core 30:
+- **EX-S04 to EX-S08 and EX-C04** need a second molecule on screen, a drawing to match, or a structure the student edits; they come next.
+- **EX-R2-PROFILE.** The SN1 lesson's energies come from relaxed scans, labelled qualitative, and their highest point lies on water's capture of the cation (20.3 kcal/mol), not on the ionization (19.1). Marking the rate-determining step on that profile would teach the wrong step. It waits for the instructor (reaction catalog §4, question 15).
+- **EX-R4-APPROACH, EX-R4-PRODUCT.** There is no bromine lesson: GFN2-xTB does not form the bromonium (reaction catalog §4, question 13).
+- **EX-R5-SYN.** The hydroboration lessons stop before the oxidation (question 6).
 
 - The compiler writes each lesson's answer keys into its manifest (`exercises[]`, `pipeline/orgoxr/exercises.py`), for the types its definition lists that are built.
 - The validators are pure functions in Python (`pipeline/orgoxr/validators.py`) and TypeScript (`client/src/exercise/validators.ts`). Both pass the golden vectors in `validators/vectors/v1.json`.
@@ -32,6 +43,16 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
   - VAL-ARROW compares the set, in any order, with every set the intermediates allow (`analysis.arrows.derive`). The definition's own set counts as canonical, and a cyclic step drawn the other way round as an accepted alternative.
   - A wrong set is told its error: an arrow from no electrons, electrons sent to atoms that are not neighbours, arrows missing, or too many.
   - Then the step plays.
+- **EX-C03, EX-C06 and EX-R1-PROFILE** put the energy profile on the panel, with the dial under it; the dial moves through every frame of every step in turn, and the knob rides on the curve. The key is the frame of the profile's highest point (EX-C03, butane's syn), or of each step's TS (EX-C06: either half-chair passes; EX-R1-PROFILE), within 3 frames.
+- **EX-C05** runs the chair flip with the dial; the check passes only on a chair (all six ring dihedrals 30° or more, alternating in sign) with the methyl equatorial (more than 30° from the ring's normal), so the twist-boat between the chairs fails.
+- **EX-C07** has three buttons, anti, gauche and syn, pressed in order of energy, the most stable first; each shows its conformation as it is pressed. The order and the energies are the lesson's own (0.0, 0.6 and 4.9 kcal/mol).
+- **EX-R1-APPROACH and EX-R8-APPROACH** hold the nucleophile still on the student's left, with a line to the carbon, while the student turns the substrate. On the desktop, Shift-drag turns it in the screen's plane, the turn a trackball cannot give. A wrong SN2 approach is told which way the leaving group must still turn (towards or away from the student, up or down). The windows:
+  - SN2: Nu–C–LG 150–180°. The catalog's 160° was a starting value; the lesson's computed TS has O–C–Br at 160°, and its path dips to 156° just before.
+  - Carbonyl: Nu–C=O 95–120°, and within 30° of the carbonyl's normal. The lesson's scan holds the window from 2.5 Å in; its far end, made by pulling the cyanide out of the product along the new bond, comes in 36° off the normal.
+  - Once the approach passes, the step's own first frame takes over, turned so its nucleophile comes in from where the student held it, and the step plays.
+- **EX-R6-ENDO** looks along the dienophile's C=C: the diene's middle and its bridge show on either side, and the anhydride leans over one of them. The key is read from the TS: endo when the substituents lie on the side of the diene's middle C–C bond.
+- **EX-R2-FACES** asks what water's attack on each face of the flat tert-butyl cation gives: the same product, since the carbon is no stereocentre.
+- **EX-R3-PRODUCT** now uses VAL-EZ, as this catalog had it.
 - Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
 
 ## 1. Templates (proposal §2.1)
@@ -61,7 +82,7 @@ All validators are pure functions of geometry and of answer keys precomputed by 
 | VAL-RMSD | RMSD between corresponding atoms after the student's placement (no automatic alignment) | ≤ 0.5 Å |
 | VAL-DIHEDRAL | Dihedral angle inside a target window | per exercise (e.g., 180° ± 20°) |
 | VAL-AXEQ | Substituent axial vs equatorial: angle between the C–X bond and the local ring normal | axial if ≤ 30° |
-| VAL-APPROACH | Angle between the approach vector and a reference axis. SN2: Nu–C–LG ≥ 160°. Bromonium opening: anti, ≥ 150°. Bürgi–Dunitz: Nu···C=O angle in 95°–120°, and ≤ 30° from the carbonyl-plane normal | per exercise |
+| VAL-APPROACH | Angle between the approach vector and a reference axis. SN2: Nu–C–LG ≥ 160° (built at ≥ 150°, see above). Bromonium opening: anti, ≥ 150°. Bürgi–Dunitz: Nu···C=O angle in 95°–120°, and ≤ 30° from the carbonyl-plane normal | per exercise |
 | VAL-ARROW | Apply the student's arrows to the reactant bond-electron matrix and compare with the next intermediate, modulo the declared equivalent arrow sets (both cyclic directions for Diels–Alder; ADR-04). Checks on the way: every source holds electrons, every target is adjacent or bond-forming, no valence violations. Feedback has three levels: canonical, accepted alternative, or wrong with the error type (arrow from no electrons, electrons moved to a non-adjacent atom, valence violation, missing arrow) | exact |
 | VAL-CHOICE | Selection equals the answer key | exact |
 | VAL-RANK | Ordering equals the answer key | exact |

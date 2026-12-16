@@ -40,4 +40,4 @@ steps:
       - { from: { bond: [6, 7] }, to: { atom: 4 } }
       - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
 
-exercises: []
+exercises: [EX-R6-ENDO]

@@ -96,6 +96,57 @@ export function rank(answer: readonly unknown[], key: readonly unknown[]): Verdi
   return { passed: answer.length === key.length && placed === key.length, measured: placed };
 }
 
+/** VAL-EZ: the chosen E or Z is the double bond's label. */
+export function ez(answer: string, key: string): Verdict {
+  return { passed: answer === key, measured: null };
+}
+
+/** VAL-PROFILE: the frame picked on the energy profile lies within `k` frames of a target, counting frames
+ * through the lesson's steps in order. It measures how many frames the pick is from the nearest target. */
+export function profile(answer: number, targets: readonly number[], k = 3): Verdict {
+  const measured = Math.min(...targets.map((target) => Math.abs(answer - target)));
+  return { passed: measured <= k, measured };
+}
+
+/** VAL-APPROACH: the angle Nu–C–reference lies between `low` and `high`; with `plane` (three atoms), the
+ * nucleophile also comes in within `normal` degrees of their plane's normal, from either side. It measures
+ * the Nu–C–reference angle. */
+export function approach(positions: ArrayLike<number>, nucleophile: number, centre: number, reference: number,
+  low: number, high: number, plane?: readonly [number, number, number] | null, normal?: number | null): Verdict {
+  const attack = sub(at(positions, nucleophile), at(positions, centre));
+  const measured = rounded(angle(attack, sub(at(positions, reference), at(positions, centre))));
+  let passed = low <= measured && measured <= high;
+  if (plane) {
+    const [a, b, c] = plane.map((i) => at(positions, i));
+    const tilt = angle(attack, cross(sub(b, a), sub(c, a)));
+    passed = passed && Math.min(tilt, 180 - tilt) <= (normal ?? 90);
+  }
+  return { passed, measured };
+}
+
+/** VAL-AXEQ: the ring is a chair (all six dihedrals at 30° or more, alternating in sign), and the bond from
+ * `atom` to `substituent` is axial (within `tolerance` of the ring's normal, by Newell's method) or equatorial,
+ * as `answer` says. It measures the bond's angle to the normal, folded into [0, 90]. */
+export function axeq(positions: ArrayLike<number>, ring: readonly number[], atom: number, substituent: number,
+  answer: string, tolerance = 30): Verdict {
+  const n = ring.length;
+  const centre = ring.reduce<V>((sum, i) => {
+    const p = at(positions, i);
+    return [sum[0] + p[0] / n, sum[1] + p[1] / n, sum[2] + p[2] / n];
+  }, [0, 0, 0]);
+  const around = ring.map((i) => sub(at(positions, i), centre));
+  let normal: V = [0, 0, 0];
+  for (let k = 0; k < n; k++) {
+    const c = cross(around[k], around[(k + 1) % n]);
+    normal = [normal[0] + c[0], normal[1] + c[1], normal[2] + c[2]];
+  }
+  const tilt = angle(sub(at(positions, substituent), at(positions, atom)), normal);
+  const measured = rounded(Math.min(tilt, 180 - tilt));
+  const turns = ring.map((_, k) => dihedralAngle(positions, ring[k], ring[(k + 1) % n], ring[(k + 2) % n], ring[(k + 3) % n]));
+  const chair = turns.every((t, k) => Math.abs(t) >= 30 && t * turns[(k + 1) % n] < 0);
+  return { passed: chair && (measured <= tolerance) === (answer === 'axial'), measured };
+}
+
 /** `positions` with `atoms` turned rigidly by `degrees` about the axis from atom axis[0] to atom axis[1],
  * right-handed (Rodrigues), written into `out` (which may be `positions`). */
 export function turn(positions: ArrayLike<number>, axis: [number, number], atoms: number[], degreesBy: number,

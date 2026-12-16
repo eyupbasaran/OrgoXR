@@ -40,4 +40,4 @@ steps:
       - { from: { bond: [1, 2] }, to: { atom: 7 } }
       - { from: { bond: [7, 8] }, to: { atom: 1 } }
 
-exercises: [EX-R5-REGIO, EX-R5-SYN]
+exercises: [EX-R5-REGIO, EX-R5-ARROWS, EX-R5-SYN]

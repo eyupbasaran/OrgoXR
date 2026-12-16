@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB/ALPB(methanol)",
     "solvent": "methanol",
-    "definition_sha256": "d9a8be6d1b7b17028c932ec776e8f25a6a49e5d4f9b54ef72ff8ce13ae19a5db",
+    "definition_sha256": "b0849516ec98bd5a19d9604080df9d322b57ae5832f39a42b817b0fe6d0f8412",
     "qualitative_energies": true
   },
   "binary": {
@@ -295,6 +295,14 @@
       "options": [1, 2],
       "answer": 2,
       "condition": "base",
+      "then": "play"
+    },
+    {
+      "id": "EX-R7-ARROWS",
+      "template": "ARR",
+      "validator": "VAL-ARROW",
+      "step": "s1",
+      "sets": [[[["bond", 0, 2], ["lp", 0]], [["lp", 5], ["bond", 2, 5]]]],
       "then": "play"
     }
   ]

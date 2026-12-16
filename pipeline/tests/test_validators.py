@@ -28,6 +28,16 @@ def _verdict(case: dict) -> validators.Verdict:
         return validators.rank(given["answer"], given["key"])
     if case["validator"] == "VAL-ARROW":
         return validators.arrow(given["answer"], given["key"])
+    if case["validator"] == "VAL-EZ":
+        return validators.ez(given["answer"], given["key"])
+    if case["validator"] == "VAL-PROFILE":
+        return validators.profile(given["answer"], given["targets"], given["k"])
+    if case["validator"] == "VAL-APPROACH":
+        return validators.approach(given["positions"], given["nucleophile"], given["centre"], given["reference"],
+                                   given["low"], given["high"], given.get("plane"), given.get("normal"))
+    if case["validator"] == "VAL-AXEQ":
+        return validators.axeq(given["positions"], given["ring"], given["atom"], given["substituent"], given["answer"],
+                               given["tolerance"])
     raise AssertionError(f"no validator {case['validator']}")
 
 

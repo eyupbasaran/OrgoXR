@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB/ALPB(thf)",
     "solvent": "thf",
-    "definition_sha256": "81e70d85c880bbbbfaa83de4112331e424660f0a9a87fe321d2755eb03a26aab",
+    "definition_sha256": "7aea203c04f53205a1af3d14bbebe07e55db1593ede8e46b97b75d38dbd42952",
     "qualitative_energies": true
   },
   "binary": {
@@ -179,6 +179,17 @@
       "step": "s1",
       "options": [0, 1],
       "answer": 1,
+      "then": "play"
+    },
+    {
+      "id": "EX-R5-ARROWS",
+      "template": "ARR",
+      "validator": "VAL-ARROW",
+      "step": "s1",
+      "sets": [
+        [[["bond", 0, 1], ["bond", 1, 6]], [["bond", 6, 7], ["bond", 0, 7]]],
+        [[["bond", 0, 1], ["bond", 0, 7]], [["bond", 6, 7], ["bond", 1, 6]]]
+      ],
       "then": "play"
     }
   ]

@@ -56,4 +56,4 @@ steps:
       - { from: { lone_pair: 1 }, to: { atom: 10 } }
       - { from: { bond: [8, 10] }, to: { atom: 8 } }
 
-exercises: [EX-R7-REGIO]
+exercises: [EX-R7-REGIO, EX-R7-ARROWS]

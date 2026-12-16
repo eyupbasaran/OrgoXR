@@ -6,7 +6,7 @@ both must give the same verdicts on the shared golden vectors in validators/vect
 nothing here may depend on more than numpy, and every number in a verdict is rounded the same way.
 
 Every validator returns a `Verdict`: whether the answer passes, and the value it measured (an angle
-in degrees), or None when it only compares labels.
+in degrees, a count of frames or of items), or None when it only compares labels.
 """
 
 from __future__ import annotations
@@ -87,6 +87,55 @@ def rank(answer, key) -> Verdict:
     """VAL-RANK: the items in the key's order. The measured value is how many sit in their place."""
     placed = sum(a == k for a, k in zip(answer, key))
     return Verdict(list(answer) == list(key), float(placed))
+
+
+def ez(answer: str, key: str) -> Verdict:
+    """VAL-EZ: the chosen E or Z is the double bond's label, as RDKit reads it from the structure."""
+    return Verdict(answer == key)
+
+
+def profile(answer: int, targets, k: int = 3) -> Verdict:
+    """VAL-PROFILE: the frame picked on the energy profile lies within `k` frames of a target (a TS: the step's
+    highest point; or the highest point of the whole profile). Frames are counted through the lesson's steps
+    in order. The measured value is how many frames the pick is from the nearest target."""
+    measured = float(min(abs(answer - target) for target in targets))
+    return Verdict(measured <= k, measured)
+
+
+def approach(positions, nucleophile: int, centre: int, reference: int, low: float, high: float,
+             plane=None, normal: float | None = None) -> Verdict:
+    """VAL-APPROACH: the nucleophile comes in at an angle Nu–C–reference between `low` and `high` degrees (SN2:
+    the leaving group, at least 160°; carbonyl addition: the oxygen, 95–120°, the Bürgi–Dunitz angle). With
+    `plane` (three atoms) it must also come in within `normal` degrees of the normal to their plane, from
+    either side: onto a face of the carbonyl, not along its plane. The measured value is the Nu–C–reference
+    angle."""
+    p = np.asarray(positions, float)
+    attack = p[nucleophile] - p[centre]
+    measured = round(angle(attack, p[reference] - p[centre]), DIGITS)
+    passed = low <= measured <= high
+    if plane is not None:
+        a, b, c = (p[i] for i in plane)
+        tilt = angle(attack, np.cross(b - a, c - a))
+        passed = passed and min(tilt, 180.0 - tilt) <= normal
+    return Verdict(passed, measured)
+
+
+def axeq(positions, ring, atom: int, substituent: int, answer: str, tolerance: float = 30.0) -> Verdict:
+    """VAL-AXEQ: the ring is a chair, and the bond from ring atom `atom` to `substituent` is axial or equatorial,
+    as `answer` says. Axial is within `tolerance` degrees of the ring's normal (by Newell's method: the sum of
+    the cross products of consecutive atoms about the ring's centre), either way; equatorial is any other. A
+    chair has all six ring dihedrals at 30° or more, alternating in sign. The measured value is the angle
+    between the bond and the normal, folded into [0, 90]."""
+    p = np.asarray(positions, float)
+    ring = list(ring)
+    centre = p[ring].mean(axis=0)
+    around = [p[i] - centre for i in ring]
+    normal = sum(np.cross(around[k], around[(k + 1) % len(ring)]) for k in range(len(ring)))
+    tilt = angle(p[substituent] - p[atom], normal)
+    measured = round(min(tilt, 180.0 - tilt), DIGITS)
+    turns = [dihedral_angle(p, *(ring[(k + j) % len(ring)] for j in range(4))) for k in range(len(ring))]
+    chair = all(abs(t) >= 30.0 for t in turns) and all(a * b < 0 for a, b in zip(turns, turns[1:] + turns[:1]))
+    return Verdict(chair and (measured <= tolerance) == (answer == "axial"), measured)
 
 
 def turn(positions, axis, atoms, degrees: float) -> np.ndarray:

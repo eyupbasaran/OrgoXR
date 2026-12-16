@@ -45,4 +45,4 @@ steps:
     hints:
       dihedral: [3, 4, 5, 6]
 
-exercises: [EX-C05]
+exercises: [EX-C05, EX-C06]

@@ -58,4 +58,4 @@ steps:
       - { from: { lone_pair: 3 }, to: { atom: 7 } }
       - { from: { bond: [6, 7] }, to: { atom: 6 } }
 
-exercises: [EX-R8-APPROACH]
+exercises: [EX-R8-APPROACH, EX-R8-ARROWS]

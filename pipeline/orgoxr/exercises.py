@@ -25,7 +25,7 @@ the client shows.
   (60° ± 15°, either way round).
 - **EX-R1-PRODUCT** (label, VAL-CIP): the configuration of an SN2 product, at the centre of the step's
   collinear hint, from the product's label (which gate 3 reads back from the frames) and its priorities.
-- **EX-R3-PRODUCT** (predict, VAL-CHOICE): E or Z, the label of the double bond an E2 forms between Cα
+- **EX-R3-PRODUCT** (predict, VAL-EZ): E or Z, the label of the double bond an E2 forms between Cα
   and Cβ of its anti-periplanar hint.
 - **EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS** (draw arrows, VAL-ARROW), on the first step that has arrows:
   every arrow set its intermediates allow (`analysis.arrows.derive`), the definition's own set first as the
@@ -33,6 +33,26 @@ the client shows.
 - **EX-R5-REGIO and EX-R7-REGIO** (predict, VAL-CHOICE): which atom the reagent bonds to, picked among
   candidates: the two carbons of the alkene that boron adds across, or the two ring carbons of the
   epoxide the nucleophile opens (under acid when the ring oxygen carries a positive charge).
+- **EX-R2-ARROWS, EX-R5-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS**: as the other arrow types.
+- **EX-C03, EX-C06 and EX-R1-PROFILE** (a point on the energy profile, VAL-PROFILE): the frames, counted through
+  the lesson's steps, of the profile's highest point (EX-C03), or of each step's TS (EX-C06: either half-chair;
+  EX-R1-PROFILE: the SN2's TS).
+- **EX-C05** (set a conformation, VAL-AXEQ): the six-membered ring, the ring atom that carries a substituent and
+  the substituent, which must end equatorial on a chair. The student moves along the ring flip; the lesson's
+  first frame must fail and its last pass, or the build stops.
+- **EX-C07** (rank, VAL-RANK): anti, gauche and syn, by the energy the lesson computed, the most stable first,
+  with the frame that shows each: the lowest frame within 30° of 180° and of ±60°, the highest within 30° of 0°.
+- **EX-R6-SCIS** (set a conformation, VAL-DIHEDRAL): as EX-C01, from s-trans (180°) to s-cis (0° ± 30°).
+- **EX-R1-APPROACH and EX-R8-APPROACH** (choose an approach, VAL-APPROACH): the nucleophile, the carbon it attacks
+  and the reference atom of the step's hint, with the window: the leaving group at 150–180° (collinear hint), or
+  the carbonyl oxygen at 95–120° and within 30° of the normal to the carbon's other three bonds (attack-angle
+  hint); the nucleophile's atoms, which the client holds still while the student turns the substrate; and how
+  far from the carbon it is held. (The tests check that each lesson's own path passes where the new bond is 2.5 Å
+  long; package tests build this lesson on random frames, so the compiler does not.)
+- **EX-R6-ENDO** (predict, VAL-CHOICE): endo or exo, read from the step's TS. Endo when the dienophile's
+  substituents lie on the side of its C=C towards the diene's middle C–C bond, exo when on the other side.
+- **EX-R2-FACES** (predict, VAL-CHOICE): what water's attack on each face of a planar carbocation gives: the same
+  product, when the carbon is no stereocentre in the product, or two enantiomers.
 
 The keys of a stereochemistry lesson come isomer by isomer and centre by centre (orient, rank, label); the
 others in the order the definition lists them. Keys of a reaction lesson say when the step plays: once
@@ -47,11 +67,24 @@ from rdkit import Chem
 from . import definitions, structures, validators
 
 BUILT = ("EX-S02", "EX-S03", "EX-S01", "EX-R3-ANTI", "EX-C01", "EX-C02", "EX-R1-PRODUCT", "EX-R3-PRODUCT",
-         "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS")  # the types with keys so far
+         "EX-R5-REGIO", "EX-R7-REGIO", "EX-R1-ARROWS", "EX-R3-ARROWS", "EX-R6-ARROWS", "EX-R2-ARROWS", "EX-R5-ARROWS",
+         "EX-R7-ARROWS", "EX-R8-ARROWS", "EX-C03", "EX-C05", "EX-C06", "EX-C07", "EX-R1-PROFILE", "EX-R6-SCIS",
+         "EX-R1-APPROACH", "EX-R8-APPROACH", "EX-R6-ENDO", "EX-R2-FACES")  # the types with keys so far
 ORIENT_TOLERANCE = 25.0  # degrees, the catalog's default for VAL-ORIENT
 ANTI, ANTI_TOLERANCE = 180.0, 20.0  # degrees: H–C–C–LG for EX-R3-ANTI
 GAUCHE = (60.0, -60.0)  # degrees: where EX-R3-ANTI may start
 BUTANE_TOLERANCE = 15.0  # degrees, for EX-C01 and EX-C02 (the catalog's anti 180 ± 15, gauche 45–75)
+# EX-C01, EX-C02 and EX-R6-SCIS: the dihedral they start at and the one they ask for, the tolerance, either way round
+CONFORMATIONS = {"EX-C01": (0.0, 180.0, BUTANE_TOLERANCE, False), "EX-C02": (180.0, 60.0, BUTANE_TOLERANCE, True),
+                 "EX-R6-SCIS": (180.0, 0.0, 30.0, False)}
+PROFILE_FRAMES = 3  # k of VAL-PROFILE: frames either side of the target
+AXIAL = 30.0  # degrees from the ring normal within which a bond is axial (VAL-AXEQ)
+# degrees, Nu–C–LG (VAL-APPROACH). The catalog starts at 160°, but SN2's computed TS (GFN2-xTB/ALPB(water)) has O–C–Br
+# at 160° and its path dips to 156° just before, so a backside attack is anything within 30° of the C–LG axis.
+SN2_WINDOW = (150.0, 180.0)
+BURGI_DUNITZ = (95.0, 120.0, 30.0)  # degrees, Nu–C=O, and the most the attack may lean off the carbonyl's normal
+HELD = (3.5, 6.5)  # Å: the nearest and farthest the client holds the nucleophile from the carbon
+ENDO_MARGIN = 0.3  # Å: how far to one side the substituents must lie for endo or exo to be called
 DEPTH = 8  # spheres that CIP rule 1a reads before it calls two branches equal
 
 
@@ -59,9 +92,11 @@ class ExerciseError(ValueError):
     pass
 
 
-def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.ndarray]], maps: list[int]) -> list[dict]:
+def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.ndarray]], maps: list[int],
+         steps: list[dict]) -> list[dict]:
     """The keys of every exercise type `defn` lists that can be built, given each step's stored arrays
-    (step id -> name -> values, as `lesson.assemble` makes them) and the atoms' map numbers by row."""
+    (step id -> name -> values, as `lesson.assemble` makes them), the atoms' map numbers by row, and the
+    steps' manifest entries (for their TS frames)."""
     wanted = set(defn.exercises)
     row = {number: i for i, number in enumerate(maps)}
     found: list[dict] = []
@@ -69,11 +104,15 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
         for step in defn.steps:
             if step.kind == "static":
                 found += _stereocentres(defn, step, arrays[step.id]["positions"][0], row, wanted)
-    makers = {"EX-R3-ANTI": _anti, "EX-C01": _butane, "EX-C02": _butane, "EX-R1-PRODUCT": _sn2_product,
-              "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio, "EX-R7-REGIO": _regio}
+    makers = {"EX-R3-ANTI": _anti, "EX-C01": _conformation, "EX-C02": _conformation, "EX-R6-SCIS": _conformation,
+              "EX-R1-PRODUCT": _sn2_product, "EX-R3-PRODUCT": _e2_product, "EX-R5-REGIO": _regio,
+              "EX-R7-REGIO": _regio, "EX-C05": _chair, "EX-C07": _energy_order, "EX-R1-APPROACH": _approach,
+              "EX-R8-APPROACH": _approach, "EX-R6-ENDO": _endo, "EX-R2-FACES": _faces}
     for name in defn.exercises:
         if name in makers:
             found += makers[name](defn, arrays, row, name)
+        elif name in ("EX-C03", "EX-C06", "EX-R1-PROFILE"):
+            found += _profile(defn, arrays, row, name, steps)
         elif name.startswith("EX-R") and name.endswith("-ARROWS"):
             found += _arrows(defn, arrays, row, name)
     return found
@@ -198,8 +237,9 @@ def _turn_to(p: np.ndarray, quad: list[int], axis: list[int], atoms: list[int], 
     return round(_short((target - now) * sense), 1) + 0.0
 
 
-def _butane(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
-    """EX-C01 (syn to anti) or EX-C02 (anti to gauche) on the first step's dihedral a–b–c–d."""
+def _conformation(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-C01 (syn to anti), EX-C02 (anti to gauche) or EX-R6-SCIS (s-trans to s-cis) on the first step's
+    dihedral a–b–c–d."""
     step = defn.steps[0]
     if len(step.dihedral) != 4:
         raise ExerciseError(f"{defn.id}: {name} needs a first step that turns a dihedral")
@@ -210,11 +250,11 @@ def _butane(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
     p = np.asarray(arrays[step.id]["positions"][0], float)
     quad, axis = [row[a], row[b], row[c], row[d]], [row[b], row[c]]
     atoms = sorted(row[n] for n in side if n != b)
-    start = _turn_to(p, quad, axis, atoms, 0.0 if name == "EX-C01" else 180.0)
+    begin, target, tolerance, absolute = CONFORMATIONS[name]
     key = {"id": name, "template": "CON", "validator": "VAL-DIHEDRAL", "step": step.id, "dihedral": quad,
-           "target": 180.0 if name == "EX-C01" else 60.0, "tolerance": BUTANE_TOLERANCE,
-           "turn": {"axis": axis, "atoms": atoms, "start": start}}
-    if name == "EX-C02":
+           "target": target, "tolerance": tolerance,
+           "turn": {"axis": axis, "atoms": atoms, "start": _turn_to(p, quad, axis, atoms, begin)}}
+    if absolute:
         key["absolute"] = True  # gauche either way round
     return [key]
 
@@ -244,8 +284,8 @@ def _e2_product(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
     label = structures.bond_labels(defn.intermediates[step.target].mol).get((min(alpha, beta), max(alpha, beta)))
     if label is None:
         raise ExerciseError(f"{defn.id}: the product's Cα=Cβ bond has no E/Z label")
-    return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id, "options": ["E", "Z"],
-             "answer": label, "atoms": [row[beta], row[alpha]], "then": "play"}]
+    return [{"id": name, "template": "PRD", "validator": "VAL-EZ", "step": step.id, "atoms": [row[beta], row[alpha]],
+             "answer": label, "then": "play"}]
 
 
 def _arrows(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
@@ -304,6 +344,148 @@ def _regio(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
         return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id,
                  "options": [row[n] for n in candidates], "answer": row[answer], **extra, "then": "play"}]
     raise ExerciseError(f"{defn.id}: no step where {name}'s reagent bonds to one of two candidates")
+
+
+def _through(defn, arrays) -> tuple[list[int], np.ndarray, np.ndarray]:
+    """Each step's first frame counted through the lesson's steps in order, and every frame's energy and
+    positions in that order."""
+    offsets, energies, positions = [], [], []
+    for step in defn.steps:
+        offsets.append(sum(len(e) for e in energies))
+        energies.append(np.asarray(arrays[step.id]["energy"], float))
+        positions.append(np.asarray(arrays[step.id]["positions"], float))
+    return offsets, np.concatenate(energies), np.concatenate(positions)
+
+
+def _profile(defn, arrays, row: dict[int, int], name: str, steps: list[dict]) -> list[dict]:
+    """EX-C03 (the profile's highest point), EX-C06 or EX-R1-PROFILE (each step's TS), as frames counted through
+    the lesson."""
+    offsets, energy, _ = _through(defn, arrays)
+    if name == "EX-C03":
+        targets = [int(np.argmax(energy))]
+    else:
+        targets = [offset + entry["ts_frame"] for offset, entry in zip(offsets, steps) if entry["ts_frame"] is not None]
+    if not targets:
+        raise ExerciseError(f"{defn.id}: {name} needs a step with a TS")
+    return [{"id": name, "template": "PRO", "validator": "VAL-PROFILE", "step": defn.steps[0].id, "targets": targets,
+             "k": PROFILE_FRAMES}]
+
+
+def _chair(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-C05: the six-membered ring, its atom with a substituent, and the substituent, which must end equatorial."""
+    mol = definitions.numbered(defn, defn.steps[0].source)
+    number = {atom.GetIdx(): atom.GetAtomMapNum() for atom in mol.GetAtoms()}
+    for ring in mol.GetRingInfo().AtomRings():
+        if len(ring) != 6:
+            continue
+        for k in ring:
+            out = [n for n in mol.GetAtomWithIdx(k).GetNeighbors() if n.GetIdx() not in ring and n.GetAtomicNum() > 1]
+            if len(out) == 1:
+                key = {"id": name, "template": "CON", "validator": "VAL-AXEQ", "step": defn.steps[0].id,
+                       "ring": [row[number[i]] for i in ring], "atom": row[number[k]],
+                       "substituent": row[number[out[0].GetIdx()]], "answer": "equatorial", "tolerance": AXIAL}
+                _, _, positions = _through(defn, arrays)
+                ends = [validators.axeq(positions[i], key["ring"], key["atom"], key["substituent"], "equatorial",
+                                        AXIAL).passed for i in (0, -1)]
+                if ends != [False, True]:
+                    raise ExerciseError(f"{defn.id}: {name} needs a lesson that starts axial and ends equatorial")
+                return [key]
+    raise ExerciseError(f"{defn.id}: {name} needs a six-membered ring with one substituent")
+
+
+def _energy_order(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-C07: anti, gauche and syn in order of the energy the lesson computed, each with the frame that shows it."""
+    a, b, c, d = defn.steps[0].dihedral
+    _, energy, positions = _through(defn, arrays)
+    turns = np.array([abs(validators.dihedral_angle(p, row[a], row[b], row[c], row[d])) for p in positions])
+    items = {}
+    for item, target, pick in (("anti", 180.0, np.argmin), ("gauche", 60.0, np.argmin), ("syn", 0.0, np.argmax)):
+        near = np.flatnonzero(np.abs(turns - target) <= 30.0)
+        if not len(near):
+            raise ExerciseError(f"{defn.id}: {name} finds no {item} frame")
+        items[item] = int(near[pick(energy[near])])
+    order = sorted(items, key=lambda item: energy[items[item]])
+    return [{"id": name, "template": "RNK", "validator": "VAL-RANK", "step": defn.steps[0].id, "answer": order,
+             "items": items, "energies": {item: round(float(energy[frame]), 2) + 0.0 for item, frame in items.items()}}]
+
+
+def _approach(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R1-APPROACH or EX-R8-APPROACH, on the first step: its collinear hint (SN2) or attack-angle hint (carbonyl)."""
+    step = defn.steps[0]
+    source = definitions.numbered(defn, step.source)
+    index = {atom.GetAtomMapNum(): atom.GetIdx() for atom in source.GetAtoms()}
+    plane, normal = None, None
+    if len(step.collinear) == 3:
+        nucleophile, centre, reference = step.collinear
+        low, high = SN2_WINDOW
+    elif len(step.attack_angle) == 4:
+        nucleophile, centre, reference, _ = step.attack_angle
+        low, high, normal = BURGI_DUNITZ
+        others = [n.GetAtomMapNum() for n in source.GetAtomWithIdx(index[centre]).GetNeighbors()]
+        if len(others) != 3:
+            raise ExerciseError(f"{defn.id}: {name} needs a trigonal carbon")
+        plane = [row[n] for n in others]
+    else:
+        raise ExerciseError(f"{defn.id}: {name} needs a collinear or an attack-angle hint")
+    fragment = next(part for part in Chem.GetMolFrags(source) if index[nucleophile] in part)
+    if index[centre] in fragment:
+        raise ExerciseError(f"{defn.id}: {name} needs a nucleophile apart from the substrate")
+    p = np.asarray(arrays[step.id]["positions"], float)
+    reach = np.linalg.norm(p[:, row[nucleophile]] - p[:, row[centre]], axis=1)
+    return [{"id": name, "template": "APP", "validator": "VAL-APPROACH", "step": step.id, "nucleophile": row[nucleophile],
+           "centre": row[centre], "reference": row[reference], "low": low, "high": high,
+           **({"plane": plane, "normal": normal} if plane else {}),
+           "fragment": sorted(row[source.GetAtomWithIdx(i).GetAtomMapNum()] for i in fragment),
+           "distance": round(float(np.clip(reach[0], *HELD)), 2), "then": "play"}]
+
+
+def _endo(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R6-ENDO: endo or exo, read from the TS (the highest frame) of the first step that forms two bonds."""
+    step = next((s for s in defn.steps if len(s.forming) == 2), None)
+    if step is None:
+        raise ExerciseError(f"{defn.id}: {name} needs a step that forms two bonds")
+    graph = structures.bonds(definitions.numbered(defn, step.source))
+    (p1, q1), (p2, q2) = step.forming
+    if frozenset((q1, q2)) in graph:
+        termini, ends = (p1, p2), (q1, q2)
+    elif frozenset((p1, p2)) in graph:
+        termini, ends = (q1, q2), (p1, p2)
+    else:
+        raise ExerciseError(f"{defn.id}: {name} needs a dienophile whose two carbons are bonded")
+    near = {n: {m for pair in graph if n in pair for m in pair if m != n} for n in (*termini, *ends)}
+    middle = [(x, y) for x in near[termini[0]] for y in near[termini[1]] if frozenset((x, y)) in graph]
+    if len(middle) != 1:
+        raise ExerciseError(f"{defn.id}: {name} finds no diene between atoms {termini}")
+    mol = definitions.numbered(defn, step.source)
+    heavy = {atom.GetAtomMapNum() for atom in mol.GetAtoms() if atom.GetAtomicNum() > 1}
+    groups = sorted(n for end in ends for n in near[end] if n not in ends and n in heavy)
+    if not groups:
+        raise ExerciseError(f"{defn.id}: {name} needs a dienophile with substituents")
+    energy = np.asarray(arrays[step.id]["energy"], float)
+    p = np.asarray(arrays[step.id]["positions"][int(np.argmax(energy))], float)
+    centre = (p[row[ends[0]]] + p[row[ends[1]]]) / 2
+    towards = (p[row[middle[0][0]]] + p[row[middle[0][1]]]) / 2 - (p[row[termini[0]]] + p[row[termini[1]]]) / 2
+    side = float(np.mean([(p[row[n]] - centre) @ towards for n in groups]) / np.linalg.norm(towards))
+    if abs(side) < ENDO_MARGIN:
+        raise ExerciseError(f"{defn.id}: the substituents lie too near the middle to call endo or exo ({side:.2f} Å)")
+    return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id, "options": ["endo", "exo"],
+             "answer": "endo" if side > 0 else "exo", "atoms": [row[n] for n in groups], "then": "play"}]
+
+
+def _faces(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
+    """EX-R2-FACES: the step where a nucleophile bonds to a carbocation, and what its two faces give."""
+    for step in defn.steps:
+        source = definitions.numbered(defn, step.source)
+        cations = {atom.GetAtomMapNum() for atom in source.GetAtoms()
+                   if atom.GetSymbol() == "C" and atom.GetFormalCharge() == 1}
+        hit = [n for pair in step.forming for n in pair if n in cations]
+        if len(hit) == 1:
+            stereo = hit[0] in structures.cip_labels(defn.intermediates[step.target].mol)
+            return [{"id": name, "template": "PRD", "validator": "VAL-CHOICE", "step": step.id,
+                     "options": ["The same product", "Two enantiomers"],
+                     "answer": "Two enantiomers" if stereo else "The same product", "atoms": [row[hit[0]]],
+                     "then": "play"}]
+    raise ExerciseError(f"{defn.id}: {name} needs a step where a nucleophile bonds to a carbocation")
 
 
 def _side(graph: set[frozenset[int]], start: int, cut: int) -> set[int]:

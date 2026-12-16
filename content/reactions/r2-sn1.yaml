@@ -58,4 +58,6 @@ steps:
       - { from: { lone_pair: 8 }, to: { atom: 7 } }
       - { from: { bond: [6, 7] }, to: { atom: 6 } }
 
-exercises: [EX-R2-PROFILE, EX-R2-FACES]
+# EX-R2-PROFILE is not built: these scans put the profile's highest point on water's capture of the cation, not on
+# the ionization, so marking the rate-determining step on it would teach the wrong step (reaction catalog §4, Q15).
+exercises: [EX-R2-ARROWS, EX-R2-FACES, EX-R2-PROFILE]

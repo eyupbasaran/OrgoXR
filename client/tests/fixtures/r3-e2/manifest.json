@@ -203,11 +203,10 @@
     {
       "id": "EX-R3-PRODUCT",
       "template": "PRD",
-      "validator": "VAL-CHOICE",
+      "validator": "VAL-EZ",
       "step": "s1",
-      "options": ["E", "Z"],
-      "answer": "E",
       "atoms": [2, 1],
+      "answer": "E",
       "then": "play"
     },
     {
