@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import definitions, lesson, package, structures
+from . import definitions, density, lesson, package, structures
 
 LESSONS = Path(__file__).resolve().parents[2] / "client" / "public" / "lessons"
 
@@ -31,9 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--out", help="package folder (default: client/public/lessons/<definition file name>)")
     derive = commands.add_parser("arrows", help="derive each step's curved arrows from its intermediates and compare them with the written ones")
     derive.add_argument("files", nargs="+")
-    dense = commands.add_parser("density", help="add the electron density (density.json) to a built lesson package")
+    dense = commands.add_parser("density", help="add the electron density (density.json, density.bin) to a built lesson package")
     dense.add_argument("file")
     dense.add_argument("--package", help="package folder (default: client/public/lessons/<definition file name>)")
+    dense.add_argument("--report", action="store_true", help="compute nothing: print the checks of the package's density as a table")
+    dense.add_argument("--cache", help="folder that keeps the single points' orbitals, so a second run does not repeat them")
     vary = commands.add_parser("variants", help="write the R/S practice variants' definitions (FR-X05)")
     vary.add_argument("--count", type=int, default=None, help="how many (default: as committed, 20)")
     vary.add_argument("--seed", type=int, default=None, help="the shuffle's seed (default: as committed)")
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "arrows":
         return _arrows(args.files)
     if args.command == "density":
-        return _density(args.file, args.package)
+        return _density(args.file, args.package, args.cache, args.report)
     return _package(args.file, args.frames, args.out)
 
 
@@ -90,7 +92,7 @@ def _validate(paths: list[str]) -> int:
     failed = 0
     for path in paths:
         if Path(path).is_dir():
-            problems = package.validate(path)
+            problems = package.validate(path) or density.validate(path)
         else:
             try:
                 problems = definitions.check(definitions.load(path))
@@ -174,12 +176,13 @@ def _site(site: dict) -> str:
     return f"{kind.replace('_', ' ')} {'-'.join(map(str, value)) if isinstance(value, list) else value}"
 
 
-def _density(path: str, folder: str | None) -> int:
-    from . import density  # needs PySCF, which the other commands do not
-
+def _density(path: str, folder: str | None, cache: str | None, report: bool) -> int:
     folder = Path(folder) if folder else LESSONS / Path(path).stem
-    result = density.compute(path, folder, log=lambda line: print(line, flush=True))
-    print(f"density written to {density.write(result, folder)}")
+    if report:
+        print(density.table(folder))
+        return 0
+    data, blob = density.compute(path, folder, cache, log=lambda line: print(line, flush=True))
+    print(f"density written to {density.write(data, blob, folder)}")
     return 0
 
 

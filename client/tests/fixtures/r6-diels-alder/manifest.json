@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB/ALPB(toluene)",
     "solvent": "toluene",
-    "definition_sha256": "fb1b2b8c40e9c770050abedf2b9cd9bd37755845a61b22f9075b0aa435655df5",
+    "definition_sha256": "ccf79c4c4a2c1235f470f8f6a563be5c264910aa2c771c11e36a998c952d82bd",
     "qualitative_energies": true
   },
   "binary": {

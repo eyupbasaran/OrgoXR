@@ -35,7 +35,7 @@ import { HELD, MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, schematic, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
-import { DensityView, loadDensity } from './render/density';
+import { DensityView, describeDensity, loadArrays, loadDensity, type DensityMode } from './render/density';
 import { bracketsFor } from './render/brackets';
 import { stereoLabels } from './render/labels';
 import { MoleculeView } from './render/molecule';
@@ -136,20 +136,22 @@ async function main(): Promise<void> {
     });
     active = index;
   };
-  const exercisable = (manifest.exercises?.length ?? 0) > 0;
   const density = still ? null : await loadDensity(`lessons/${id}`);
-  const densityView = density ? new DensityView(density, steps) : null;
+  if (density?.exercises) manifest.exercises = [...(manifest.exercises ?? []), ...density.exercises];
+  const exercisable = (manifest.exercises?.length ?? 0) > 0;
+  const densityView = density ? new DensityView(density, steps, () => loadArrays(`lessons/${id}`, density)) : null;
   if (densityView) molecule.add(densityView.group);
   const extras = [...(exercisable ? ['exercise' as const] : []), ...(density ? ['density' as const] : [])];
   const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle, exercisable)
     : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson), extras);
-  const toggleDensity = () => {
-    densityView?.show(!densityView.shown);
-    (panel as EnergyPanel).setDensity(densityView?.shown ?? false, density
-      ? `Deformation density Δρ at ±${density.isovalue} e/Å³ (B3LYP/def2-SVP): blue gains electrons, red loses them` : '');
+  const showDensity = (mode: DensityMode | null) => { // total, bonding, change, none: the button and D go round them
+    if (!density || !densityView) return;
+    void densityView.show(mode);
+    const shown = mode && describeDensity(density, mode);
+    (panel as EnergyPanel).setDensity(shown ? shown.name : null, shown ? shown.legend : '');
   };
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyD' && densityView) toggleDensity();
+    if (event.code === 'KeyD' && densityView && !exercises.active) showDensity(densityView.next);
     // the view options (FR-L09): hydrogens, arrows, labels, charges, focus, and the drawing style
     const keys: Record<string, Toggle> = { KeyH: 'hydrogens', KeyA: 'arrows', KeyL: 'labels', KeyC: 'charges', KeyF: 'focus',
       KeyS: 'style' };
@@ -236,7 +238,7 @@ async function main(): Promise<void> {
     if (action.kind === 'play') timeline.playing = !timeline.playing;
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
     else if (action.kind === 'recenter') recenter();
-    else if (action.kind === 'density') toggleDensity();
+    else if (action.kind === 'density') showDensity(densityView?.next ?? null);
     else if (action.kind === 'view') (panel as EnergyPanel).toggleView();
     else if (action.kind === 'show') toggle(action.name);
     else if (action.kind === 'scrub') {
@@ -441,6 +443,8 @@ async function main(): Promise<void> {
   const positions = new Float32Array(steps[0].atoms * 3);
   let last = performance.now();
   let drawnVersion = display.version;
+  // the density view playback shows, kept while an exercise hides it or shows the change instead
+  let kept: { mode: DensityMode | null } | null = null;
   let exerciseDrawn: number | null = null; // the step whose start the 2D panel shows for an exercise
   // each step's caption, playing and held, made once rather than each frame
   const captions = steps.map((_, index) => [false, true].map((hold) => caption(lesson, { index, frame: 0, hold })));
@@ -460,6 +464,16 @@ async function main(): Promise<void> {
       views.forEach((shown, k) => shown.atoms.update(steps[k].positions, 0));
     }
     drawnVersion = display.version;
+    const mapped = exercises.mapped; // an exercise about the density change shows it
+    if (exercising && densityView) {
+      kept ??= { mode: densityView.mode };
+      if (mapped) kept.mode = 'change'; // and leaves it on, for the step to play with
+      if (densityView.mode !== (mapped ? 'change' : null)) void densityView.show(mapped ? 'change' : null);
+      if (mapped) densityView.update(mapped.step, mapped.frame, mapped.positions);
+    } else if (kept) {
+      showDensity(kept.mode);
+      kept = null;
+    }
     if (still || exercising) {
       if (renderer.xr.isPresenting) pointers.update();
       else steer(seconds);

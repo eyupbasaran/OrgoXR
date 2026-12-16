@@ -99,9 +99,9 @@ Hues follow the Jmol convention, adjusted for passthrough. The values live in on
 
 ## 7. Electron density
 
-- **Total density** is a single-colour medium with premultiplied "over" blending. It needs no sorting, because the result does not depend on draw order.
+- **Total density** is a single-colour medium with premultiplied "over" blending. It needs no sorting, because the result does not depend on draw order. *Built (16 Dec):* a lavender cloud, `#B7A6F2`, which no element and no event uses; each splat covers 1 − exp(−κ × its integral along the line of sight), in closed form, so the whole cloud shows the density summed along each line (`client/src/render/cloud.ts`). It has 116 splats in SN2 and 175 in the Diels–Alder, far under the cap, but covers about 5 and 8 million pixels per eye at 0.5 m, by estimate (25 pixels per degree), several times the pixel cap above. If the Quest cannot hold its frame rate with it, the levers are `FAINT`, where a splat's patch ends, and drawing the layer at half resolution.
 - **Starting caps:** ≤ 3,000 splats and ≤ 2.5 million blended pixels per stereo frame. Tuned in S08.
-- **Two-colour fields** (deformation or difference density) do depend on order. They are drawn as ± isosurfaces, or as two separately drawn single-colour layers; G2 decides which, after S06 and S08.
+- **Two-colour fields** (deformation or difference density) do depend on order. They are drawn as ± isosurfaces, or as two separately drawn single-colour layers; G2 decides which, after S06 and S08. *Built:* ± isosurfaces, blue for gain and red for loss, at ±0.1 e/Å³ for the deformation and ±0.05 for the change. Their vertices and normals come from the field itself, so the surfaces are smooth.
 
 ## 8. Grounding, hands and passthrough
 

@@ -6,7 +6,7 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (16 Dec 2026):** 37 types (28 of the 30 core types and 9 stretch types), with every validator of §2 but VAL-FACE: VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-POSE, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
+**Built (16 Dec 2026):** 38 types (28 of the 30 core types and 10 stretch types), with every validator of §2 but VAL-FACE: VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-POSE, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
 
 | Types | On |
 |---|---|
@@ -26,6 +26,7 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 | EX-R5-REGIO | Both hydroborations |
 | EX-R6-ENDO | Four Diels–Alder lessons: cyclopentadiene and furan with maleic anhydride, endo and exo |
 | EX-R6-SCIS | Butadiene's rotation |
+| EX-D-COMPARE | SN2 and the endo Diels–Alder of cyclopentadiene and maleic anhydride (the lessons with a density) |
 | EX-R7-REGIO | Both epoxide openings |
 | EX-R8-APPROACH | Cyanide and acetaldehyde |
 | EX-R1-ARROWS, EX-R2-ARROWS, EX-R3-ARROWS, EX-R5-ARROWS, EX-R6-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS | SN2, SN1 (the ionization), E2, hydroboration, Diels–Alder, the epoxide opened under base, cyanide addition |
@@ -60,6 +61,9 @@ Not built, of the core 30:
 - **EX-R6-ENDO** looks along the dienophile's C=C: the diene's middle and its bridge show on either side, and the anhydride leans over one of them. The key is read from the TS: endo when the substituents lie on the side of the diene's middle C–C bond.
 - **EX-R2-FACES** asks what water's attack on each face of the flat tert-butyl cation gives: the same product, since the carbon is no stereocentre.
 - **EX-R3-PRODUCT** now uses VAL-EZ, as this catalog had it.
+- **EX-D-COMPARE** is the arrow exercise with the density change shown and no arrows: the molecule stands at the first keyframe by which half of the electrons that the step moves have moved, blue where electrons have gathered since the start and red where they have left, and the student draws the arrows that account for it.
+  - The check is VAL-ARROW, against the same sets as EX-R1-ARROWS and EX-R6-ARROWS. The regions are the compiler's: each atom's Hirshfeld share of the change, and for each bond the change in an ellipsoid around it, 0.3 Å wider in all than the bond is long. An arrow that starts where electrons have gathered, or ends on an atom that has lost them, is told so with the number, unless an accepted set does the same.
+  - The answer says how the arrows and the map agree, in electrons. In the Diels–Alder all six ends agree: the three C=C bonds lose and the three new bonds gain. In the SN2 the two ends of the chain agree (the oxygen loses, the bromine gains), but the new O–C bond shows no gain, because hydroxide brings the pair with it; the answer says that too.
 - **Stereochemistry exercises after the per-isomer ones** run one type at a time over every isomer, or pair:
   - **EX-S04**: four buttons, R or S for each of the two centres, which are tagged with their names. The meso isomer is told it is meso.
   - **EX-S07**: pick one atom bonded to the centre, then another; both groups turn half a turn about the line that bisects their bonds, so they trade places, and the check reads the label from the structure as it now is. Any one swap turns R into S (the compiler checks every pair); two swaps turn it back.
@@ -184,7 +188,7 @@ These are cheap once the module is compiled, because they reuse existing validat
 | EX-C06 | Find the half-chair TS on the chair-flip profile | VAL-PROFILE |
 | EX-S09 | Assign E/Z to an alkene (moved from core; little 3D benefit) | VAL-EZ |
 | EX-C07 | Rank anti, gauche and eclipsed by energy (moved from core) | VAL-RANK |
-| EX-D-COMPARE | Compare drawn arrows with the density change (WP5 T5.3; required if G2 = go) | VAL-ARROW + region overlap with density depletion and accumulation |
+| EX-D-COMPARE | Compare drawn arrows with the density change (WP5 T5.3; required if G2 = go) | VAL-ARROW + region overlap with density depletion and accumulation. **Built** (§1) |
 
 ## 5. Open points
 

@@ -19,7 +19,7 @@ The pipeline turns a reaction definition into a lesson that is both **chemically
 | 9 | Animation data | Alignment, smoothing, resampling, time map, focus weights, preferred view (details in [04-animation.md](04-animation.md)). Baked ambient occlusion per atom and frame: 4 SH coefficients each, for ball-and-stick and for space-filling ([03-visual-design.md §4](03-visual-design.md#4-ambient-occlusion-and-outlines)) | ~210 frames per step (150 path + 2 × 30 approach/departure) | Smoothing gates of [04-animation.md §2](04-animation.md#2-from-irc-to-frames); endpoints and TS unchanged |
 | 10 | Arrows | Bond-electron matrices of consecutive intermediates → all minimal arrow sets → equivalence groups → timing windows from normalized bond progress ([ADR-04](../plan/05-decisions.md#adr-04-arrow-derivation-and-timing)) | Ignore bonds whose order changes by < 0.3 | Every arrow window overlaps the TS region; textbook set chosen where sets are not equivalent |
 | 11 | 2D depiction | 2D coordinates for each intermediate, aligned to one template so every atom keeps its 2D position across steps; bond drawing hints; per step, a base SVG of the atoms and unchanged bonds, used for the client's atlas (ADR-14) | RDKit depiction with matching 2D structure; CoordGen as fallback | Stable layout across steps (no atom jumps more than a bond length) |
-| 12 | Density (SN2, Diels–Alder) | PySCF valence density on keyframes; splat fitting ([ADR-05](../plan/05-decisions.md#adr-05-density-representation-and-fitting)) | Keyframes every ~5 frames | L1 and isosurface-distance metrics |
+| 12 | Density (SN2, Diels–Alder) | `orgoxr density`, a command of its own: PySCF on 20 keyframes of the path, the TS and the step's two ends; the valence density fitted with splats; the deformation and the change as isosurface meshes ([ADR-05](../plan/05-decisions.md#adr-05-density-representation-and-fitting)) | Keyframes every ~8 frames, and the TS | Electron count, L1 and surface distance ([density-fidelity.md](density-fidelity.md)) |
 | 13 | Package | Write `manifest.json` + `lesson.bin`; validate against the schema; record provenance and input hash | — | Schema-valid; reproducible hash |
 | 14 | QA | Automated checks plus a storyboard contact sheet ([07-quality.md](07-quality.md)) | — | All checks green, storyboard reviewed |
 
@@ -70,4 +70,4 @@ S02 measured 13 s for SN2 (16 atoms) from the complexes to an IRC with bond orde
 
 The calculations run on one thread (`ORGOXR_THREADS`), because that keeps builds bitwise reproducible and is no slower at these sizes. Independent steps can run in parallel processes instead.
 
-Density fitting runs on the RTX 5060 through CUDA in WSL2. Nothing needs a cloud machine.
+Density fitting takes about 40 s per keyframe on one CPU thread (JAX), so the RTX 5060 is not needed for it. Nothing needs a cloud machine.

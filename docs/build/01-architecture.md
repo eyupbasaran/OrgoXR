@@ -13,7 +13,7 @@ flowchart LR
     ANA --> ANIM["Animation data<br/>align, smooth, time map, view"]
     ANA --> ARR["Arrows<br/>bond-electron matrices + timing"]
     STR --> DEP["2D depiction<br/>aligned across steps"]
-    ANA -.-> DEN["Density splats<br/>SN2, Diels–Alder"]
+    ANA -.-> DEN["Density: splats and ± surfaces<br/>SN2, Diels–Alder"]
     ANIM --> PKG["Lesson package<br/>manifest.json + lesson.bin"]
     ARR --> PKG
     DEP --> PKG
@@ -69,7 +69,8 @@ pipeline/
       segments.py       approach and departure: which molecules are pulled along which lines; scan points to frames
     depiction.py        2D layout shared by every intermediate; wedges; base SVG per step
     stereo.py           stereoisomers of a stereochemistry lesson, built and laid out in one row; mirror images
-    density/            PySCF density and splat fitting (SN2, Diels–Alder)
+    density.py          PySCF density: total, deformation, change (SN2, Diels–Alder)
+    splats.py           the total density as Gaussian splats (JAX)
     lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames
     package.py          write, read and validate lesson packages
     qa/                 automated checks and storyboard renders
@@ -137,7 +138,6 @@ Each entry of `steps[]` contains:
 | `focus[]` | Per atom: 1 in a forming, breaking or changing bond; 0.5 when bonded to such an atom; 0 otherwise. Focus mode tones down the zeros |
 | `view` | Preferred orientation ([04-animation.md §6](04-animation.md#6-default-view-and-placement)): a quaternion `[x, y, z, w]` that rotates package coordinates into the view frame (+x right, +y up, +z towards the viewer), and the pivot placed at the centre of the stage, which is the reactive centre at the origin |
 | `annotations[]` | Optional captions on frames |
-| `density` | *Later:* keyframes and splat buffers |
 
 ### Binary layout
 
@@ -153,11 +153,25 @@ The arrays are little-endian and frame-major, one after another for each step. E
 | `charges` | f16 [frames, atoms] | e; in a summary step the formal charges, blended | 4.8 KB |
 | `ao` (later) | f16 [representations, frames, atoms, 4] | SH coefficients | — |
 
-The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB manifest. With approach and departure segments and baked AO, a step of 210 frames × 30 atoms comes to about 200 KB, so a whole lesson without density stays around 1–2 MB. Density adds a few MB for SN2 and Diels–Alder.
+The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB manifest. With approach and departure segments and baked AO, a step of 210 frames × 30 atoms comes to about 200 KB, so a whole lesson without density stays around 1–2 MB.
+
+### Electron density
+
+`orgoxr density` writes two more files beside the manifest, for SN2 and Diels–Alder: `density.json` ([`density.schema.json`](../../schema/density.schema.json), `orgoxr.density/0.2.0`) and `density.bin`. They are apart from the package because they need PySCF and take an hour, while `orgoxr build` takes a minute and gives the same bytes each time. The client reads density.json with the lesson and fetches density.bin, 5 to 7 MB, only when the layer is first shown.
+
+| Array, per step | Type and shape | Content |
+|---|---|---|
+| `splats` | f32 [keyframes, splats, 10] | The valence density: each splat's electrons, its centre's offset from the atom it moves with (Å), and its covariance (Å²) |
+| `deformation` | meshes | The density less the free atoms': its surfaces at ±0.1 e/Å³, at every keyframe |
+| `change` | meshes | The density less the step's first frame's, carried along with the atoms: its surfaces at ±0.05 e/Å³ |
+
+A field's meshes share four arrays, and `parts` says where each begins: `places`, u16 [vertices, 4], a vertex's x, y and z in the keyframe's cube and the weight of the nearer of its two nearest atoms; `normals`, i8 [vertices, 4]; `atoms`, u8 [vertices, 4], those two atoms; and `indices`, u16 [triangles, 3]. The client uses them where they lie in the file, with nothing to compute or copy.
+
+density.json also has the checks of every keyframe ([density-fidelity.md](density-fidelity.md)), and the answer key of EX-D-COMPARE, which needs the change field and so cannot come from `orgoxr build`.
 
 **Not in the SN2 package yet:**
 
-- AO and density.
+- AO.
 
 ## 4. Client architecture
 

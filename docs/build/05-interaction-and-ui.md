@@ -32,7 +32,8 @@ Part of the [build plan](README.md). Owner: K.
 | Speed (0.25×, 0.5×, 1×, 2×) | Panel | Panel | 1–4 |
 | Previous / next step | Panel | Panel | PageUp / PageDown |
 | Representation (ball-and-stick, stick, space-filling) | Panel | Panel | R |
-| Toggles: hydrogens, labels, charges, arrows, density, focus | Panel | Panel | H, L, C, A, D, F |
+| Toggles: hydrogens, labels, charges, arrows, focus | Panel | Panel | H, L, C, A, F |
+| Electron density: total, bonding, change, off (SN2, Diels–Alder) | Panel: **Density** goes round them, and names the one shown | Panel | D |
 | Reset pose / recenter | Panel | B | Home |
 
 **Exercise interactions come later** ([06-roadmap.md](06-roadmap.md) W7–W8):

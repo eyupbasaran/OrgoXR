@@ -9,9 +9,9 @@
 // - A reaction or conformation lesson offers one exercise per key: predict the product (R/S, E/Z, endo or exo,
 //   what each face gives), pick the atom the reagent bonds to, turn a bond into a conformation, draw the arrows,
 //   bring the nucleophile in, find a point on the energy profile, run a ring flip to the right chair, or rank
-//   conformations by energy. A key with `then: 'play'` plays its step once answered, so the student sees the
+//   conformations by energy, or draw the arrows that account for the density change. A key with `then: 'play'` plays its step once answered, so the student sees the
 //   prediction checked against the computed path.
-import type { ArrowSiteKey, ExerciseKey, Lesson, Step } from '../lesson/package';
+import type { ArrowSiteKey, ExerciseKey, Lesson, Regions, Step } from '../lesson/package';
 import type { Move, Verdict } from './validators';
 
 export type OrientKey = Extract<ExerciseKey, { validator: 'VAL-ORIENT' }>;
@@ -300,6 +300,21 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
       passed: `Right: ${task.key.answer}.`,
       failed: () => 'Not quite. Compare the higher-priority groups on the two carbons.',
       shown: `It is ${task.key.answer}.`,
+    };
+  }
+  if (task.kind === 'arrows' && task.key.regions) {
+    const count = task.key.sets[0].length;
+    const step = lesson.steps.find((item) => item.manifest.id === task.key.step)!;
+    const agrees = agreement(task.key as CompareKey, step, atoms.map((atom) => atom.element));
+    return {
+      title: 'Follow the electrons',
+      prompt: 'The colours compare the density here with the start of the step: electrons have gathered where it is blue and left '
+        + 'where it is red. Draw the curved arrows that account for it.',
+      hints: ['Arrows start where electrons leave, so look for red; they end where electrons go.',
+        `This step needs ${count} arrow${count > 1 ? 's' : ''}. The bonds that form and break are highlighted.`],
+      passed: `Right. ${agrees}${watch}`,
+      failed: () => 'Not quite.',
+      shown: `These are the arrows. ${agrees}${watch}`,
     };
   }
   if (task.kind === 'arrows') {
@@ -604,6 +619,58 @@ export class Run {
     [this.feedback, this.tone] = ['', 'plain'];
     return true;
   }
+}
+
+export type CompareKey = ArrowKey & { regions: Regions };
+
+const TELLING = 0.02; // electrons: a gain or a loss smaller than this says nothing
+
+/** What an arrow's site has gained since the step began, in electrons: an atom, for its lone pair, or a bond. */
+function gained(site: ArrowSiteKey, { atoms, bonds }: Regions, step: Step): number {
+  if (site[0] === 'lp') return atoms[site[1]] ?? 0;
+  const at = step.manifest.bonds.findIndex(({ atoms: [a, b] }) => a === site[1] && b === site[2]);
+  return bonds[at] ?? 0;
+}
+
+const signed = (electrons: number): string => `${electrons < 0 ? '−' : '+'}${Math.abs(electrons).toFixed(2)}`;
+
+/** How the textbook arrows agree with the density change, with its numbers: what the sites they start at have lost, and
+ * what those they end at have gained. A site whose number does not say so is left out, except that a lone pair's new
+ * bond is explained: it shows no gain, because its electrons come with the atom that brings them. */
+export function agreement(key: CompareKey, step: Step, elements: string[]): string {
+  const named = (site: ArrowSiteKey, end: 'order_start' | 'order_end'): string => {
+    if (site[0] === 'lp') return elements[site[1]];
+    const bond = step.manifest.bonds.find(({ atoms: [a, b] }) => a === site[1] && b === site[2]);
+    return `${elements[site[1]]}${['', '–', '=', '≡'][Math.round(bond?.[end] ?? 1)] || '–'}${elements[site[2]]}`;
+  };
+  const list = (sites: ArrowSiteKey[], end: 'order_start' | 'order_end') =>
+    sites.map((site) => `${named(site, end)} ${signed(gained(site, key.regions, step))}`).join(', ');
+  const moves = key.sets[0];
+  const starts = moves.map(([source]) => source).filter((site) => gained(site, key.regions, step) <= -TELLING);
+  const ends = moves.map(([, sink]) => sink).filter((site) => gained(site, key.regions, step) >= TELLING);
+  const brought = moves.find(([source, sink]) => source[0] === 'lp' && sink[0] === 'bond'
+    && gained(sink, key.regions, step) < TELLING);
+  return `Electrons lost where the arrows start, by this frame: ${list(starts, 'order_start')}. Gained where they end: ${list(ends, 'order_end')}.`
+    + (brought ? ` The new ${named(brought[1], 'order_end')} bond is not blue: ${named(brought[0], 'order_start')} brings its pair with it.` : '');
+}
+
+/** Why drawn arrows disagree with the density change: one starts where electrons have gathered, or ends on an atom that has
+ * lost them. Null when none does. Sites that an accepted set uses the same way are never called wrong. */
+export function mapError(drawn: Move[], key: CompareKey, step: Step, elements: string[]): string | null {
+  const uses = (end: 0 | 1) => new Set(key.sets.flat().map((move) => JSON.stringify(move[end])));
+  const [starts, ends] = [uses(0), uses(1)];
+  const where = (site: ArrowSiteKey) => (site[0] === 'lp' ? elements[site[1]] : `a ${elements[site[1]]}–${elements[site[2]]} bond`);
+  for (const [source, sink] of drawn) {
+    const from = gained(source, key.regions, step);
+    if (from >= TELLING && !starts.has(JSON.stringify(source))) {
+      return `An arrow starts at ${where(source)}, where electrons have gathered (${signed(from)} e). Arrows start where they leave: look for red.`;
+    }
+    const to = gained(sink, key.regions, step);
+    if (sink[0] === 'lp' && to <= -TELLING && !ends.has(JSON.stringify(sink))) {
+      return `An arrow ends on ${where(sink)}, which has lost electrons (${signed(to)} e). Arrows end where they go: look for blue.`;
+    }
+  }
+  return null;
 }
 
 /** Why a set of drawn arrows is wrong, in the error types students make most (catalog §2, VAL-ARROW): an arrow

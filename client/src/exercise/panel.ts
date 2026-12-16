@@ -165,7 +165,7 @@ export class ExercisePanel implements Panel {
       c.font = '600 24px system-ui, sans-serif';
       c.fillStyle = TONES[view.tone];
       y = curve ? y + 8 : Math.max(y + 6, view.dial ? 284 : 300);
-      for (const line of wrap(c, view.feedback, width).slice(0, view.newman ? 3 : curve ? 1 : 2)) {
+      for (const line of wrap(c, view.feedback, width).slice(0, view.newman ? 3 : curve ? 1 : view.controls || view.dial ? 2 : 3)) {
         c.fillText(line, 40, y);
         y += 30;
       }
