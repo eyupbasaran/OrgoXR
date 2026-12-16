@@ -39,6 +39,10 @@ molecules lie farthest apart.
 
 A step whose intermediate is one molecule (the Diels–Alder adduct) leaves it as
 it embeds.
+
+Dihedrals the definition names for the intermediate are set first, before any
+placement, each by turning the far side of its middle bond: butadiene turned
+s-cis for a Diels–Alder, where the embedding gives the s-trans conformer.
 """
 
 from __future__ import annotations
@@ -61,6 +65,8 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
     numbers, positions = structures.coordinates(mol)
     row = {number: i for i, number in enumerate(sorted(structures.atom_maps(mol)))}
     graph = {frozenset(row[n] for n in pair) for pair in structures.bonds(mol)}
+    for *quad, value in defn.intermediates[key].dihedrals:
+        positions = _turned(positions, graph, [row[n] for n in quad], float(value))
     other = step.target if key == step.source else step.source
     carried: dict[frozenset, list[frozenset]] = {}  # a molecule's map numbers -> the molecules placed against it
     moves: list[tuple[frozenset, int, int, int]] = []  # each placement on a line: molecule, placed atom, line's centre, far end
@@ -264,6 +270,21 @@ def anti_periplanar(positions: np.ndarray, chain: list[int], graph: set[frozense
         if structures.bond_labels_from_3d(product, trial) == expected:
             return trial
     raise ValueError(f"no anti-periplanar conformer gives the double bonds {expected}")
+
+
+def _turned(positions: np.ndarray, graph: set[frozenset[int]], quad: list[int], value: float) -> np.ndarray:
+    """`positions` with the dihedral a–b–c–d set to `value` degrees by turning c's side of the bond b–c
+    about it; unchanged when b–c lies in a ring, which cannot turn rigidly."""
+    a, b, c, d = quad
+    try:
+        side = sorted(_side(graph, c, b))
+    except ValueError:  # b–c lies in a ring
+        return positions
+    axis = (positions[c] - positions[b]) / np.linalg.norm(positions[c] - positions[b])
+    turn = Rotation.from_rotvec(np.radians(value - dihedral(positions, a, b, c, d)) * axis)
+    moved = positions.copy()
+    moved[side] = turn.apply(positions[side] - positions[b]) + positions[b]
+    return moved
 
 
 def dihedral(positions: np.ndarray, a: int, b: int, c: int, d: int) -> float:

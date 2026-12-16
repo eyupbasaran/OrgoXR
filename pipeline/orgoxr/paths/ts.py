@@ -89,6 +89,8 @@ def scan_guess(atoms: Atoms, pair: Pair, bonds: set[frozenset[int]], level: xtb.
         work = _relax_with_fixed(work, [pair], [length], level, fmax, steps).atoms
         energies.append(work.get_potential_energy())
         points.append(work.copy())
+    if len(lengths) < 3:  # the bond had already formed as the complex relaxed: no barrier to find
+        return Scan(lengths, np.array(energies), points, None)
     peak = int(np.argmax(energies))
     return Scan(lengths, np.array(energies), points, peak if 0 < peak < len(lengths) - 1 else None)
 

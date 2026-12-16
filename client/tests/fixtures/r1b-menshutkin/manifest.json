@@ -1,0 +1,113 @@
+{
+  "schema": "orgoxr.lesson/1.0.0-draft.2",
+  "id": "r1b-menshutkin-ammonia-bromomethane",
+  "title": "SN2, neutral nucleophile: ammonia + bromomethane",
+  "module": "R1",
+  "provenance": {
+    "compiler": "orgoxr 0.1.0",
+    "method": "GFN2-xTB/ALPB(water)",
+    "solvent": "water",
+    "definition_sha256": "7d9952f02583711058948766ec8d3960e5c91cc3967257df71ac3ec9efeb9384",
+    "qualitative_energies": true
+  },
+  "binary": {
+    "uri": "lesson.bin",
+    "byte_length": 32340,
+    "sha256": "c8ebe546b09b90a5cab710cfbc3d56366db3ec64101335bc0286ebdeacc6a3c3"
+  },
+  "atoms": [
+    {"element": "N", "map": 1},
+    {"element": "C", "map": 2},
+    {"element": "Br", "map": 3},
+    {"element": "H", "map": 4},
+    {"element": "H", "map": 5},
+    {"element": "H", "map": 6},
+    {"element": "H", "map": 7},
+    {"element": "H", "map": 8},
+    {"element": "H", "map": 9}
+  ],
+  "intermediates": [
+    {
+      "id": "I0",
+      "smiles": "[NH3:1].[CH3:2][Br:3]",
+      "name": "ammonia + bromomethane",
+      "formal_charges": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [1, 0, 3, 0, 0, 0, 0, 0, 0],
+      "cip": [null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "id": "I1",
+      "smiles": "[NH3+:1][CH3:2].[Br-:3]",
+      "name": "methylammonium + bromide",
+      "formal_charges": [1, 0, -1, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [0, 0, 4, 0, 0, 0, 0, 0, 0],
+      "cip": [null, null, null, null, null, null, null, null, null]
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "from": "I0",
+      "to": "I1",
+      "kind": "irc",
+      "qualitative": false,
+      "ts_frame": 101,
+      "frames": {
+        "count": 210,
+        "positions": {"offset": 0, "dtype": "f32", "shape": [210, 9, 3]},
+        "energy": {"offset": 22680, "dtype": "f32", "shape": [210]},
+        "s": {"offset": 23520, "dtype": "f32", "shape": [210]},
+        "t": {"offset": 24360, "dtype": "f32", "shape": [210]},
+        "bond_orders": {"offset": 25200, "dtype": "f16", "shape": [210, 8]},
+        "charges": {"offset": 28560, "dtype": "f16", "shape": [210, 9]}
+      },
+      "segments": [
+        {"kind": "approach", "start": 0, "end": 29, "interpolated": false},
+        {"kind": "path", "start": 30, "end": 132, "interpolated": false},
+        {"kind": "path", "start": 133, "end": 179, "interpolated": true},
+        {"kind": "departure", "start": 180, "end": 209, "interpolated": false}
+      ],
+      "bonds": [
+        {"atoms": [0, 1], "role": "forming", "order_start": 0, "order_end": 1},
+        {"atoms": [0, 3], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 4], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 5], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 2], "role": "breaking", "order_start": 1, "order_end": 0},
+        {"atoms": [1, 6], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 7], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 8], "role": "spectator", "order_start": 1, "order_end": 1}
+      ],
+      "arrows": [
+        {
+          "from": {"lone_pair": 0},
+          "to": {"atom": 1},
+          "anchor_bond": 0,
+          "bulge": {"frame_atoms": [0, 1, 8], "direction": [0.0, -0.7032, 0.711]},
+          "group": 0,
+          "number": 1
+        },
+        {
+          "from": {"bond": [1, 2]},
+          "to": {"atom": 2},
+          "anchor_bond": 4,
+          "bulge": {"frame_atoms": [1, 2, 7], "direction": [0.0, 0.264, 0.9645]},
+          "group": 0,
+          "number": 2
+        }
+      ],
+      "focus": [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+      "view": {"quaternion": [0.79155, -0.012802, 0.094733, 0.603581], "pivot": [0.0, 0.0, 0.0]}
+    }
+  ],
+  "depiction_2d": {
+    "size": [117.0, 23.0],
+    "coords": {
+      "I0": [[17.33, 8.31], [59.29, 8.31], [101.24, 8.31], null, null, null, null, null, null],
+      "I1": [[17.33, 8.31], [59.29, 8.31], [101.24, 8.31], null, null, null, null, null, null]
+    },
+    "stereo": {"I0": [], "I1": []},
+    "base_svg": {
+      "s1": "<?xml version='1.0' encoding='iso-8859-1'?>\n<svg version='1.1' baseProfile='full'\n              xmlns='http://www.w3.org/2000/svg'\n                      xmlns:rdkit='http://www.rdkit.org/xml'\n                      xmlns:xlink='http://www.w3.org/1999/xlink'\n                  xml:space='preserve'\nwidth='117px' height='23px' viewBox='0 0 117 23'>\n<!-- END OF HEADER -->\n<path class='atom-0' d='M 12.7 2.4\nL 14.3 2.4\nL 14.3 7.4\nL 20.4 7.4\nL 20.4 2.4\nL 22.0 2.4\nL 22.0 14.2\nL 20.4 14.2\nL 20.4 8.8\nL 14.3 8.8\nL 14.3 14.2\nL 12.7 14.2\nL 12.7 2.4\n' fill='#000000'/>\n<path class='atom-0' d='M 28.0 16.1\nQ 28.8 16.3, 29.2 16.8\nQ 29.6 17.3, 29.6 18.0\nQ 29.6 18.7, 29.2 19.2\nQ 28.9 19.7, 28.3 20.0\nQ 27.7 20.3, 26.9 20.3\nQ 26.0 20.3, 25.4 20.0\nQ 24.8 19.7, 24.3 19.1\nL 24.9 18.5\nQ 25.4 19.0, 25.8 19.2\nQ 26.2 19.4, 26.9 19.4\nQ 27.6 19.4, 28.0 19.0\nQ 28.4 18.6, 28.4 18.0\nQ 28.4 17.2, 28.0 16.9\nQ 27.6 16.5, 26.6 16.5\nL 26.0 16.5\nL 26.0 15.7\nL 26.5 15.7\nQ 27.4 15.7, 27.8 15.3\nQ 28.3 15.0, 28.3 14.3\nQ 28.3 13.8, 27.9 13.5\nQ 27.5 13.1, 26.9 13.1\nQ 26.2 13.1, 25.8 13.4\nQ 25.4 13.6, 25.1 14.2\nL 24.4 13.8\nQ 24.6 13.1, 25.3 12.7\nQ 26.0 12.3, 26.9 12.3\nQ 28.0 12.3, 28.7 12.8\nQ 29.4 13.3, 29.4 14.3\nQ 29.4 14.9, 29.0 15.3\nQ 28.7 15.8, 28.0 16.1\n' fill='#000000'/>\n<path class='atom-0' d='M 33.0 2.4\nL 36.9 8.7\nQ 37.2 9.3, 37.9 10.4\nQ 38.5 11.5, 38.5 11.6\nL 38.5 2.4\nL 40.1 2.4\nL 40.1 14.2\nL 38.5 14.2\nL 34.3 7.4\nQ 33.8 6.6, 33.3 5.6\nQ 32.8 4.7, 32.6 4.4\nL 32.6 14.2\nL 31.1 14.2\nL 31.1 2.4\nL 33.0 2.4\n' fill='#000000'/>\n<path class='atom-1' d='M 54.7 8.4\nQ 54.7 5.4, 56.1 3.9\nQ 57.5 2.3, 60.1 2.3\nQ 62.6 2.3, 63.9 4.0\nL 62.8 4.9\nQ 61.8 3.7, 60.1 3.7\nQ 58.3 3.7, 57.4 4.9\nQ 56.4 6.1, 56.4 8.4\nQ 56.4 10.7, 57.4 11.9\nQ 58.4 13.1, 60.3 13.1\nQ 61.6 13.1, 63.1 12.3\nL 63.6 13.6\nQ 63.0 14.0, 62.0 14.2\nQ 61.1 14.5, 60.1 14.5\nQ 57.5 14.5, 56.1 12.9\nQ 54.7 11.3, 54.7 8.4\n' fill='#000000'/>\n<path class='atom-2' d='M 95.0 8.0\nQ 96.2 8.3, 96.8 9.0\nQ 97.3 9.7, 97.3 10.7\nQ 97.3 12.4, 96.3 13.3\nQ 95.2 14.2, 93.3 14.2\nL 89.3 14.2\nL 89.3 2.4\nL 92.8 2.4\nQ 94.8 2.4, 95.8 3.2\nQ 96.9 4.0, 96.9 5.5\nQ 96.9 7.3, 95.0 8.0\nM 90.9 3.7\nL 90.9 7.4\nL 92.8 7.4\nQ 94.0 7.4, 94.6 7.0\nQ 95.2 6.5, 95.2 5.5\nQ 95.2 3.7, 92.8 3.7\nL 90.9 3.7\nM 93.3 12.9\nQ 94.4 12.9, 95.0 12.4\nQ 95.7 11.8, 95.7 10.7\nQ 95.7 9.8, 95.0 9.3\nQ 94.3 8.8, 93.0 8.8\nL 90.9 8.8\nL 90.9 12.9\nL 93.3 12.9\n' fill='#000000'/>\n<path class='atom-2' d='M 100.0 5.6\nL 100.2 6.8\nQ 101.1 5.5, 102.6 5.5\nQ 103.1 5.5, 103.7 5.6\nL 103.5 7.0\nQ 102.7 6.9, 102.3 6.9\nQ 101.6 6.9, 101.2 7.2\nQ 100.7 7.4, 100.3 8.1\nL 100.3 14.2\nL 98.8 14.2\nL 98.8 5.6\nL 100.0 5.6\n' fill='#000000'/>\n</svg>\n"
+    }
+  }
+}
