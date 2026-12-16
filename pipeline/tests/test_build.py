@@ -19,7 +19,8 @@ R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
 LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
-           "r8-cyanohydrin", "c1-butane", "c2-chair-flip"]
+           "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
+           "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -314,6 +315,25 @@ def test_chair_flip_passes_two_half_chairs_and_a_twist_boat():
     assert all(abs(value) < 20 for value in turned)  # each half-chair has its turning dihedral near zero
 
 
+def test_a_chiral_pair_stands_as_mirror_images_beside_the_meso_form():
+    stored = package.read(FIXTURES / "s6-dibromobutane")
+    steps = stored.manifest["steps"]
+    assert [(step["kind"], step["from"], step["to"], step["frames"]["count"]) for step in steps] == [
+        ("static", "I0", "I0", 1), ("static", "I1", "I1", 1), ("static", "I2", "I2", 1)]
+    rr, ss, meso = (stored.arrays[step["id"]]["positions"][0].astype(float) for step in steps)
+    (mirror,) = stored.manifest["stereo"]["mirrors"]
+    assert mirror["between"] == ["I0", "I1"]
+    assert np.abs(ss - (rr * [-1.0, 1.0, 1.0] + [2 * mirror["x"], 0.0, 0.0])).max() < 1e-3  # (2S,3S) is (2R,3R)'s mirror image
+    assert rr[:, 0].max() < mirror["x"] < ss[:, 0].min() < ss[:, 0].max() < meso[:, 0].min()  # one row, the mirror between
+    energy = [float(stored.arrays[step["id"]]["energy"][0]) for step in steps]
+    assert energy[0] == 0.0 and abs(energy[1]) < 1e-3  # enantiomers have the same energy
+    defn = definitions.load(ROOT / "content" / "reactions" / "s6-dibromobutane.yaml")
+    for key, frame in zip(("I0", "I1", "I2"), (rr, ss, meso)):  # the labels read from 3D are the definition's
+        assert structures.cip_labels_from_3d(definitions.numbered(defn, key), frame) == defn.intermediates[key].expected_cip
+    assert stored.manifest["stereo"]["chiral"] == {"I0": True, "I1": True, "I2": False}
+    assert stored.manifest["steps"][0]["view"]["quaternion"] == [0.0, 0.0, 0.0, 1.0]  # laid out in the view frame
+
+
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():
     small = np.array([0.0, 0.5, 0.9, 1.0, 0.9, 0.5, -5.0])  # a barrier of 1 kcal/mol, as Diels–Alder at GFN2-xTB
     assert gates.ts_region(small, 3) == (2, 4)  # within 0.25 kcal/mol; within 1, it would start on the first frame
@@ -353,7 +373,7 @@ def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
 
     summary = tmp_path / "r1-summary.yaml"
     summary.write_text(SN2.read_text(encoding="utf-8").replace("kind: irc", "kind: summary"), encoding="utf-8")
-    with pytest.raises(build.BuildError, match="only irc and scan steps"):
+    with pytest.raises(build.BuildError, match="only irc, scan and static steps"):
         build.build(summary, tmp_path / "lesson", tmp_path / "work")
     # SN2 as a scan: the placed molecules stay apart, so the step has a barrier and needs a TS
     scan = tmp_path / "r1-scan.yaml"

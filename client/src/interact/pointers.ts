@@ -9,11 +9,11 @@ import {
   Quaternion, Raycaster, SphereGeometry, Vector2, Vector3, type Camera, type Sphere, type WebGLRenderer,
   type XRTargetRaySpace,
 } from 'three';
-import type { EnergyPanel, PanelAction } from '../ui/energyPanel';
+import type { Panel, PanelAction } from '../ui/energyPanel';
 import { INK } from '../render/palette';
 
 export interface Targets {
-  panel: EnergyPanel;
+  panel: Panel;
   reach: () => Sphere; // around the molecule, in world space
   holder: Object3D; // carries the molecule's position and scale
   spin: Object3D; // carries its rotation
@@ -148,7 +148,7 @@ export class MousePointer {
   private readonly pointer = new Vector2();
 
   /** Create it before the orbit controls, so a press on the panel can be kept from them. */
-  constructor(private readonly element: HTMLElement, private readonly camera: Camera, private readonly panel: EnergyPanel,
+  constructor(private readonly element: HTMLElement, private readonly camera: Camera, private readonly panel: Panel,
     private readonly onPanel: (action: PanelAction, held: boolean) => void,
     private readonly setOrbit: (enabled: boolean) => void) {
     element.addEventListener('pointerdown', (event) => this.down(event));

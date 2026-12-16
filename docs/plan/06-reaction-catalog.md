@@ -218,6 +218,19 @@ Static molecules, with geometries optimized by MMFF and then GFN2-xTB. No reacti
 
 Exercises: EX-S01 to EX-S08.
 
+- **Built (W6).** Nine lessons, one per scaffold, `content/reactions/s1-bromobutane.yaml` to `s9-butene.yaml`, in the gas phase. The variant generator is not built.
+  - Each stereoisomer is a `static` step: one frame, from its intermediate to itself. It is embedded, minimized at GFN2-xTB, and checked by gate 3, its R/S and E/Z read from 3D.
+  - The isomers stand in one row. An enantiomer that follows its partner is built as that one's exact mirror image, with the mirror plane between the two, so a pair stands as a textbook draws it and has the same energy.
+  - Every other isomer gets its own view: its heavy atoms' largest axis across, or a ring seen edge-on, as a chair is drawn. It is then turned half a turn about a view axis, if that puts it nearer the first isomer.
+  - The lesson works out from the SMILES which pairs are enantiomers or diastereomers, and which isomers are meso.
+  - The client shows all the isomers at once, with an R/S badge by each stereocentre, E/Z by the double bond, a short name under each ("(2R,3R)", "meso (2R,3S)"), and the mirror. Its panel lists the isomers, whether each is chiral, their energies and how each pair relates.
+  - Diastereomer energies at GFN2-xTB, for the conformer shown:
+    - Z-but-2-ene +1.53 kcal/mol above E;
+    - cis-1,2-dimethylcyclohexane +1.42 above trans (diequatorial);
+    - meso-2,3-dibromobutane +0.03 above (2R,3R), both anti;
+    - meso-tartaric acid −0.72, which depends on the embedded conformers and their hydrogen bonds.
+  - Each lesson builds in about a second.
+
 ## 4. Questions for the instructor (meeting checklist, S12)
 
 1. Which textbook and edition does CHEM 206/207 use? We follow its arrow and stereo conventions.

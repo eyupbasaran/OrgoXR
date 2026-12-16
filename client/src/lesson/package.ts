@@ -38,7 +38,7 @@ export interface StepManifest {
   id: string;
   from: string;
   to: string;
-  kind: 'irc' | 'scan' | 'summary';
+  kind: 'irc' | 'scan' | 'summary' | 'static'; // static: one stereoisomer, one frame
   qualitative: boolean;
   ts_frame: number | null;
   frames: { count: number; [array: string]: BufferView | number };
@@ -57,8 +57,16 @@ export interface Manifest {
   module: string;
   provenance: { compiler: string; method: string; solvent: string | null; qualitative_energies: boolean };
   atoms: { element: string; map: number }[];
-  intermediates: { id: string; name: string; formal_charges: number[] }[];
+  intermediates: { id: string; name: string; formal_charges: number[]; cip: ('R' | 'S' | null)[] }[];
   steps: StepManifest[];
+  stereo?: Stereo; // a stereochemistry lesson: its static steps are stereoisomers, laid out in one row
+}
+
+export interface Stereo {
+  relations: { between: [string, string]; relation: 'enantiomers' | 'diastereomers' | 'identical' }[];
+  chiral: Record<string, boolean>;
+  double_bonds: Record<string, { atoms: [number, number]; label: 'E' | 'Z' }[]>;
+  mirrors: { between: [string, string]; x: number }[]; // mirror planes x = constant, Å
 }
 
 export interface Step {
@@ -111,7 +119,28 @@ export function decode(manifest: Manifest, buffer: ArrayBuffer): Lesson {
 }
 
 export async function load(folder: string): Promise<Lesson> {
-  const manifest = (await (await fetch(`${folder}/manifest.json`)).json()) as Manifest;
-  const buffer = await (await fetch(`${folder}/lesson.bin`)).arrayBuffer();
-  return decode(manifest, buffer);
+  const manifest = (await (await fetch(`${folder}/manifest.json`)).json()) as Manifest & { binary: { uri: string; byte_length: number } };
+  return decode(manifest, await binary(folder, manifest.binary.uri, manifest.binary.byte_length));
+}
+
+/** The lesson's arrays: lesson.bin, or, from a host that serves no binary files (a Claude artifact),
+ * the same bytes as base64 text in lesson.bin.base64.txt (`npm run build:text`). A host that answers a
+ * missing file with a page shows up by the length, which the manifest gives. */
+async function binary(folder: string, uri: string, length: number): Promise<ArrayBuffer> {
+  const direct = await fetch(`${folder}/${uri}`).catch(() => undefined);
+  if (direct?.ok) {
+    const buffer = await direct.arrayBuffer();
+    if (buffer.byteLength === length) return buffer;
+  }
+  const text = await (await fetch(`${folder}/${uri}${TEXT}`)).text();
+  return fromBase64(text.trim());
+}
+
+export const TEXT = '.base64.txt'; // the suffix of a binary file written as base64 text
+
+export function fromBase64(text: string): ArrayBuffer {
+  const chars = atob(text);
+  const bytes = new Uint8Array(chars.length);
+  for (let i = 0; i < chars.length; i++) bytes[i] = chars.charCodeAt(i);
+  return bytes.buffer;
 }

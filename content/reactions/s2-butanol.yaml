@@ -1,0 +1,35 @@
+# S — stereochemistry: the two enantiomers of butan-2-ol, one stereocentre (C2).
+# A static lesson: each step shows one stereoisomer, minimized at GFN2-xTB in the gas phase, and the
+# isomers stand side by side. An isomer that is the enantiomer of the one before it is built as that
+# one's mirror image, with the mirror between them. The pipeline works out from the SMILES which pairs
+# are enantiomers or diastereomers, and which isomers are achiral (meso).
+schema: orgoxr.reaction/0.1.0
+id: s-butan-2-ol
+module: S
+title: "Butan-2-ol: the two enantiomers"
+source: "CHEM 206 textbook, stereochemistry (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][C@@H:2]([OH:3])[CH2:4][CH3:5]"
+    name: "(R)-butan-2-ol"
+    cip: { "2": R }
+  I1:
+    smiles: "[CH3:1][C@H:2]([OH:3])[CH2:4][CH3:5]"
+    name: "(S)-butan-2-ol"
+    cip: { "2": S }
+
+steps:
+  - id: s1
+    from: I0
+    to: I0
+    kind: static
+  - id: s2
+    from: I1
+    to: I1
+    kind: static
+
+exercises: [EX-S01, EX-S02, EX-S05, EX-S06]

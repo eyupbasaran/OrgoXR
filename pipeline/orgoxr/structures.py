@@ -183,6 +183,18 @@ def with_coordinates(mol: Chem.Mol, positions) -> Chem.Mol:
     return mol
 
 
+def canonical(mol: Chem.Mol, mirror: bool = False) -> str:
+    """Canonical isomeric SMILES without atom maps, of the molecule or of its mirror image (every
+    tetrahedral centre inverted; double bonds keep their E/Z): two stereoisomers are enantiomers when
+    one's mirror image is the other."""
+    mol = Chem.Mol(mol)
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)
+        if mirror and atom.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
+            atom.InvertChirality()
+    return Chem.MolToSmiles(mol)
+
+
 def cip_labels_from_3d(mol: Chem.Mol, positions) -> dict[int, str]:
     """CIP labels of `mol`'s stereocentres as they sit at `positions` (map-number order)."""
     mol = with_coordinates(mol, positions)

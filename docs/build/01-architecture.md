@@ -68,6 +68,7 @@ pipeline/
       curves.py         curved-arrow anchors and Bézier shape; the bulge side, chosen at the TS
       segments.py       approach and departure: which molecules are pulled along which lines; scan points to frames
     depiction.py        2D layout shared by every intermediate; wedges; base SVG per step
+    stereo.py           stereoisomers of a stereochemistry lesson, built and laid out in one row; mirror images
     density/            PySCF density and splat fitting (SN2, Diels–Alder)
     lesson.py           a lesson's manifest entries and frame arrays, from the definition and the computed frames
     package.py          write, read and validate lesson packages
@@ -118,6 +119,7 @@ One folder per lesson: `manifest.json` plus a single `lesson.bin`. The manifest 
 | `atoms[]` | Element and atom-map number; an optional display label |
 | `intermediates[]` | Id, atom-mapped SMILES and name; per atom, the formal charge, the number of lone pairs and the CIP label (or null) |
 | `steps[]` | One entry per elementary step, with the fields below |
+| `stereo` | A stereochemistry lesson only: how each pair of isomers relates (enantiomers, diastereomers), which isomers are chiral, each isomer's E/Z double bonds, and the mirror planes x = constant between an isomer and its mirror image |
 | `depiction_2d` | The 2D panel ([ADR-14](#decisions-specific-to-the-build)): `size` of the drawing; per intermediate, `coords` of each atom in the same units, y down, or null for a hydrogen left implicit (atoms keep their place through the whole lesson); per intermediate, the `stereo` bonds drawn as wedge or hash, narrow end first; per step, a `base_svg` with every drawn atom and the bonds that stay the same, without charges or wedges. The client draws the changing bonds, wedges, charges and arrows over it. Double-bond sides come with the first lesson that needs them |
 | `exercises[]` | *Later* |
 
@@ -125,7 +127,7 @@ Each entry of `steps[]` contains:
 
 | Field | Content |
 |---|---|
-| `id`, `from`, `to`, `kind` | Step id, its two intermediates, and `irc` \| `scan` \| `summary` |
+| `id`, `from`, `to`, `kind` | Step id, its two intermediates, and `irc` \| `scan` \| `summary` \| `static`. A static step is one stereoisomer of a stereochemistry lesson, from its intermediate to itself, one frame; the client shows every static step at once |
 | `qualitative` | True for scans and summaries; the client badges them |
 | `ts_frame` | Frame of the transition state, or null |
 | `frames` | The frame `count`, and a buffer view (offset, dtype, shape) for each array of the binary layout below |

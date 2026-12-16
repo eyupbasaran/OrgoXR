@@ -188,6 +188,8 @@ def check(defn: ReactionDefinition) -> list[str]:
 
     for step in defn.steps:
         problems.extend(_check_step(defn, step))
+    if 0 < sum(step.kind == "static" for step in defn.steps) < len(defn.steps):
+        problems.append("a lesson of static steps (stereoisomers) has no other kind of step")
     return problems
 
 
@@ -203,6 +205,8 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
     before_mol, after_mol = defn.intermediates[step.source].mol, defn.intermediates[step.target].mol
     before, after = structures.bonds(before_mol), structures.bonds(after_mol)
     problems = []
+    if step.kind == "static" and step.source != step.target:
+        problems.append(f"{where}: a static step shows one stereoisomer, so it goes from {step.source} to itself")
     if step.kind != "summary":
         if (after - before) != step.forming:
             problems.append(f"{where}: bonds formed are {_fmt(after - before)}, but hints.forming lists {_fmt(step.forming)}")

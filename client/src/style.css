@@ -59,19 +59,21 @@ body {
   display: none;
 }
 
-.lessons a {
-  color: var(--muted);
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-}
-
-.lessons a:hover {
+.lessons select {
+  font: inherit;
+  font-size: 13px;
   color: var(--ink);
+  background: rgba(240, 239, 236, 0.1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  max-width: 100%;
+  cursor: pointer;
 }
 
-.lessons a[aria-current='page'] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+.lessons option,
+.lessons optgroup {
+  color: #111;
 }
 
 .xr {
@@ -113,6 +115,10 @@ button.active {
   border-color: var(--accent);
   color: #111;
   font-weight: 600;
+}
+
+.controls[hidden] {
+  display: none;
 }
 
 .controls {

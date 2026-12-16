@@ -9,7 +9,11 @@ const FRAME_RATE = 72;
 
 export async function arSupported(): Promise<boolean> {
   if (!navigator.xr) return false;
-  return navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  try { // a frame without the xr-spatial-tracking permission refuses (a page hosted inside another site)
+    return await navigator.xr.isSessionSupported('immersive-ar');
+  } catch {
+    return false;
+  }
 }
 
 export async function startAR(renderer: WebGLRenderer, onEnd: () => void): Promise<XRSession> {

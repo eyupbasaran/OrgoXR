@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { decode, type Lesson, type Manifest } from '../src/lesson/package';
+import { decode, fromBase64, type Lesson, type Manifest } from '../src/lesson/package';
 import { INTERMEDIATE_HOLD, LessonTimeline, Timeline, samplePositions, sampleSeries } from '../src/lesson/timeline';
 import { bracketWindow } from '../src/render/brackets';
+import { descriptor } from '../src/render/labels';
 import { arrowCurve, length, type V } from '../src/render/curves';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url));
@@ -169,6 +170,28 @@ describe('lesson package', () => {
     expect(second.manifest.segments.map((piece) => [piece.start, piece.end, piece.interpolated]))
       .toEqual([[0, 4, true], [5, 149, false]]); // a short bridge from the first step's end onto the second IRC
     expect(second.energy[149]).toBeLessThan(first.energy[0]); // the equatorial chair lies lower
+  });
+
+  it('decodes a stereochemistry lesson: three isomers of one frame each, and how they relate', () => {
+    const lesson = fixture('s6-dibromobutane');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.frames, step.manifest.from]))
+      .toEqual([['static', 1, 'I0'], ['static', 1, 'I1'], ['static', 1, 'I2']]);
+    expect(lesson.steps.map((step) => descriptor(lesson, step.manifest.from))).toEqual(['(2R,3R)', '(2S,3S)', 'meso (2R,3S)']);
+    expect(lesson.manifest.stereo!.relations.map((pair) => pair.relation)).toEqual(['enantiomers', 'diastereomers', 'diastereomers']);
+    const [mirror] = lesson.manifest.stereo!.mirrors;
+    const [rr, ss] = lesson.steps;
+    for (let i = 0; i < rr.atoms; i++) expect(ss.positions[3 * i]).toBeCloseTo(2 * mirror.x - rr.positions[3 * i], 3);
+    const butene = fixture('s9-butene');
+    expect(butene.steps.map((step) => descriptor(butene, step.manifest.from))).toEqual(['(E)', '(Z)']);
+    expect(butene.steps[0].manifest.bonds.find((bond) => bond.atoms.join() === '1,2')?.order_start).toBe(2);
+  });
+
+  it('reads the same arrays from base64 text, for a host that serves no binary files', () => {
+    const bytes = readFileSync(join(FIXTURE, 'lesson.bin'));
+    const text = fromBase64(bytes.toString('base64'));
+    expect(new Uint8Array(text)).toEqual(new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
+    const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
+    expect(Array.from(decode(manifest, text).steps[0].energy)).toEqual(Array.from(sn2().steps[0].energy));
   });
 
   it('refuses another major schema version', () => {

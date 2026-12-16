@@ -47,6 +47,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Butane rotation** (`content/reactions/c1-butane.yaml`) and **the chair flip**
   (`content/reactions/c2-chair-flip.yaml`): three and two irc steps through the eclipsed conformations and the two
   half-chairs, in the gas phase, in 14 and 24 s (catalog §3).
+- **Stereochemistry** (`content/reactions/s1-bromobutane.yaml` to `s9-butene.yaml`): nine lessons of `static` steps, one
+  stereoisomer each, minimized and laid out in one row (`orgoxr.stereo`), an enantiomer as the mirror image of its
+  partner. The package's `stereo` says which pairs are enantiomers or diastereomers and which isomers are meso. About a
+  second each.
 - **Definition tools.**
   - `orgoxr validate FILE...` checks reaction definitions:
     - against `schema/reaction.schema.json`;

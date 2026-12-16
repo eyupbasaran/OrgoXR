@@ -20,13 +20,16 @@ script worked out for SN2, now in one run:
    folder; otherwise it stays in the work folder.
 
 A step of kind `scan` has no TS: a relaxed scan along one reacting bond stands for its path, and
-the lesson labels it qualitative (`scan_step`).
-
-In a lesson about conformations an irc step turns one dihedral, and no bond changes: a relaxed scan
-of that dihedral finds the TS guess, and the rest runs as for a reaction (`conformation_path`). In a lesson of several steps each step starts on
+the lesson labels it qualitative (`scan_step`). In a lesson of several steps each step starts on
 the last frame of the one before, so they join without a jump. An irc step after another starts
 there too: that frame, minimized, is its reactant complex, and a geodesic bridge, labelled
 interpolated, joins the frame to the IRC (`path_frames`).
+
+In a lesson about conformations an irc step turns one dihedral, and no bond changes: a relaxed scan
+of that dihedral finds the TS guess, and the rest runs as for a reaction (`conformation_path`).
+
+A stereochemistry lesson has no path: each of its `static` steps is one stereoisomer, minimized, and
+the isomers stand in a row, an enantiomer as the mirror image of the one before it (`orgoxr.stereo`).
 
 Each stage hands its arrays on in the precision the spike scripts stored them in, and makes the
 same tblite calls in the same order (`xtb.SinglePoints` starts each one from the previous
@@ -45,7 +48,7 @@ import numpy as np
 from ase import Atoms
 from ase.data import atomic_masses, atomic_numbers
 
-from . import definitions, gates, lesson, package, structures, xtb
+from . import definitions, gates, lesson, package, stereo, structures, xtb
 from .analysis import bonds
 from .animation import align, smooth, timing
 from .animation import segments as encounter
@@ -153,7 +156,7 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
         raise BuildError(f"{path}: " + "; ".join(problems))
     for index, step in enumerate(defn.steps):
         if step.kind == "summary":
-            raise BuildError(f"step {step.id} is a summary step: only irc and scan steps can be built so far")
+            raise BuildError(f"step {step.id} is a summary step: only irc, scan and static steps can be built so far")
         if step.kind == "irc" and index and step.approach:
             raise BuildError(f"step {step.id}: an irc step after another step starts where that one ends: "
                              "it has no approach")
@@ -163,7 +166,22 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     frames, checks = {}, {}
     pending = []
     previous = None  # the last frame of the step before, where the next one starts
-    for step in defn.steps:
+    still = all(step.kind == "static" for step in defn.steps)
+    if still:  # a stereochemistry lesson: every isomer at once, in one row
+        setups = [Setup(defn, step) for step in defn.steps]
+        start = time.perf_counter()
+        placed = stereo.isomers(setups, setups[0].level)
+        report["seconds"] = round(time.perf_counter() - start, 2)
+        for setup, isomer in zip(setups, placed):
+            report["steps"][setup.step.id] = {"isomer": isomer.key, "mirror_image": isomer.mirrored,
+                                              "converged": isomer.converged, "steps": isomer.steps}
+            frames[setup.step.id] = _still(setup, isomer)
+            _save_frames(work / f"{setup.step.id}-frames.npz", setup, frames[setup.step.id])
+            setup.arrived = gates.Check(
+                f"{isomer.key} is a minimum" + (", as the mirror image of the isomer before it" if isomer.mirrored else ""),
+                isomer.converged, "its minimization converged" if isomer.converged else "its minimization did not converge")
+            pending.append((setup, None, None, {}))
+    for step in [] if still else defn.steps:
         setup = Setup(defn, step)
         section = report["steps"][step.id] = {"seconds": {}}
         if step.kind == "scan":
@@ -198,7 +216,9 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     problems = package.validate(folder)
     checks["package"] = [gates.Check("the package validates against schema v1", not problems,
                                      "; ".join(problems) or "valid")]
-    if len(defn.steps) > 1:
+    if still:
+        checks["package"].append(_apart(defn, frames))
+    elif len(defn.steps) > 1:
         gaps = [float(np.abs(frames[b.id].positions[0] - frames[a.id].positions[-1]).max())
                 for a, b in zip(defn.steps, defn.steps[1:])]
         checks["package"].append(gates.Check("each step starts on the last frame of the one before", max(gaps) <= 1e-4,
@@ -210,6 +230,23 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     report["package"] = str(written) if written else None
     (work / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False, default=_plain), encoding="utf-8")
     return Result(built, checks, report, written, work)
+
+
+def _still(setup: Setup, isomer: stereo.Isomer) -> lesson.StepFrames:
+    """One stereoisomer as a step of one frame, held."""
+    positions = isomer.positions.astype(np.float32)  # as the package stores it
+    result = xtb.SinglePoints(setup.numbers, setup.level)(positions)
+    return lesson.StepFrames(maps=np.array(setup.maps), positions=positions[None],
+                             energies=np.array([result.energy]), bond_orders=result.bond_orders[None].astype(np.float32),
+                             charges=result.charges[None].astype(np.float32), s=np.zeros(1), ts_frame=None,
+                             interpolated=np.zeros(1, dtype=bool), segments=np.array([lesson.KINDS.index("hold")]))
+
+
+def _apart(defn: definitions.ReactionDefinition, frames: dict) -> gates.Check:
+    """The isomers of a stereochemistry lesson stand apart in their row."""
+    closest = min(float(np.linalg.norm(frames[a.id].positions[0][:, None] - frames[b.id].positions[0][None], axis=2).min())
+                  for k, a in enumerate(defn.steps) for b in defn.steps[k + 1:])
+    return gates.Check("the isomers stand apart in their row", closest >= 2.0, f"closest atoms of two isomers {closest:.2f} A")
 
 
 def _plain(value):
@@ -754,7 +791,9 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
     expected = {key: {**setup.defn.intermediates[key].expected_cip,
                       **structures.bond_labels(setup.defn.intermediates[key].mol)} for key in found}
     arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow")]
-    if mode is None:
+    if step.kind == "static":
+        saddle = gates.Check("gate 2, transition state: none for a static molecule", True, "one stereoisomer, minimized")
+    elif mode is None:
         saddle = gates.Check("gate 2, transition state: none in a scan step", True,
                              "a relaxed scan stands for the path, and the lesson labels the step qualitative")
     elif step.dihedral:  # no bond changes: the mode turns the molecule, and the IRC's ends are checked below
@@ -774,7 +813,7 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
         gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays["energy"],
                       entry["ts_frame"]),
     ]
-    if setup.arrived is not None:  # a conformation step: its IRC joins its two conformers
+    if setup.arrived is not None:  # a conformation step: its IRC joins its two conformers; an isomer: a minimum
         checks.append(setup.arrived)
     if (off := setup.off_line) is not None:  # a scan along the line of a forming bond: no homing, as in an approach
         checks.append(gates.Check("no homing: the scanned molecule stays on its line", off <= MAX_OFF_LINE,
