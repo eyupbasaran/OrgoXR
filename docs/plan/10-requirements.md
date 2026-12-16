@@ -238,7 +238,7 @@ Each elementary step is one of three kinds:
 | ID | Requirement | Priority | Traces to | Status (4 Nov) |
 |---|---|---|---|---|
 | FR-W01 | The same app runs in a desktop browser with the same lessons, panels and exercises, operated by mouse and keyboard ([interaction §3](../build/05-interaction-and-ui.md#3-actions), desktop column) | Must | O5(a); C3 | Built for SN2 playback |
-| FR-W02 | It runs in current desktop Chrome, Edge and Firefox | Must | O5(c) | Partly: checked in a Chromium browser; Edge and Firefox not yet |
+| FR-W02 | It runs in current desktop Chrome, Edge and Firefox | Must | O5(c) | Partly (14 Dec): checked in a Chromium browser, and in Edge: all 104 authored lessons start without an error in headless Edge (`npm run screenshots`). Firefox not yet |
 | FR-W03 | Validators give the same verdicts as on the headset | Must | O5(b) | By design (one codebase); golden vectors W7 |
 | FR-W04 | A public deployment at a URL | Must | D4.3 | W10 |
 
@@ -287,7 +287,7 @@ Each elementary step is one of three kinds:
 | NFR-13 | Free or open-source software only; no cloud or HPC; the pipeline runs on the team's laptop in WSL2 | Licence list in the final report | [Master plan §3](00-master-plan.md#3-fixed-constraints); ADR-01 | Met so far |
 | NFR-14 | Builds are reproducible: the same definition and inputs give a byte-identical package, with one-thread calculations and a pinned conda environment with a lock file | The committed SN2 package matches a fresh build | O1(e) | Built |
 | NFR-15 | Contracts are versioned by semver. Lesson schema v1 and reaction definition v1 are frozen at G1; after that the schema only takes additive changes. Golden vectors v1 come before the validators | Schema validation in CI | [Master plan §11](00-master-plan.md#11-interfaces-contracts-between-the-two-halves) | Schema at `1.0.0-draft.2`; freeze at G1 |
-| NFR-16 | Every pull request runs the pipeline tests, package validation and client tests in CI; desktop screenshot tests and validator parity join later | CI green | [Quality §1](../build/07-quality.md#1-automated-tests-ci-every-pr) | Partly: the pipeline, client and contracts jobs run; the contracts job runs the golden vectors in Python and in TypeScript (validator parity, ADR-08). Desktop screenshot tests: not yet |
+| NFR-16 | Every pull request runs the pipeline tests, package validation and client tests in CI; desktop screenshot tests and validator parity join later | CI green | [Quality §1](../build/07-quality.md#1-automated-tests-ci-every-pr) | Partly (14 Dec): the pipeline, client and contracts jobs run; the contracts job runs the golden vectors in Python and in TypeScript (validator parity, ADR-08). A desktop screenshots job opens every authored lesson in headless Chrome (`client/scripts/screenshots.mjs`), fails a lesson that does not start or throws, and keeps the screenshots. Comparing them with stored images: not yet |
 | NFR-17 | Every change goes through a pull request reviewed by the other member; nothing is pushed straight to `main`. Client pull requests record an on-device check with the fps | PR template | [Master plan §12](00-master-plan.md#12-way-of-working); quality §6 | In place |
 
 ### 6.5 Privacy, AI use and documentation
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: a headless screenshot check of every lesson, run in CI (NFR-16); Edge checked (FR-W02). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: panels can be carried (FR-U04). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: no allocation per frame in playback (NFR-04, partly); NFR-16's status brought up to date (validator parity runs in CI). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: charge halos (FR-L07) and a crowding shade in place of baked AO (FR-L03, NFR-09). No requirement changed |

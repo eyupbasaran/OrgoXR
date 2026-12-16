@@ -42,6 +42,34 @@ jobs:
             echo "No client package yet; spike S09 adds it."
           fi
 
+  screenshots:
+    name: Desktop screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Build the client
+        run: |
+          cd client
+          npm ci
+          npm run build
+      - name: Open every lesson in headless Chrome, check it starts cleanly, and take its screenshot (NFR-16)
+        run: |
+          cd client
+          npx vite preview --port 4173 --strictPort &
+          for attempt in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          node scripts/screenshots.mjs --base http://localhost:4173 --out screenshots
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-screenshots
+          path: client/screenshots/
+          if-no-files-found: ignore
+
   contracts:
     name: Schemas and golden vectors
     runs-on: ubuntu-latest
