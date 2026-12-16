@@ -6,16 +6,18 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** 32 types (24 of the 30 core types and 8 stretch types), with VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
+**Built (14 Dec 2026):** 34 types (26 of the 30 core types and 8 stretch types), with every validator of §2 but VAL-FACE: VAL-CIP, VAL-EZ, VAL-CHOICE, VAL-ORIENT, VAL-POSE, VAL-DIHEDRAL, VAL-AXEQ, VAL-APPROACH, VAL-RMSD, VAL-RANK, VAL-PROFILE and VAL-ARROW.
 
 | Types | On |
 |---|---|
 | EX-S01, EX-S02, EX-S03, EX-S05 | The eight stereochemistry lessons with a stereocentre |
 | EX-S04 | The three with two stereocentres (2,3-dibromobutane, tartaric acid, 1,2-dimethylcyclohexane) |
+| EX-S08 | The stereochemistry lessons but 2,3-dibromobutane and but-2-ene |
+| EX-C04 | Butane |
 | EX-S06 | All nine stereochemistry lessons |
 | EX-S07 | The five with one stereocentre |
 | EX-S09 | But-2-ene |
-| EX-C01, EX-C02, EX-C03, EX-C07 | Butane |
+| EX-C01, EX-C02, EX-C03, EX-C07 | Butane (with EX-C04, above) |
 | EX-C05, EX-C06 | The chair flip of methylcyclohexane |
 | EX-R1-APPROACH, EX-R1-PRODUCT, EX-R1-PROFILE | SN2 |
 | EX-R2-FACES | SN1 |
@@ -28,7 +30,6 @@ Status: **draft v0.1**. Tolerances are starting values and will be tuned in the 
 | EX-R1-ARROWS, EX-R2-ARROWS, EX-R3-ARROWS, EX-R5-ARROWS, EX-R6-ARROWS, EX-R7-ARROWS, EX-R8-ARROWS | SN2, SN1 (the ionization), E2, hydroboration, Diels–Alder, the epoxide opened under base, cyanide addition |
 
 Not built, of the core 30:
-- **EX-S08 and EX-C04** match the 3D model to a drawing (wedge-dash, Newman) with VAL-POSE; they need the drawing on the exercise panel.
 - **EX-R2-PROFILE.** The SN1 lesson's energies come from relaxed scans, labelled qualitative, and their highest point lies on water's capture of the cation (20.3 kcal/mol), not on the ionization (19.1). Marking the rate-determining step on that profile would teach the wrong step. It waits for the instructor (reaction catalog §4, question 15).
 - **EX-R4-APPROACH, EX-R4-PRODUCT.** There is no bromine lesson: GFN2-xTB does not form the bromonium (reaction catalog §4, question 13).
 - **EX-R5-SYN.** The hydroboration lessons stop before the oxidation (question 6).
@@ -63,8 +64,11 @@ Not built, of the core 30:
   - **EX-S05**: the left isomer, turned by the student, against a target held still on the right. First a copy of the same isomer, turned 120° about (1, 1, 1): it superimposes (RMSD 0.5 Å or less, each molecule centred on its own middle). Then its enantiomer, turned the same way: the student must say it cannot be done; the closest a proper rotation brings them (1.3 to 1.9 Å in these lessons) is told afterwards.
   - **EX-S06**: each pair of isomers where the lesson lays them out, then each meso isomer beside its own mirror image (identical). The answers are the lesson's own relations.
   - **EX-S09**: E or Z, for each isomer of but-2-ene.
+  - **EX-S08**: the isomer's wedge-dash drawing (the lesson's 2D drawing) stands beside the exercise panel; the student turns the molecule until it looks like it. The target is the best fit (no mirror) of the stereocentres and the drawn atoms bonded to them to the drawing, a wedged atom lifted out of the page and a hashed one pushed back; the fits are within 0.2–0.7 Å in the page's plane. A wrong view is told which way the larger part of the turn still lies (tip the top towards or away, turn the front left or right, turn in the screen's plane). 2,3-Dibromobutane has none: its minimized conformers hold the bromines anti, not the zigzag the drawing shows, so no turn alone matches it.
+- **EX-C04** draws butane's Newman projection on the panel: gauche (+60°), looking down C2→C3, the back methyl straight down. The student turns the front carbon with the dial and the molecule by hand; the check needs the dihedral within 15° and the view within 20°, and says which is still off: the methyls' angle (or that it is the other gauche), or the way to turn. It starts a quarter turn away and turned in the screen's plane, so Newman view lines up the bond but leaves the student the roll.
 - **Variants (FR-X05).** `orgoxr variants` writes 20 R/S practice lessons (`v-rs-01` to `v-rs-20`, the menu's Practice group): each is one carbon with H and three other groups, shuffled from a fixed list of 16 with a fixed seed, as its two enantiomers, compiled like any other lesson. Each variant carries EX-S01, S02, S03, S05, S06 and S07, so each of these six types has 20 generated instances beside the authored ones.
   - Left out: sets that would fall apart on one carbon (a halogen with OH, NH₂, SH or OCH₃, or two of those), the authored lessons' molecules, and sets CIP rule 1a cannot rank.
+  - The variants carry EX-S08 too, so seven types have 20 generated instances.
   - Not built: variants for the conformation (Newman) types, which need each variant's rotation computed as a conformation step.
 
 ## 1. Templates (proposal §2.1)
@@ -100,7 +104,7 @@ All validators are pure functions of geometry and of answer keys precomputed by 
 | VAL-RANK | Ordering equals the answer key | exact |
 | VAL-PROFILE | Chosen frame within ±k frames of the target feature (TS = energy maximum of the step; intermediate = local minimum between steps) | k = 3 |
 | VAL-FACE | The sign of the approach vector against the trigonal-center normal (oriented by CIP priorities) gives Re or Si, and so the product configuration | exact |
-| VAL-POSE | Rotation angle between the student's orientation of the molecule and a target orientation (quaternion distance); optionally only about the viewing axis | ≤ 20° |
+| VAL-POSE | Rotation angle between the student's orientation of the molecule and a target orientation (quaternion distance); optionally only about the viewing axis (not built) | ≤ 20° |
 
 Every exercise gives the same feedback loop on both platforms: check → hint (two levels) → retry → show answer after three attempts. Telemetry records attempts, time and hints.
 

@@ -80,7 +80,7 @@ def test_the_anti_exercise_starts_gauche_and_the_first_frame_passes(name):
 def test_only_listed_types_get_keys(tmp_path):
     source = (REACTIONS / "s1-bromobutane.yaml").read_text(encoding="utf-8")
     only = tmp_path / "s1.yaml"
-    only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S03, EX-S07, EX-S05, EX-S06]", "exercises: [EX-S01]"),
+    only.write_text(source.replace("exercises: [EX-S01, EX-S02, EX-S03, EX-S08, EX-S07, EX-S05, EX-S06]", "exercises: [EX-S01]"),
                     encoding="utf-8")
     defn = definitions.load(only)
     stored = package.read(FIXTURES / "s1-bromobutane")
@@ -254,3 +254,29 @@ def test_the_relations_are_the_lessons_own(name):
             assert key["answer"] == "identical" and not stored.manifest["stereo"]["chiral"][steps[key["step"]]]
         else:
             assert told[(steps[key["step"]], steps[key["other"]])] == key["answer"]
+
+
+@pytest.mark.parametrize("name", ["s1-bromobutane", "s3-alanine", "s7-tartaric-acid", "s8-dimethylcyclohexane", "v-rs-02"])
+def test_each_drawn_view_points_wedges_at_the_viewer_and_dashes_away(name):
+    _, stored, _ = _lesson(name)
+    keys = [key for key in stored.manifest["exercises"] if key["id"] == "EX-S08"]
+    assert len(keys) == len(stored.manifest["steps"])
+    sources = {step["id"]: step["from"] for step in stored.manifest["steps"]}
+    for key in keys:
+        positions = stored.arrays[key["step"]]["positions"][0].astype(float)
+        seen = positions @ Rotation.from_quat(key["pose"]).as_matrix().T
+        for wedge in stored.manifest["depiction_2d"]["stereo"][sources[key["step"]]]:
+            a, b = wedge["atoms"]
+            assert (seen[b, 2] - seen[a, 2]) * (1 if wedge["style"] == "wedge" else -1) > 0
+
+
+def test_butane_newman_shows_gauche_down_the_c2_c3_bond_with_the_back_methyl_down():
+    _, stored, _ = _lesson("c1-butane")
+    key = _key(stored, "EX-C04")
+    front, back = key["newman"]["front"], key["newman"]["back"]
+    methyl = lambda groups: next(angle for angle, text in groups if text == "CH₃")  # noqa: E731
+    assert methyl(back) == -90.0 and validators.off(methyl(front) - methyl(back), key["conformation"]["target"]) < 0.5
+    assert sorted(text for _, text in front) == ["CH₃", "H", "H"] == sorted(text for _, text in back)
+    p = stored.arrays["s1"]["positions"][0].astype(float)
+    seen = Rotation.from_quat(key["pose"]).apply(p[key["conformation"]["turn"]["axis"][0]] - p[key["conformation"]["turn"]["axis"][1]])
+    assert seen[2] > 1.4  # the front carbon straight towards the viewer

@@ -44,4 +44,4 @@ steps:
     to: I2
     kind: static
 
-exercises: [EX-S01, EX-S02, EX-S03, EX-S04, EX-S05, EX-S06]
+exercises: [EX-S01, EX-S02, EX-S03, EX-S04, EX-S08, EX-S05, EX-S06]

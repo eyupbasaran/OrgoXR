@@ -32,4 +32,4 @@ steps:
     to: I1
     kind: static
 
-exercises: [EX-S01, EX-S02, EX-S03, EX-S07, EX-S05, EX-S06]
+exercises: [EX-S01, EX-S02, EX-S03, EX-S08, EX-S07, EX-S05, EX-S06]

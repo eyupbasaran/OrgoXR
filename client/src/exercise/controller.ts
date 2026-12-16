@@ -42,7 +42,7 @@ import { record } from './log';
 import { ExercisePanel, type Dial, type ExerciseView } from './panel';
 import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, type Exercise, type Outcome, type Task } from './session';
 import {
-  approach, arrow, axeq, choice, cip, configuration, dihedral, dihedralAngle, ez, orient, profile, rank, rmsd, turn, type Move,
+  approach, arrow, axeq, choice, cip, configuration, dihedral, dihedralAngle, ez, orient, pose, profile, rank, rmsd, turn, type Move,
   type Verdict,
 } from './validators';
 
@@ -61,6 +61,7 @@ export interface ExerciseScene {
   footer: HTMLElement | null; // the desktop's playback controls
   buzz?: (intensity: number, milliseconds: number) => void; // a haptic pulse, for a right answer
   headset?: () => boolean; // whether the student is in the headset now (hands turn the molecule there)
+  showDrawing?: (step: number | null) => void; // show a stereoisomer's 2D drawing beside the panel, or hide it
 }
 
 const SPIN_TIME = 0.6; // s, for the molecule to turn to a view
@@ -79,6 +80,7 @@ const LEFT = new Vector3(-1, 0, 0); // in the camera's frame: where an approach 
 const FRONT_SIDE = new Vector3(-0.5, 0.6, 0.62);
 const [UP, TOWARDS] = [new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 const SWAP_TIME = 0.7; // s, for two groups to swap places
+const ROLL = (70 * Math.PI) / 180; // EX-C04 starts turned this far in the screen's plane
 const APART = 1.0; // Å between two molecules shown side by side, beyond their own size
 const MIRROR_GAP = 1.4; // Å from a meso isomer's farthest atom to the mirror its image is drawn in
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
@@ -137,7 +139,7 @@ export class ExerciseController {
     if (action.kind === 'turn') {
       const { kind } = this.run.task;
       if (this.run.outcome !== 'open' || this.animation) return true;
-      if (kind === 'twist') this.setTwist((action.value - 0.5) * 360);
+      if (kind === 'twist' || kind === 'newman') this.setTwist((action.value - 0.5) * 360);
       else if (kind === 'profile' || kind === 'chair') this.setThrough(action.value * (this.total - 1));
       return true;
     }
@@ -265,7 +267,7 @@ export class ExerciseController {
     // does, after an approach (SN2's hydroxide is 6.5 Å away at the first frame)
     const path = step.manifest.segments.find((segment) => segment.kind === 'path');
     const first = exercise.tasks[0].kind;
-    const frame = first === 'twist' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
+    const frame = first === 'twist' || first === 'newman' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
     this.base = step.positions.slice(frame * step.atoms * 3, (frame + 1) * step.atoms * 3);
     this.frame = frame;
     this.positions = this.base.slice();
@@ -293,6 +295,7 @@ export class ExerciseController {
     this.animation = null;
     this.held = null;
     this.dropSecond();
+    this.scene.showDrawing?.(null);
     this.clearMarks();
     scene.holder.scale.setScalar(this.saved.scale);
     scene.molecule.position.copy(this.saved.position);
@@ -325,11 +328,20 @@ export class ExerciseController {
     const pair = task.kind === 'relation' || task.kind === 'superpose';
     this.scene.holder.scale.setScalar(pair ? this.saved.scale : this.scene.scale); // two molecules: the lesson's scale
     if (pair) this.scene.spin.quaternion.identity();
-    if (task.kind === 'twist') this.setTwist(0);
+    if (task.kind === 'twist' || task.kind === 'newman') this.setTwist(0);
     if (ALONG.has(task.kind)) this.setThrough(0);
     this.pivot(task);
     if (task.kind === 'approach') this.startApproach(task);
     if (task.kind === 'relation') this.startRelation(task);
+    this.scene.showDrawing?.(task.kind === 'pose' ? this.step : null);
+    if ((task.kind === 'pose' || task.kind === 'newman') && pose(this.heldAs(), task.key.pose, 45).passed) {
+      // already held close to the drawing's view: start a quarter turn away, so the view is part of the task
+      this.spinTo(new Vector3(1, 0, 0).applyQuaternion(this.cameraTurn()), new Vector3(0, 0, 1).applyQuaternion(this.cameraTurn()), true);
+    }
+    if (task.kind === 'newman') { // turned in the screen's plane too, so Newman view lines the bond up but leaves the roll
+      const right = new Vector3(1, 0, 0).applyQuaternion(this.cameraTurn());
+      this.spinTo(right, right.clone().applyAxisAngle(new Vector3(0, 0, 1).applyQuaternion(this.cameraTurn()), ROLL), true);
+    }
     if (task.kind === 'superpose') this.startSuperpose(task);
     if (task.kind === 'choice' && task.key.id === 'EX-R6-ENDO' && task.key.atoms?.length === 2) {
       // look along the dienophile's C=C (its two substituents lie along it): the diene's middle and its bridge then
@@ -362,7 +374,7 @@ export class ExerciseController {
     if (name === 'hint') {
       run.hint();
       this.log('hint', null, null);
-      if (run.hints === 2 && task.kind === 'twist') this.newman();
+      if (run.hints === 2 && (task.kind === 'twist' || task.kind === 'newman')) this.newman();
       this.marksFor();
       return this.refresh();
     }
@@ -418,6 +430,26 @@ export class ExerciseController {
       return this.answer(cip(configuration(this.positions, task.key.centre, task.key.priorities), task.key.answer));
     }
     if (task.kind === 'superpose' && name === 'check') return this.answer(this.measureSuperpose(task));
+    if (task.kind === 'pose' && name === 'check') return this.answer(pose(this.heldAs(), task.key.pose, task.key.tolerance));
+    if (task.kind === 'newman' && name === 'check') {
+      const { dihedral: quad, target, tolerance } = task.key.conformation;
+      const set = dihedral(this.positions, quad, target, tolerance);
+      const seen = pose(this.heldAs(), task.key.pose, task.key.tolerance);
+      this.answer({ passed: set.passed && seen.passed, measured: set.passed ? seen.measured : set.measured });
+      if (run.outcome === 'open') {
+        // which way round the drawing has it: the front methyl anticlockwise of the back one, or clockwise
+        const methyl = (groups: [number, string][]) => groups.find(([, text]) => text !== 'H')?.[0] ?? 0;
+        const way = shortest(0, methyl(task.key.newman.front) - methyl(task.key.newman.back)) > 0 ? 'anticlockwise' : 'clockwise';
+        const apart = Math.round(Math.abs(set.measured ?? 0));
+        run.feedback = set.passed
+          ? `The conformation matches. Now the view: ${Math.round(seen.measured ?? 0)}° off; ${this.turnHint(task.key.pose)}.`
+          : Math.abs(apart - Math.abs(target)) <= tolerance
+            ? `Not yet: ${apart}° apart, but the other way round. In the drawing the front methyl is ${way} of the back one.`
+            : `Not yet: the methyls are ${apart}° apart, as you look down the bond; the drawing has ${Math.abs(target)}°.`;
+        this.refresh();
+      }
+      return;
+    }
     if (task.kind === 'superpose' && name === 'impossible') return this.answer(choice('impossible', task.key.answer));
     if (task.kind === 'order' && name in task.key.items && !run.chosen.includes(name)) {
       run.chosen.push(name);
@@ -447,6 +479,9 @@ export class ExerciseController {
       const start = this.scene.lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from);
       run.feedback = arrowError(run.drawn, task.key, step, start?.lone_pairs ?? []);
     }
+    if (task.kind === 'pose' && outcome === 'open') {
+      run.feedback = `${run.feedback.replace(/\.$/, '')}: ${this.turnHint(task.key.pose)}.`;
+    }
     if (task.kind === 'approach' && outcome === 'open' && task.key.plane) {
       const { low, high } = task.key;
       const measured = verdict.measured ?? 0;
@@ -465,7 +500,12 @@ export class ExerciseController {
     if (outcome === 'shown') {
       this.log('shown', null, null);
       if (task.kind === 'orient') this.spinTo(this.bond(task), this.viewDirection(task));
-      if (task.kind === 'twist' && task.key.then !== 'play') this.twistTo(task);
+      if (task.kind === 'twist' && task.key.then !== 'play') this.twistTo(task.key);
+      if (task.kind === 'newman') {
+        this.twistTo(task.key.conformation);
+        (this.animation as Extract<Animation, { kind: 'twist' }>).then = this.poseSpin(task.key.pose);
+      }
+      if (task.kind === 'pose') this.animation = this.poseSpin(task.key.pose);
       if (task.kind === 'profile') {
         const nearest = task.key.targets.reduce((best, target) => (Math.abs(target - this.through) < Math.abs(best - this.through)
           ? target : best));
@@ -487,8 +527,8 @@ export class ExerciseController {
   }
 
   /** Turn the atoms until the dihedral meets the task's target (the nearest ± target when either way round). */
-  private twistTo(task: Extract<Task, { kind: 'twist' }>): void {
-    const { dihedral: quad, target, absolute, turn: { axis, atoms, start } } = task.key;
+  private twistTo(spec: Twist): void {
+    const { dihedral: quad, target, absolute, turn: { axis, atoms, start } } = spec;
     const now = dihedralAngle(this.positions, ...quad);
     const ahead = dihedralAngle(turn(this.base, axis, atoms, start + this.twist + 1), ...quad);
     const sense = Math.sign(shortest(0, ahead - now)) || 1;
@@ -544,7 +584,7 @@ export class ExerciseController {
         if (run.picked.length) buttons.push({ name: 'clear', label: 'Start again' });
       } else if (task.kind !== 'pick') buttons.push({ name: 'check', label: 'Check' });
       if (run.hints < 2) buttons.push({ name: 'hint', label: run.hints ? 'Another hint' : 'Hint' });
-      if (task.kind === 'twist') buttons.push({ name: 'newman', label: 'Newman view' });
+      if (task.kind === 'twist' || task.kind === 'newman') buttons.push({ name: 'newman', label: 'Newman view' });
     } else if (task.key.then !== 'play') {
       const more = !run.last || this.exercises.length > 1;
       if (more) buttons.push({ name: 'next', label: run.last ? 'Next exercise' : 'Next' });
@@ -553,6 +593,7 @@ export class ExerciseController {
     this.panel.show({
       heading, prompt: words.prompt, hint: run.hints ? words.hints[run.hints - 1] : '',
       feedback: run.feedback, tone: run.tone, buttons, dial: this.dial(task, run.outcome),
+      newman: task.kind === 'newman' ? task.key.newman : undefined,
       controls: run.outcome === 'open' && !this.scene.headset?.() ? 'Drag to turn the molecule · Shift-drag to turn it in the screen\'s plane' : '',
     });
   }
@@ -560,7 +601,7 @@ export class ExerciseController {
   /** The dial a task shows: for turning a bond while it is open, or for moving along the lesson (a profile task
    * keeps its profile once answered, to read the answer on). */
   private dial(task: Task, outcome: Outcome): Dial | null {
-    if (task.kind === 'twist') return outcome === 'open' ? { label: '◀ turn the front carbon ▶' } : null;
+    if (task.kind === 'twist' || task.kind === 'newman') return outcome === 'open' ? { label: '◀ turn the front carbon ▶' } : null;
     if (task.kind === 'chair') return outcome === 'open' ? { label: '◀ flip the ring ▶' } : null;
     if (task.kind !== 'profile') return null;
     let joins = 0;
@@ -580,11 +621,39 @@ export class ExerciseController {
 
   /** Turn the front carbon's atoms `degrees` from the compiler's start; the dial shows it within a turn. */
   private setTwist(degrees: number): void {
-    const task = this.run!.task;
-    if (task.kind !== 'twist') return;
+    const spec = twistOf(this.run!.task);
+    if (!spec) return;
     this.twist = degrees;
-    turn(this.base, task.key.turn.axis, task.key.turn.atoms, task.key.turn.start + this.twist, this.positions);
+    turn(this.base, spec.turn.axis, spec.turn.atoms, spec.turn.start + this.twist, this.positions);
     this.panel.setDial(0.5 + shortest(0, this.twist) / 360);
+  }
+
+  /** How the student holds the molecule now: the turn from its frame to the viewer's (x right, y up, z towards them),
+   * as x, y, z, w. */
+  private heldAs(): number[] {
+    const turnBy = this.cameraTurn().invert().multiply(this.scene.molecule.getWorldQuaternion(new Quaternion()));
+    return [turnBy.x, turnBy.y, turnBy.z, turnBy.w];
+  }
+
+  /** Which way the molecule must still turn to be held as `target`, in the student's terms: the larger part of the turn
+   * left, about the screen's horizontal, its vertical, or the line of sight. */
+  private turnHint(target: readonly number[]): string {
+    const [x, y, z, w] = this.heldAs();
+    const left = new Quaternion(target[0], target[1], target[2], target[3]).multiply(new Quaternion(x, y, z, w).invert());
+    if (left.w < 0) left.set(-left.x, -left.y, -left.z, -left.w);
+    const parts = [Math.abs(left.x), Math.abs(left.y), Math.abs(left.z)];
+    const most = parts.indexOf(Math.max(...parts));
+    if (most === 0) return left.x > 0 ? 'tip its top towards you' : 'tip its top away from you';
+    if (most === 1) return left.y > 0 ? 'turn its front to the right' : 'turn its front to the left';
+    return left.z > 0 ? 'turn it anticlockwise in the screen\'s plane' : 'turn it clockwise in the screen\'s plane';
+  }
+
+  /** An animation that turns the molecule until it is held as `target`. */
+  private poseSpin(target: readonly number[]): Animation {
+    const { spin, holder, molecule } = this.scene;
+    const want = this.cameraTurn().multiply(new Quaternion(target[0], target[1], target[2], target[3]));
+    const to = holder.getWorldQuaternion(new Quaternion()).invert().multiply(want).multiply(molecule.quaternion.clone().invert());
+    return { kind: 'spin', from: spin.quaternion.clone(), to, t: 0 };
   }
 
   /** The name a student reads for atom `row`: its element and map number. */
@@ -824,7 +893,7 @@ export class ExerciseController {
     }
     const middle = (rows: number[]) => rows.reduce((sum, row) => sum.add(this.local(row)), new Vector3())
       .multiplyScalar(1 / rows.length);
-    const local = task.kind === 'twist' ? middle(task.key.turn.axis)
+    const local = twistOf(task) ? middle(twistOf(task)!.turn.axis)
       : task.kind === 'pick' ? middle(task.key.options as number[])
         : task.kind === 'choice' && task.key.id === 'EX-R6-ENDO' ? middle(this.scene.lesson.elements.map((_, row) => row))
           : task.kind === 'choice' ? middle(task.key.atoms ?? [0])
@@ -904,9 +973,9 @@ export class ExerciseController {
 
   /** Look down the turning bond, the front carbon nearest. */
   private newman(): void {
-    const task = this.run!.task;
-    if (task.kind !== 'twist' || this.animation) return;
-    const [front, back] = task.key.turn.axis;
+    const spec = twistOf(this.run!.task);
+    if (!spec || this.animation) return;
+    const [front, back] = spec.turn.axis;
     const middle = this.world(front).add(this.world(back)).multiplyScalar(0.5);
     this.spinTo(this.world(front).sub(this.world(back)), this.eye().sub(middle));
   }
@@ -946,9 +1015,12 @@ export class ExerciseController {
       return sprite;
     };
     const still = this.scene.timeline === null; // a stereochemistry lesson: the priorities are of what is shown
-    if (task.kind === 'twist') {
-      halo(task.key.dihedral[0]);
-      halo(task.key.dihedral[3]);
+    if (task.kind === 'twist' || task.kind === 'newman') {
+      const { dihedral: quad } = twistOf(task)!;
+      halo(quad[0]);
+      halo(quad[3]);
+    } else if (task.kind === 'pose') {
+      // nothing to mark: the drawing beside is the target
     } else if (task.kind === 'pick') {
       for (const option of task.key.options as number[]) halo(option);
       if (run.outcome !== 'open') tag(task.key.answer as number, '✓', 0.5);
@@ -1080,7 +1152,7 @@ export class ExerciseController {
     if (!task || this.run!.outcome !== 'open' || this.animation) return;
     if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return;
     const sign = event.code === 'ArrowRight' ? 1 : -1;
-    if (task.kind === 'twist') this.setTwist(shortest(0, this.twist + sign * STEP));
+    if (task.kind === 'twist' || task.kind === 'newman') this.setTwist(shortest(0, this.twist + sign * STEP));
     else if (task.kind === 'profile' || task.kind === 'chair') this.setThrough(this.through + sign * (event.shiftKey ? 10 : 2));
     else return;
     event.stopImmediatePropagation();
@@ -1094,3 +1166,9 @@ const smooth = (t: number): number => {
 
 /** `target`, moved by whole turns to lie within half a turn of `from`. */
 const shortest = (from: number, target: number): number => from + ((((target - from + 180) % 360) + 360) % 360) - 180;
+
+type Twist = { dihedral: [number, number, number, number]; target: number; tolerance: number; absolute?: boolean;
+  turn: { axis: [number, number]; atoms: number[]; start: number } };
+
+/** What a task turns about a bond, if it turns one: a conformation task's key, or EX-C04's conformation. */
+const twistOf = (task: Task): Twist | null => (task.kind === 'twist' ? task.key : task.kind === 'newman' ? task.key.conformation : null);

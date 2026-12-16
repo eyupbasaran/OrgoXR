@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  approach, arrow, axeq, choice, cip, configuration, dihedral, ez, orient, profile, rank, rmsd, turn, type Verdict,
+  approach, arrow, axeq, choice, cip, configuration, dihedral, ez, orient, pose, profile, rank, rmsd, turn, type Verdict,
 } from '../src/exercise/validators';
 
 interface Case {
@@ -32,6 +32,7 @@ function verdict({ validator, input }: Case): Verdict {
     return approach(flat(input.positions), input.nucleophile, input.centre, input.reference, input.low, input.high,
       input.plane, input.normal);
   }
+  if (validator === 'VAL-POSE') return pose(input.answer, input.key, input.tolerance);
   if (validator === 'VAL-RMSD') return rmsd(flat(input.answer), flat(input.key), input.tolerance);
   if (validator === 'VAL-AXEQ') {
     return axeq(flat(input.positions), input.ring, input.atom, input.substituent, input.answer, input.tolerance);

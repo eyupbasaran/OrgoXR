@@ -142,6 +142,26 @@ async function main(): Promise<void> {
     stage.add(skeletal.mesh);
     void skeletal.load(renderer);
   }
+  // A stereochemistry lesson's drawing, beside the exercise panel only while an exercise asks to match it (EX-S08)
+  const drawing = still && manifest.depiction_2d && manifest.exercises?.some((key) => key.id === 'EX-S08')
+    ? new SkeletalPanel(lesson) : null;
+  let drawn: number | null = null; // the isomer it shows, or null when it is hidden
+  let drawingLoaded = false;
+  const showDrawing = (index: number | null) => {
+    drawn = index;
+    if (!drawing || !drawingLoaded) return;
+    drawing.mesh.visible = index !== null;
+    if (index !== null) drawing.update(index, 0, 0);
+  };
+  if (drawing) {
+    drawing.mesh.position.set(PANEL.x + PANEL_WIDTH / 2 + BESIDE + drawing.width / 2, PANEL.y, PANEL.z);
+    drawing.mesh.rotation.set(PANEL_TILT, SKELETAL_TURN, 0, 'YXZ');
+    stage.add(drawing.mesh);
+    void drawing.load(renderer).then(() => {
+      drawingLoaded = true;
+      showDrawing(drawn);
+    });
+  }
   scene.add(stage);
 
   const extent = reachOf(steps, lesson.elements);
@@ -266,6 +286,7 @@ async function main(): Promise<void> {
     footer: still ? null : document.querySelector<HTMLElement>('.controls'),
     buzz: (intensity, milliseconds) => pointers.buzz(intensity, milliseconds),
     headset: () => renderer.xr.isPresenting,
+    showDrawing,
   });
   panels.push(exercises.panel);
 

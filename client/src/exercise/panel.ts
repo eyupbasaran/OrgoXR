@@ -26,6 +26,7 @@ export interface ExerciseView {
   buttons: { name: ExerciseButton; label: string }[];
   dial: Dial | null;
   controls?: string; // how to turn the molecule, on the desktop
+  newman?: { front: [number, string][]; back: [number, string][] }; // a Newman projection to match, drawn on the right
 }
 
 /** The dial: what it does, and for a task on the energy profile the profile itself (energies, one per frame) and
@@ -144,8 +145,10 @@ export class ExercisePanel implements Panel {
     c.fillStyle = INK;
     c.font = '600 28px system-ui, sans-serif';
     const curve = view.dial?.curve;
+    const width = view.newman ? W - 80 - NEWMAN.room : W - 80; // a Newman projection takes the right of the panel
+    if (view.newman) drawNewman(c, view.newman);
     let y = 94;
-    for (const line of wrap(c, view.prompt, W - 80).slice(0, curve ? 2 : 3)) {
+    for (const line of wrap(c, view.prompt, width).slice(0, curve ? 2 : 3)) {
       c.fillText(line, 40, y);
       y += 36;
     }
@@ -153,7 +156,7 @@ export class ExercisePanel implements Panel {
       c.font = '22px system-ui, sans-serif';
       c.fillStyle = '#F6D58E';
       y += 4;
-      for (const line of wrap(c, `Hint: ${view.hint}`, W - 80).slice(0, curve ? 1 : 2)) {
+      for (const line of wrap(c, `Hint: ${view.hint}`, width).slice(0, curve ? 1 : 2)) {
         c.fillText(line, 40, y);
         y += 29;
       }
@@ -162,7 +165,7 @@ export class ExercisePanel implements Panel {
       c.font = '600 24px system-ui, sans-serif';
       c.fillStyle = TONES[view.tone];
       y = curve ? y + 8 : Math.max(y + 6, view.dial ? 284 : 300);
-      for (const line of wrap(c, view.feedback, W - 80).slice(0, curve ? 1 : 2)) {
+      for (const line of wrap(c, view.feedback, width).slice(0, view.newman ? 3 : curve ? 1 : 2)) {
         c.fillText(line, 40, y);
         y += 30;
       }
@@ -203,6 +206,55 @@ export class ExercisePanel implements Panel {
       button(c, { left: W - 40 - width, right: W - 40, ...ROW }, exit.label);
     }
   }
+}
+
+const NEWMAN = { room: 290, x: W - 165, y: 178, ring: 50, reach: 86 }; // canvas px
+
+/** A Newman projection: the back carbon as a circle with its bonds from the rim, the front carbon as the point where
+ * its bonds meet, each group labelled at the end of its bond. Angles are degrees on the page, anticlockwise from the
+ * right. */
+function drawNewman(c: CanvasRenderingContext2D, { front, back }: { front: [number, string][]; back: [number, string][] }): void {
+  const { x, y, ring, reach } = NEWMAN;
+  const at = (degrees: number, r: number): [number, number] => {
+    const a = (degrees * Math.PI) / 180;
+    return [x + r * Math.cos(a), y - r * Math.sin(a)];
+  };
+  c.save();
+  c.strokeStyle = INK;
+  c.fillStyle = INK;
+  c.lineWidth = 4;
+  c.lineCap = 'round';
+  const label = (degrees: number, text: string) => {
+    const [lx, ly] = at(degrees, reach + (text === 'H' ? 16 : 30));
+    c.font = '600 24px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, lx, ly);
+  };
+  for (const [degrees, text] of back) {
+    const [ax, ay] = at(degrees, ring);
+    const [bx, by] = at(degrees, reach);
+    c.beginPath();
+    c.moveTo(ax, ay);
+    c.lineTo(bx, by);
+    c.stroke();
+    label(degrees, text);
+  }
+  c.beginPath();
+  c.arc(x, y, ring, 0, 2 * Math.PI);
+  c.fillStyle = 'rgba(16, 18, 22, 1)';
+  c.fill();
+  c.stroke();
+  c.fillStyle = INK;
+  for (const [degrees, text] of front) {
+    const [bx, by] = at(degrees, reach);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(bx, by);
+    c.stroke();
+    label(degrees, text);
+  }
+  c.restore();
 }
 
 /** Where an energy sits in the profile's band: the curve's lowest point at the bottom, its highest at the top. */

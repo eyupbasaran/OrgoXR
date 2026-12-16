@@ -35,6 +35,8 @@ def _verdict(case: dict) -> validators.Verdict:
     if case["validator"] == "VAL-APPROACH":
         return validators.approach(given["positions"], given["nucleophile"], given["centre"], given["reference"],
                                    given["low"], given["high"], given.get("plane"), given.get("normal"))
+    if case["validator"] == "VAL-POSE":
+        return validators.pose(given["answer"], given["key"], given["tolerance"])
     if case["validator"] == "VAL-RMSD":
         return validators.rmsd(given["answer"], given["key"], given["tolerance"])
     if case["validator"] == "VAL-AXEQ":

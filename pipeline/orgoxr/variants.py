@@ -3,7 +3,8 @@
 Each variant is one carbon with a hydrogen and three other groups, all different, shown as its two enantiomers,
 as the authored lessons s1–s5 show theirs. The compiler builds a variant like any other definition (each isomer
 minimized at GFN2-xTB), and writes the keys of the stereochemistry types it lists: orient, rank and label each
-centre (EX-S02, S03, S01), swap two groups (EX-S07), superimpose (EX-S05) and relate the pair (EX-S06).
+centre (EX-S02, S03, S01), match the drawing (EX-S08), swap two groups (EX-S07), superimpose (EX-S05) and relate the pair
+(EX-S06).
 
 The groups come from a fixed list, three at a time, in an order a seeded generator shuffles, so the same seed
 writes the same variants. A set is left out when:
@@ -46,7 +47,7 @@ HALOGENS = {"F", "Cl", "Br", "I"}
 HETERO = {"OH", "NH2", "SH", "OCH3"}  # groups bonded through O, N or S
 AUTHORED = [{"Br", "CH3", "C2H5"}, {"OH", "CH3", "C2H5"}, {"NH2", "CH3", "COOH"}, {"OH", "CH3", "COOH"},
             {"OH", "CHO", "CH2OH"}]  # s1–s5
-TYPES = ["EX-S01", "EX-S02", "EX-S03", "EX-S07", "EX-S05", "EX-S06"]
+TYPES = ["EX-S01", "EX-S02", "EX-S03", "EX-S08", "EX-S07", "EX-S05", "EX-S06"]
 COUNT, SEED = 20, 2026  # what the committed variants were written with
 PREFIX = "v-rs"
 
