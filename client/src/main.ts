@@ -69,6 +69,9 @@ async function main(): Promise<void> {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
   renderer.xr.enabled = true;
+  // the last frame's draw calls and triangles, and what the GPU holds, for the screenshot check (NFR-04)
+  Object.assign(window, { __orgoxrStats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) });
   const container = document.querySelector<HTMLElement>('#view')!;
   container.append(renderer.domElement);
 
