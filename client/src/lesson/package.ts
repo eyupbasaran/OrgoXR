@@ -60,6 +60,7 @@ export interface Manifest {
   intermediates: { id: string; name: string; formal_charges: number[]; cip: ('R' | 'S' | null)[] }[];
   steps: StepManifest[];
   stereo?: Stereo; // a stereochemistry lesson: its static steps are stereoisomers, laid out in one row
+  depiction_2d?: Depiction;
   exercises?: ExerciseKey[]; // answer keys, in the order a student meets them (pipeline/orgoxr/exercises.py)
 }
 
@@ -71,6 +72,16 @@ export type ExerciseKey = { id: string; template: string; step: string } & (
   | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
       turn: { axis: [number, number]; atoms: number[]; start: number } }
 );
+
+/** The 2D drawing (ADR-14): SVG units, y down. Every atom keeps its place through the lesson; coords are null
+ * for a hydrogen the drawing leaves implicit. Each step's base SVG has the drawn atoms and the bonds that stay
+ * the same, without wedges or charges. */
+export interface Depiction {
+  size: [number, number];
+  coords: Record<string, ([number, number] | null)[]>; // per intermediate
+  stereo: Record<string, { atoms: [number, number]; style: 'wedge' | 'hash' }[]>; // per intermediate, narrow end first
+  base_svg: Record<string, string>; // per step
+}
 
 export interface Stereo {
   relations: { between: [string, string]; relation: 'enantiomers' | 'diastereomers' | 'identical' }[];

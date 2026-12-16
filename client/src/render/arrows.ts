@@ -34,6 +34,32 @@ const smoothstep = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
+/** When an arrow draws on: its anchor bond's progress from its first order to its last, per frame, and the
+ * path times where that progress first reaches 0.1 (the arrow starts) and 0.9 (it is complete). The 3D arrows
+ * and the 2D panel's follow the same timing. */
+export function arrowTiming(arrow: Arrow, step: Step): { progress: Float32Array; starts: number; completes: number } {
+  const bonds = step.manifest.bonds.length;
+  const first = step.bondOrders[arrow.anchor_bond];
+  const last = step.bondOrders[(step.frames - 1) * bonds + arrow.anchor_bond];
+  const progress = new Float32Array(step.frames);
+  for (let k = 0; k < step.frames; k++) {
+    const p = (step.bondOrders[k * bonds + arrow.anchor_bond] - first) / (last - first);
+    progress[k] = Math.min(Math.max(p, 0), 1);
+  }
+  const when = (level: number) => {
+    const k = progress.findIndex((p) => p >= level);
+    return step.t[k < 0 ? step.frames - 1 : k];
+  };
+  return { progress, starts: when(0.1), completes: when(0.9) };
+}
+
+/** How far an arrow has drawn on, 0–1, at the anchor bond's progress `p`. */
+export const grownAt = (p: number): number => smoothstep((p - 0.1) / 0.8);
+
+/** The opacity of a drawn arrow at path time `time`: full, then down to the trail once it has held. */
+export const trailAt = (time: number, completes: number): number =>
+  1 - (1 - TRAIL) * Math.min(Math.max((time - completes - HOLD) / FADE, 0), 1);
+
 class Tube {
   readonly geometry = new BufferGeometry();
   private readonly positions = new Float32Array(RINGS * SIDES * 3);
@@ -107,20 +133,7 @@ class ArrowSlot {
   private readonly rings: V[] = Array.from({ length: RINGS }, () => [0, 0, 0] as V);
 
   constructor(readonly arrow: Arrow, private readonly anchor: [number, number], step: Step, group: Group) {
-    const bonds = step.manifest.bonds.length;
-    const first = step.bondOrders[arrow.anchor_bond];
-    const last = step.bondOrders[(step.frames - 1) * bonds + arrow.anchor_bond];
-    this.progress = new Float32Array(step.frames);
-    for (let k = 0; k < step.frames; k++) {
-      const p = (step.bondOrders[k * bonds + arrow.anchor_bond] - first) / (last - first);
-      this.progress[k] = Math.min(Math.max(p, 0), 1);
-    }
-    const when = (level: number) => {
-      const k = this.progress.findIndex((p) => p >= level);
-      return step.t[k < 0 ? step.frames - 1 : k];
-    };
-    this.starts = when(0.1);
-    this.completes = when(0.9);
+    ({ progress: this.progress, starts: this.starts, completes: this.completes } = arrowTiming(arrow, step));
 
     this.solid = new MeshStandardMaterial({ color: ARROW, emissive: ARROW, emissiveIntensity: 0.25, roughness: 0.45,
       transparent: true });
@@ -133,13 +146,12 @@ class ArrowSlot {
 
   update(positions: Float32Array, frame: number, time: number): void {
     const p = this.progressAt(frame);
-    const grown = smoothstep((p - 0.1) / 0.8);
+    const grown = grownAt(p);
     const curve = arrowCurve(positions, this.arrow, this.anchor);
     const showGhost = grown < 1 && time >= this.starts - GHOST_LEAD;
     this.set(this.ghost, showGhost ? this.place(this.ghost, curve, 1) : false);
     this.set(this.drawn, grown > 0.02 ? this.place(this.drawn, curve, grown) : false);
-    const fade = Math.min(Math.max((time - this.completes - HOLD) / FADE, 0), 1);
-    this.solid.opacity = 1 - (1 - TRAIL) * fade;
+    this.solid.opacity = trailAt(time, this.completes);
   }
 
   private progressAt(frame: number): number {
