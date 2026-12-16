@@ -1,0 +1,42 @@
+# R6 — an intramolecular Diels–Alder: (3E)-nona-1,3,8-triene closes on itself to a bicyclic alkene
+# (2,3,3a,4,5,7a-hexahydro-1H-indene). The diene C1=C2–C3=C4 and the dienophile C8=C9 sit on one chain, three
+# CH2 apart, so the tether holds them close and the reaction needs no second molecule: two rings form at once,
+# a six-membered one from the cycloaddition and a five-membered one from the tether. Heated, this triene gives
+# the cis- and trans-fused products about equally; the TS the search finds leads to the trans-fused one, and
+# the lesson follows one enantiomer of it. The diene is named s-cis.
+# Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r6n-intramolecular-diels-alder
+module: R6
+title: "Intramolecular Diels–Alder: nona-1,3,8-triene"
+source: "CHEM 207 textbook, Diels–Alder section (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2]/[CH:3]=[CH:4]/[CH2:5][CH2:6][CH2:7][CH:8]=[CH2:9]"
+    name: "(3E)-nona-1,3,8-triene"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[CH2:1]1[CH:2]=[CH:3][C@H:4]2[CH2:5][CH2:6][CH2:7][C@@H:8]2[CH2:9]1"
+    name: "trans-fused hexahydroindene"
+    cip: { "4": S, "8": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 9], [4, 8]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 9] } }
+      - { from: { bond: [8, 9] }, to: { bond: [4, 8] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []

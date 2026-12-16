@@ -44,6 +44,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **An intramolecular Diels–Alder, cyclopentadiene and cyclohexadiene + ethylene, and a pyrrolidinium closure**
+  (`r6n-…`, `r6p-…`, `r6q-…`, `r1ae-…`).
 - **Butadiene and ester rotations, a sulfoxide elimination and an oxetane closure** (`c1g-…`, `c1h-…`, `r3o-…`,
   `r1aa-…`).
 - **Four more rotations** (`c1b-…` ethane, `c1c-…` an amide C–N bond, `c1d-…` biphenyl, `c1e-…`
