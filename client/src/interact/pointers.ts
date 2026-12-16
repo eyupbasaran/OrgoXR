@@ -26,6 +26,7 @@ export interface Targets {
   spin: Object3D; // carries its rotation
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
+  drop?: (raycaster: Raycaster) => void; // the release of a press pick took (an arrow ends where it is let go)
   movable?: () => Object3D[]; // the panels that can be carried
   lift?: (level: number) => void; // brighten the molecule: HOVER while a ray could grab it, HELD while it is held
 }
@@ -33,7 +34,7 @@ export interface Targets {
 export const HOVER = 0.035; // the molecule's added light while a hand points at it, free to grab it
 export const HELD = 0.08; // and while it is held
 
-type Press = 'scrub' | 'grab' | 'carry' | null;
+type Press = 'scrub' | 'grab' | 'carry' | 'pick' | null;
 type Carry = { mesh: Object3D; offset: Matrix4 }; // a panel carried by a hand: its pose in the hand's frame
 
 interface Grab {
@@ -140,7 +141,10 @@ export class Pointers {
       return;
     }
     if (this.startCarry(hand)) return; // a panel, where it has no button
-    if (this.targets.pick?.(raycaster)) return;
+    if (this.targets.pick?.(raycaster)) {
+      hand.press = 'pick';
+      return;
+    }
     if (raycaster.ray.intersectsSphere(this.targets.reach())) this.startGrab(hand);
   }
 
@@ -164,6 +168,10 @@ export class Pointers {
   }
 
   private release(hand: (typeof this.hands)[number]): void {
+    if (hand.press === 'pick') {
+      raycaster.setFromXRController(hand.controller);
+      this.targets.drop?.(raycaster);
+    }
     hand.press = null;
     hand.grab = null;
     hand.carry = null;

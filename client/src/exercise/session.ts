@@ -285,8 +285,8 @@ export function wordsFor(task: Task, lesson: Lesson, centres: number): Words {
     const count = task.key.sets[0].length;
     return {
       title: 'Draw the arrows',
-      prompt: 'Draw the curved arrows of this step: pick where each electron pair starts (an atom, for its lone pair, '
-        + 'or a bond), then where it goes (an atom, or a bond).',
+      prompt: 'Draw the curved arrows of this step: drag from where each electron pair starts (an atom, for its lone '
+        + 'pair, or a bond) to where it goes (an atom, or a bond), or pick the two in turn.',
       hints: ['Arrows start at electrons, a lone pair or a bond, and end where they go: a new bond, or a lone pair.',
         `This step needs ${count} arrow${count > 1 ? 's' : ''}. The bonds that form and break are highlighted.`],
       passed: `Right: these are the textbook arrows.${watch}`,
