@@ -12,6 +12,10 @@ Where to start reading:
 4. [Reaction pipeline](build/02-reaction-pipeline.md) and [architecture](build/01-architecture.md).
 5. The verification record in [`plan/`](plan/00-master-plan.md) and the [synthesis report](<lit-review/reports/OrgoXR literatür ve teknik sağlama.md>), for the evidence behind the decisions.
 
+## Design documents (`design/`)
+
+[Design documents (D1.4)](design/README.md): use cases, data flow, module diagrams, sequences, states and the test suites, drawn from the system as built.
+
 ## Build plan (`build/`)
 
 | Document | What it answers |
