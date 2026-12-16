@@ -1,0 +1,38 @@
+# R5 — hydroboration of an alkyne: BH3 adds across propyne's triple bond, boron to the CH end and hydrogen to
+# the inner carbon, both on the same side (syn), giving (E)-prop-1-enylborane. As with alkenes (r5b) boron
+# goes to the less substituted carbon; oxidation (not shown) then gives the enol, which becomes propanal: the
+# anti-Markovnikov hydration of a terminal alkyne. At GFN2-xTB the four-centre TS lies 7.6 kcal/mol above the
+# complex and the vinylborane 25.6 below; gate 3 reads it E, the syn addition. Heavy atoms carry map numbers;
+# H6 is the hydrogen that moves from boron to C2. THF.
+schema: orgoxr.reaction/0.1.0
+id: r5e-hydroboration-propyne
+module: R5
+title: "Hydroboration of an alkyne: BH3 + propyne"
+source: "CHEM 206 textbook, alkynes (to confirm with the instructor, T1.1.3)"
+solvent: thf
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH:1]#[C:2][CH3:3].[BH2:5][H:6]"
+    name: "propyne + borane"
+  I1:
+    smiles: "[CH3:3]/[C:2]([H:6])=[CH:1]/[BH2:5]"
+    name: "(E)-prop-1-enylborane"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 5], [2, 6]]
+      breaking: [[5, 6]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { atom: 5 } }
+      - { from: { bond: [5, 6] }, to: { atom: 2 } }
+
+exercises: []
