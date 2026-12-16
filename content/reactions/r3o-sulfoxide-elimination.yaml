@@ -1,0 +1,42 @@
+# R3 — a syn elimination (Ei), the sulfoxide elimination: ethyl methyl sulfoxide gives ethylene and
+# methanesulfenic acid in one concerted step through a five-membered ring, the oxide's oxygen O5 taking H7
+# from C1 on the same side as the C2–S bond that breaks. It needs more heat than the amine oxide's Cope
+# elimination (r3g): at GFN2-xTB the barrier is 32.3 kcal/mol against 22.3. (A selenoxide, which goes at
+# room temperature, came out at 25.4, above the amine oxide, so it is not shown: catalog §2.) The O–S–C–C
+# chain is named near eclipsed so that H7 can reach O5. The sulfoxide's sulfur is a stereocentre; the lesson
+# follows (S). Heavy atoms carry map numbers; H7 is the hydrogen that moves. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r3o-sulfoxide-elimination
+module: R3
+title: "Syn elimination (Ei): Sulfoxide elimination"
+source: "CHEM 207 textbook, eliminations (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[H:7][CH2:1][CH2:2][S@+:3]([CH3:4])[O-:5]"
+    name: "(S)-ethyl methyl sulfoxide"
+    cip: { "3": S }
+    dihedrals: [[5, 3, 2, 1, 20], [3, 2, 1, 7, 20]]
+  I1:
+    smiles: "[CH2:1]=[CH2:2].[CH3:4][S:3][O:5][H:7]"
+    name: "ethylene + methanesulfenic acid"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    hints:
+      forming: [[5, 7]]
+      breaking: [[1, 7], [2, 3]]
+      collinear: [5, 7, 1]
+    arrows:
+      - { from: { lone_pair: 5 }, to: { atom: 7 } }
+      - { from: { bond: [1, 7] }, to: { bond: [1, 2] } }
+      - { from: { bond: [2, 3] }, to: { atom: 3 } }
+
+exercises: []

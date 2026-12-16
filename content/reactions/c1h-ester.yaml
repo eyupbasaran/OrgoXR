@@ -1,0 +1,34 @@
+# C1 — rotation about an ester's C–O bond: methyl formate, Z (the methyl on the carbonyl oxygen's side,
+# 0°) to E (180°). As in an amide, the oxygen's lone pair is shared with the carbonyl, so the bond resists
+# turning; and the Z form, with its two C–O dipoles opposed, is the more stable by several kcal/mol. Lactones,
+# forced E by their ring, are more reactive for this reason. At GFN2-xTB E lies 5.3 kcal/mol above Z and
+# the TS 16.1 (experiment: about 4.8 and 13). No bond changes. The conformers are named by the
+# O1=C2–O3–C4 dihedral. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: c1h-ester-rotation
+module: C1
+title: "Ester rotation: methyl formate, Z to E"
+source: "CHEM 207 textbook, carboxylic acid derivatives (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O:1]=[CH:2][O:3][CH3:4]"
+    name: "Z"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[O:1]=[CH:2][O:3][CH3:4]"
+    name: "E"
+    dihedrals: [[1, 2, 3, 4, 180]]
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    hints:
+      dihedral: [1, 2, 3, 4]
+
+exercises: []
