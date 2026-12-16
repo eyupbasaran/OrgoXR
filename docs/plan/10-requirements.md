@@ -187,7 +187,7 @@ Each elementary step is one of three kinds:
 | FR-L09 | Toggle hydrogens, labels, charges, arrows, density and focus | Must | [Interaction §3](../build/05-interaction-and-ui.md#3-actions) | Built (14 Dec): a View button on the energy panel shows the options in the plot's place, for the headset and the desktop; on the desktop H, A, L, C, F, S (and D for the density) do the same, on every lesson |
 | FR-L10 | Focus mode: dim the spectator atoms and hide spectator hydrogens | Should | Build plan §4 | Built (14 Dec): focus dims the atoms that take no part (by the package's focus values) and draws them smaller; the Hydrogens option hides the hydrogens that take no part |
 | FR-L11 | Animate the change between representations | Should | Build plan §4 | Built (14 Dec): the atoms and bonds ease to the new style's radii over 0.45 s |
-| FR-L12 | A recording mode for the demo videos | Should | Build plan §4 | W8 |
+| FR-L12 | A recording mode for the demo videos | Should | Build plan §4 | Built (14 Dec), on the desktop: R (or ?record) hides the page's controls and the cursor, and the camera sways slowly, ±14° over 16 s; R or Esc ends it |
 
 ### 5.3 Interaction (FR-I, owner K)
 
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: a recording mode (FR-L12). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: lone-pair lobes (FR-L07). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: Newman practice variants (FR-X05), 20 generated conformation lessons. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: a step menu (FR-U03). No requirement changed |
