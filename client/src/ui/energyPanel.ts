@@ -15,7 +15,7 @@ import { ARROW, INK } from '../render/palette';
 
 export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' }
   | { kind: 'exercise' } // start the lesson's exercises
-  | { kind: 'density' } // show or hide the electron density
+  | { kind: 'density' } // the electron density's next view, or none
   | { kind: 'ex'; name: ExerciseButton } // a button of the exercise panel
   | { kind: 'turn'; value: number } // the exercise panel's dial, 0–1
   | { kind: 'view' } // show or hide the view options, in the plot's place
@@ -71,7 +71,7 @@ export class EnergyPanel implements Panel {
   private readonly energies: [number, number];
   private shown: [boolean, number, string, boolean, number] | null = null; // what the texture was last drawn with
   private readonly cursorAt: [number, number] = [0, 0];
-  private density = false;
+  private density: string | null = null; // the density view shown
   private legend = '';
   private viewing = false; // the view options show in the plot's place
 
@@ -160,7 +160,7 @@ export class EnergyPanel implements Panel {
     c.fillText(this.title, 40, 62, VIEW.left - 60); // clear of the View button
     c.fillStyle = MUTED;
     c.font = '22px system-ui, sans-serif';
-    c.fillText(this.density && this.legend ? this.legend : this.subtitle, 40, 100, W - 80);
+    c.fillText(this.density !== null ? this.legend : this.subtitle, 40, 100, W - 80);
 
     if (this.viewing) this.drawOptions(c);
     else this.drawPlot(c);
@@ -178,13 +178,13 @@ export class EnergyPanel implements Panel {
     button(c, BUTTONS.recenter, 'Recenter');
     button(c, VIEW, this.viewing ? 'Plot' : 'View');
     this.extras.forEach((extra, k) => button(c, this.extraBox(k),
-      extra === 'exercise' ? 'Exercise' : this.density ? 'Density on' : 'Density'));
+      extra === 'exercise' ? 'Exercise' : this.density ?? 'Density'));
   }
 
-  /** Show the Density button as on or off; while on, `legend` takes the subtitle's place. */
-  setDensity(on: boolean, legend = ''): void {
-    if (on === this.density) return;
-    this.density = on;
+  /** Name the density view shown on the Density button, with its `legend` in the subtitle's place; null when there is none. */
+  setDensity(name: string | null, legend = ''): void {
+    if (name === this.density) return;
+    this.density = name;
     this.legend = legend;
     this.shown = null; // redrawn by the next setState
   }

@@ -24,7 +24,7 @@ from .lesson import Lesson
 
 MANIFEST, BINARY = "manifest.json", "lesson.bin"
 ALIGN = 4
-DTYPES = {"f32": np.dtype("<f4"), "f16": np.dtype("<f2"), "u8": np.dtype("u1"), "u16": np.dtype("<u2"), "u32": np.dtype("<u4")}
+DTYPES = {"i8": np.dtype("i1"), "f32": np.dtype("<f4"), "f16": np.dtype("<f2"), "u8": np.dtype("u1"), "u16": np.dtype("<u2"), "u32": np.dtype("<u4")}
 WIDTH = 100  # manifest values whose JSON fits in this many characters stay on one line
 
 
@@ -53,7 +53,7 @@ def write(lesson: Lesson, folder: str | Path) -> Path:
         if key == "provenance":
             manifest["binary"] = {"uri": BINARY, "byte_length": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
     (folder / BINARY).write_bytes(bytes(blob))
-    (folder / MANIFEST).write_text(_json(manifest) + "\n", encoding="utf-8", newline="\n")
+    (folder / MANIFEST).write_text(pretty(manifest) + "\n", encoding="utf-8", newline="\n")
     return folder
 
 
@@ -62,7 +62,7 @@ def read(folder: str | Path) -> Package:
     folder = Path(folder)
     manifest = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
     blob = (folder / BINARY).read_bytes()
-    arrays = {step["id"]: {name: _array(blob, view) for name, view in step["frames"].items() if name != "count"}
+    arrays = {step["id"]: {name: array(blob, view) for name, view in step["frames"].items() if name != "count"}
               for step in manifest["steps"]}
     return Package(manifest, arrays)
 
@@ -133,7 +133,7 @@ def _check_step(step: dict, atoms: int, intermediates: set[str], blob: bytes, vi
             problems.append(f"frames/{name}: runs past the end of {BINARY}")
         else:
             views.append((view["offset"], view["offset"] + size, f"{step['id']}/{name}"))
-            values = _array(blob, view)
+            values = array(blob, view)
             if not np.isfinite(values).all():
                 problems.append(f"frames/{name}: has values that are not finite")
             elif name == "t" and (values[0] != 0 or np.any(np.diff(values) <= 0)):
@@ -192,7 +192,7 @@ def _shape(name: str, frames: int, atoms: int, bonds: int, shape: list[int]) -> 
             "bond_orders": [frames, bonds], "charges": [frames, atoms], "ao": [shape[0], frames, atoms, 4]}[name]
 
 
-def _array(blob: bytes, view: dict) -> np.ndarray:
+def array(blob: bytes, view: dict) -> np.ndarray:
     count = int(np.prod(view["shape"]))
     return np.frombuffer(blob, DTYPES[view["dtype"]], count, view["offset"]).reshape(view["shape"])
 
@@ -204,7 +204,7 @@ def _dtype_name(dtype) -> str:
     raise ValueError(f"lesson.bin has no buffer type for {dtype}")
 
 
-def _json(value, indent: str = "") -> str:
+def pretty(value, indent: str = "") -> str:
     """JSON that keeps lists of numbers or strings, and anything short, on one line, so diffs stay readable."""
     flat = json.dumps(value, ensure_ascii=False)
     scalars = isinstance(value, list) and not any(isinstance(v, (dict, list)) for v in value)
@@ -212,6 +212,6 @@ def _json(value, indent: str = "") -> str:
         return flat
     inner = indent + "  "
     if isinstance(value, dict):
-        lines = [f"{inner}{json.dumps(key, ensure_ascii=False)}: {_json(item, inner)}" for key, item in value.items()]
+        lines = [f"{inner}{json.dumps(key, ensure_ascii=False)}: {pretty(item, inner)}" for key, item in value.items()]
         return "{\n" + ",\n".join(lines) + f"\n{indent}}}"
-    return "[\n" + ",\n".join(inner + _json(item, inner) for item in value) + f"\n{indent}]"
+    return "[\n" + ",\n".join(inner + pretty(item, inner) for item in value) + f"\n{indent}]"

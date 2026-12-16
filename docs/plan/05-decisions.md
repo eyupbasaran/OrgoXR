@@ -221,6 +221,11 @@ Status values:
   - The client draws its ± isosurfaces and fades between keyframes.
   - Fixed isotropic splats fitted by NNLS left relative L1 errors of about 0.5 on Δρ⁺ and 0.97 on Δρ⁻ on SN2. The splats would need free positions and covariances, and the environment has no PyTorch. The splats are not built, and O4 is reported as partly met (FR-D04).
   - Details in [spike S06](../build/spikes/s06-density.md).
+- **Outcome (16 Dec): splats for the total density, isosurfaces for the signed fields.** O4's three views are built for SN2 and Diels–Alder.
+  - **Total valence density: splats, as in the lean.** Anisotropic, non-negative weights, started from the IBOs' centroids and second moments, fitted with Adam on the generalized KL divergence, each keyframe warm-started from the one before. JAX on one CPU thread does it in about 40 s per keyframe; PyTorch and the GPU are not needed. Drawn as a one-colour emission–absorption cloud with the closed-form integral along each ray, so nothing is sorted.
+  - **Deformation and change: ± isosurfaces, as triangle meshes made by the pipeline on the field itself** (`orgoxr.surfaces`; the client's marching cubes on stored grids, of 14 Dec, looked faceted and cost the headset time). The change is taken in a comoving frame: the first frame's density, shared out by Hirshfeld weights, travels with the atoms as in Lander et al. and also turns with their bonds.
+  - Not done from the lean: the Hirshfeld remapping and temporal regularizer of the splats (a splat simply moves with one atom), splats for the signed fields, and the image error against a ray-marched reference (the error of the density summed along a line of sight takes its place).
+  - Fidelity: [density-fidelity.md](../build/density-fidelity.md). The frame rate on the Quest is not measured.
 - **Evidence.** S06, S08; density theme of the lit review (`density_gaussians.md`). The toy PyTorch fitter is kept in [`../lit-review/assets/gmm_toy.py`](../lit-review/assets/gmm_toy.py), with its results.
 
 ## ADR-06 Lesson package format

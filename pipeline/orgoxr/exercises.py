@@ -51,6 +51,8 @@ the client shows.
 - **EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS** (draw arrows, VAL-ARROW), on the first step that has arrows:
   every arrow set its intermediates allow (`analysis.arrows.derive`), the definition's own set first as the
   canonical one, the others (a cyclic step the other way round) as accepted alternatives.
+- **EX-D-COMPARE** (draw arrows, VAL-ARROW) is not made here: it shows the density change, so `orgoxr density`
+  writes its key, the same arrow sets with what each atom and bond gains or loses (`orgoxr.density.regions`).
 - **EX-R5-REGIO and EX-R7-REGIO** (predict, VAL-CHOICE): which atom the reagent bonds to, picked among
   candidates: the two carbons of the alkene that boron adds across, or the two ring carbons of the
   epoxide the nucleophile opens (under acid when the ring oxygen carries a positive charge).
@@ -148,7 +150,7 @@ def keys(defn: definitions.ReactionDefinition, arrays: dict[str, dict[str, np.nd
         elif name in ("EX-C03", "EX-C06", "EX-R1-PROFILE"):
             found += _profile(defn, arrays, row, name, steps)
         elif name.startswith("EX-R") and name.endswith("-ARROWS"):
-            found += _arrows(defn, arrays, row, name)
+            found += [arrow_key(defn, row, name)]
     return found
 
 
@@ -319,8 +321,8 @@ def _e2_product(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
              "answer": label, "then": "play"}]
 
 
-def _arrows(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
-    """EX-…-ARROWS: the arrow sets of the first step with arrows, as moves between sites by row, the
+def arrow_key(defn, row: dict[int, int], name: str) -> dict:
+    """EX-…-ARROWS and EX-D-COMPARE: the arrow sets of the first step with arrows, as moves between sites by row, the
     definition's own set first."""
     from .analysis import arrows
 
@@ -339,8 +341,8 @@ def _arrows(defn, arrays, row: dict[int, int], name: str) -> list[dict]:
         return sorted(([site(source), site(sink)] for source, sink, n in found_set for _ in range(n)), key=str)
 
     ordered = [written] + [other for other in found if other != written]
-    return [{"id": name, "template": "ARR", "validator": "VAL-ARROW", "step": step.id,
-             "sets": [moves(found_set) for found_set in ordered], "then": "play"}]
+    return {"id": name, "template": "ARR", "validator": "VAL-ARROW", "step": step.id,
+            "sets": [moves(found_set) for found_set in ordered], "then": "play"}
 
 
 def _regio(defn, arrays, row: dict[int, int], name: str) -> list[dict]:

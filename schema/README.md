@@ -4,6 +4,7 @@ JSON Schemas for the contracts between the pipeline and the client:
 
 - reaction definition: `reaction.schema.json`, `orgoxr.reaction/0.1.0`. Additive since: the optional `attack_angle` hint (26 Nov, for the carbonyl addition); an intermediate's optional `dihedrals` and the `dihedral` hint (3 Dec, for the conformation lessons); the step kind `static` (3 Dec, for the stereochemistry lessons); the modules R9, R10 and R11 in both schemas (14 Dec, sigmatropic, electrocyclic and 1,3-dipolar reactions, added beyond the catalog);
 - lesson package manifest: `lesson.schema.json`, `orgoxr.lesson/1.0.0-draft.2`. Additive since: a step's optional `dihedral` (3 Dec, the dihedral a conformation step turns); the step kind `static`, with one frame, and the optional top-level `stereo` (3 Dec, for the stereochemistry lessons);
+- electron density: `density.schema.json`, `orgoxr.density/0.2.0` (16 Dec), for the `density.json` that `orgoxr density` writes beside a package. 0.1.0 (14 Dec) had no schema, one field and its grids as base64 text;
 - validator golden vectors (later);
 - telemetry log (later).
 

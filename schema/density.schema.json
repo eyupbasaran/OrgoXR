@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/eyupbasaran/OrgoXR/schema/density.schema.json",
+  "title": "OrgoXR electron density",
+  "description": "density.json, beside a lesson's manifest.json, where `orgoxr density` has computed the lesson's electron density. The arrays live in density.bin (little-endian) and are addressed by buffer views. Atom references are indices into the manifest's `atoms`, and frames count from the step's first. Lengths are in Å, densities in electrons per Å³. See pipeline/orgoxr/density.py.",
+  "type": "object",
+  "required": ["schema", "method", "isovalues", "binary", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "orgoxr.density/0.2.0" },
+    "method": { "type": "string", "description": "The single points' level, e.g. B3LYP/def2-SVP, PySCF 2.14.0, density fitting, PCM(water)" },
+    "isovalues": {
+      "type": "object",
+      "required": ["deformation", "change"],
+      "additionalProperties": false,
+      "description": "The ± isosurface the client draws of each signed field, e/Å³",
+      "properties": {
+        "deformation": { "type": "number", "exclusiveMinimum": 0 },
+        "change": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "binary": {
+      "type": "object",
+      "required": ["uri", "byte_length", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "uri": { "const": "density.bin" },
+        "byte_length": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "exercises": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/exercise" },
+      "description": "Answer keys of the exercises that need the density (EX-D-COMPARE); the client adds them to the manifest's"
+    }
+  },
+  "$defs": {
+    "index": { "type": "integer", "minimum": 0 },
+    "view": {
+      "type": "object",
+      "required": ["offset", "dtype", "shape"],
+      "additionalProperties": false,
+      "properties": {
+        "offset": { "type": "integer", "minimum": 0, "multipleOf": 4, "description": "Byte offset into density.bin; the length follows from dtype and shape" },
+        "dtype": { "enum": ["f32", "u16", "i8", "u8"] },
+        "shape": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["parts", "places", "normals", "atoms", "indices"],
+      "additionalProperties": false,
+      "description": "A signed field as its + and − isosurfaces at every keyframe: triangle meshes, one after another in four arrays",
+      "properties": {
+        "parts": {
+          "type": "array",
+          "description": "Each keyframe's + mesh, then its − mesh: the first vertex, the vertices, the first index, the indices. A mesh's indices count from its own first vertex",
+          "items": { "type": "array", "items": { "$ref": "#/$defs/index" }, "minItems": 4, "maxItems": 4 }
+        },
+        "places": { "$ref": "#/$defs/view", "description": "u16 [vertices, 4], shares of 65535: x, y and z in the keyframe's cube, and the weight of the nearer of the vertex's two nearest atoms" },
+        "normals": { "$ref": "#/$defs/view", "description": "i8 [vertices, 4], 127 to the unit: out of the region the surface encloses; the fourth is spare" },
+        "atoms": { "$ref": "#/$defs/view", "description": "u8 [vertices, 4]: the two nearest atoms, the nearer first; the others are spare" },
+        "indices": { "$ref": "#/$defs/view", "description": "u16 [triangles, 3]" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "keyframes", "cubes", "deformation", "change", "splats", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "keyframes": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/index" } },
+        "cubes": {
+          "type": "array",
+          "description": "One per keyframe, around its atoms: the corner with the lowest x, y and z, and the edge",
+          "items": {
+            "type": "object",
+            "required": ["corner", "edge"],
+            "additionalProperties": false,
+            "properties": {
+              "corner": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "edge": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        },
+        "deformation": { "$ref": "#/$defs/field", "description": "The density less the free atoms'" },
+        "change": { "$ref": "#/$defs/field", "description": "The density less the step's first frame's, carried along with the atoms" },
+        "splats": {
+          "type": "object",
+          "required": ["atoms", "offset", "dtype", "shape"],
+          "additionalProperties": false,
+          "description": "The valence density as Gaussian splats, [keyframes, splats, 10]: weight (electrons), the centre's offset from the splat's atom (x, y, z), and the covariance's xx, yy, zz, xy, xz and yz",
+          "properties": {
+            "atoms": { "type": "array", "items": { "$ref": "#/$defs/index" }, "description": "The atom each splat moves with" },
+            "offset": { "type": "integer", "minimum": 0, "multipleOf": 4 },
+            "dtype": { "const": "f32" },
+            "shape": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "checks": { "type": "object", "description": "Per keyframe, how true each view is to the computed density: see orgoxr.density and docs/build/density-fidelity.md" }
+      }
+    },
+    "exercise": {
+      "type": "object",
+      "required": ["id", "template", "validator", "step", "sets", "regions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "const": "EX-D-COMPARE" },
+        "template": { "const": "ARR" },
+        "validator": { "const": "VAL-ARROW" },
+        "step": { "type": "string" },
+        "sets": { "type": "array", "minItems": 1, "description": "The accepted arrow sets, as in the lesson schema" },
+        "then": { "const": "play" },
+        "regions": {
+          "type": "object",
+          "required": ["frame", "atoms", "bonds"],
+          "additionalProperties": false,
+          "description": "The electrons that atoms and bonds have gained (or lost, negative) at a frame since the step began",
+          "properties": {
+            "frame": { "$ref": "#/$defs/index" },
+            "atoms": { "type": "array", "items": { "type": "number" } },
+            "bonds": { "type": "array", "items": { "type": "number" }, "description": "One per bond of the manifest's step" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -79,7 +79,8 @@ export type ExerciseKey = { id: string; template: string; step: string; then?: '
       turn: { axis: [number, number]; atoms: number[]; start: number }; absolute?: boolean }
   | { validator: 'VAL-RANK'; centre?: number; answer: (number | string)[]; items?: Record<string, number>;
       energies?: Record<string, number> } // atoms by CIP priority, or words (with the frame showing each) by energy
-  | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][] } // the canonical set first
+  | { validator: 'VAL-ARROW'; sets: [ArrowSiteKey, ArrowSiteKey][][]; // the canonical set first
+      regions?: Regions } // EX-D-COMPARE, from density.json: what the arrows are compared with
   | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
       condition?: 'acid' | 'base'; other?: string; mirror?: boolean } // number options are atoms to pick; other: EX-S06's
   | { validator: 'VAL-POSE'; pose: [number, number, number, number]; tolerance: number; // to the viewer's frame
@@ -95,6 +96,14 @@ export type ExerciseKey = { id: string; template: string; step: string; then?: '
   | { validator: 'VAL-AXEQ'; ring: number[]; atom: number; substituent: number; answer: 'axial' | 'equatorial';
       tolerance: number }
 );
+
+/** The electrons each atom, and each of the step's bonds, has gained (or lost, when negative) at `frame` since the step began
+ * (pipeline/orgoxr/density.py, `regions`). */
+export interface Regions {
+  frame: number;
+  atoms: number[];
+  bonds: number[];
+}
 
 /** The 2D drawing (ADR-14): SVG units, y down. Every atom keeps its place through the lesson; coords are null
  * for a hydrogen the drawing leaves implicit. Each step's base SVG has the drawn atoms and the bonds that stay
@@ -175,10 +184,10 @@ export async function load(folder: string): Promise<Lesson> {
   return decode(manifest, await binary(folder, manifest.binary.uri, manifest.binary.byte_length));
 }
 
-/** The lesson's arrays: lesson.bin, or, from a host that serves no binary files (a Claude artifact),
- * the same bytes as base64 text in lesson.bin.base64.txt (`npm run build:text`). A host that answers a
+/** A lesson's binary file, lesson.bin or density.bin, or, from a host that serves no binary files (a Claude artifact),
+ * the same bytes as base64 text beside it, lesson.bin.base64.txt (`npm run build:text`). A host that answers a
  * missing file with a page shows up by the length, which the manifest gives. */
-async function binary(folder: string, uri: string, length: number): Promise<ArrayBuffer> {
+export async function binary(folder: string, uri: string, length: number): Promise<ArrayBuffer> {
   const direct = await fetch(`${folder}/${uri}`).catch(() => undefined);
   if (direct?.ok) {
     const buffer = await direct.arrayBuffer();

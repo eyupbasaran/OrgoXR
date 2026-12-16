@@ -14,6 +14,7 @@
 // - Draw the arrows (EX-R1-ARROWS, EX-R3-ARROWS, EX-R6-ARROWS): pick where a pair starts (an atom for its lone
 //   pair, or a bond), then where it goes (an atom or a bond); each pick pair draws an arrow. The check compares
 //   the set with the textbook one and its accepted alternatives, and names the error when it is neither.
+//   EX-D-COMPARE is the same task with the density change shown (main.ts draws it, from `mapped`), part way through the step.
 // - Predict (EX-R6-ENDO, EX-R2-FACES, EX-R4-PRODUCT): word buttons, with the atoms that decide it highlighted; then the step plays.
 // - Choose the approach (EX-R1-APPROACH, EX-R4-APPROACH, EX-R8-APPROACH): the nucleophile is held still on the student's left, in
 //   the world, while the student turns the substrate about the carbon it attacks; the check measures the angle
@@ -40,7 +41,10 @@ import { ARROW, INK, atomRadius } from '../render/palette';
 import type { ExerciseButton, Panel, PanelAction } from '../ui/energyPanel';
 import { record } from './log';
 import { ExercisePanel, type Dial, type ExerciseView } from './panel';
-import { ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, settled, type Exercise, type Outcome, type Task } from './session';
+import {
+  ALONG, Run, arrowError, energiesOf, exercisesOf, frameOf, mapError, settled, type CompareKey, type Exercise, type Outcome,
+  type Task,
+} from './session';
 import {
   approach, arrow, axeq, choice, cip, configuration, dihedral, dihedralAngle, ez, orient, pose, profile, rank, rmsd, turn, type Move,
   type Verdict,
@@ -67,6 +71,7 @@ export interface ExerciseScene {
 const SPIN_TIME = 0.6; // s, for the molecule to turn to a view
 const TWIST_TIME = 0.6; // s, for the atoms to turn to the step's first frame
 const PAUSE = 1.2; // s on the answer before the step plays
+const READING = 7; // s, where the answer gives numbers to read against the map (EX-D-COMPARE)
 const STEP = 5; // degrees per arrow key
 // Where an orient task turns the bond to the lowest priority at the start, in the camera's frame (+z towards
 // the student): towards them and to one side, so it must be turned away. One per exercise, in turn.
@@ -87,7 +92,7 @@ const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
 type Animation = { kind: 'spin'; from: Quaternion; to: Quaternion; t: number; then?: Animation | null }
   | { kind: 'twist'; from: number; to: number; t: number; then: Animation | null }
-  | { kind: 'pause'; t: number; then: () => void }
+  | { kind: 'pause'; t: number; then: () => void; for?: number }
   | { kind: 'swap'; groups: number[]; centre: number; axis: Vector3; from: Float32Array; t: number };
 
 export class ExerciseController {
@@ -135,6 +140,12 @@ export class ExerciseController {
   /** The step the running exercise is set on. */
   get shownStep(): number {
     return this.step;
+  }
+
+  /** The step, the frame and the atoms that an exercise shows the density change at; null when it shows none. */
+  get mapped(): { step: number; frame: number; positions: Float32Array } | null {
+    const task = this.run?.task;
+    return task?.kind === 'arrows' && task.key.regions ? { step: this.step, frame: this.frame, positions: this.positions } : null;
   }
 
   /** Handle a panel action; false when it is not the exercises' (playback takes it). */
@@ -331,7 +342,7 @@ export class ExerciseController {
         const k = smooth(animation.t / TWIST_TIME);
         this.setTwist(animation.from + (animation.to - animation.from) * k);
         if (k >= 1) this.animation = animation.then;
-      } else if (animation.t >= PAUSE) {
+      } else if (animation.t >= (animation.for ?? PAUSE)) {
         this.animation = null;
         animation.then();
         return this.run !== null;
@@ -360,7 +371,8 @@ export class ExerciseController {
     const first = exercise.tasks[0].kind;
     // In a schematic step the bromide first swings round to the face it attacks: an approach starts with it there, and
     // any other task before it moves, since where it goes is the answer
-    const frame = schematic(step.manifest) ? (first === 'approach' ? path?.start ?? 0 : 0)
+    const regions = exercise.tasks[0].kind === 'arrows' ? exercise.tasks[0].key.regions : undefined;
+    const frame = regions ? regions.frame : schematic(step.manifest) ? (first === 'approach' ? path?.start ?? 0 : 0)
       : first === 'twist' || first === 'newman' || first === 'approach' || ALONG.has(first) ? 0 : path?.start ?? 0;
     this.base = step.positions.slice(frame * step.atoms * 3, (frame + 1) * step.atoms * 3);
     this.frame = frame;
@@ -578,7 +590,8 @@ export class ExerciseController {
     if (task.kind === 'arrows' && outcome === 'open') {
       const step = this.scene.lesson.steps[this.step];
       const start = this.scene.lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from);
-      run.feedback = arrowError(run.drawn, task.key, step, start?.lone_pairs ?? []);
+      run.feedback = (task.key.regions && mapError(run.drawn, task.key as CompareKey, step, this.scene.lesson.elements))
+        || arrowError(run.drawn, task.key, step, start?.lone_pairs ?? []);
     }
     if (task.kind === 'pose' && outcome === 'open') {
       run.feedback = `${run.feedback.replace(/\.$/, '')}: ${this.turnHint(task.key.pose)}.`;
@@ -621,7 +634,7 @@ export class ExerciseController {
     if (outcome !== 'open' && task.key.then === 'play') {
       if (task.kind === 'twist') this.solveTwist();
       else if (task.kind === 'approach') this.solveApproach(task);
-      else this.animation = { kind: 'pause', t: 0, then: () => this.end(true) };
+      else this.animation = { kind: 'pause', t: 0, then: () => this.end(true), for: this.mapped ? READING : PAUSE };
     }
     this.marksFor();
     this.refresh();

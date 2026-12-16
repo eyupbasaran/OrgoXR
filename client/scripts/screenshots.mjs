@@ -7,6 +7,7 @@
 //
 // --storyboards also saves each lesson's storyboard sheets (?storyboard, one PNG per step) in <out>/storyboards/, for
 // the chemistry review (FR-P12).
+// A lesson with an electron density also gets a screenshot of each of its views, <id>-total.png and so on.
 // --base is where the client is served (default http://localhost:4173, `vite preview`); --all includes the generated
 // practice lessons (v-*), which share the authored lessons' code paths. Exits 1 if any lesson fails.
 import { spawn } from 'node:child_process';
@@ -18,6 +19,8 @@ const WIDTH = 1280;
 const HEIGHT = 800;
 const START_LIMIT = 20_000; // ms for a lesson to say it has started
 const SETTLE = 2_000; // ms of playback before the screenshot
+const DENSITY = ['total', 'bonding', 'change']; // the density views, in the order the D key shows them
+const DENSITY_SETTLE = 1_500; // ms for a view to be fetched and drawn
 const HINTS = ['orbit', 'zoom', 'scrub', 'view', 'exercise']; // marked done, so the first-run card stays out of the way
 
 const args = process.argv.slice(2);
@@ -139,6 +142,18 @@ async function main() {
       if (stats) drawn.push({ id, ...stats });
       const { data } = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(out, `${id}.png`), Buffer.from(data, 'base64'));
+      // a lesson with an electron density: a screenshot of each view, as D goes round them (FR-D03)
+      const density = await read(`fetch('lessons/${id}/density.json').then((r) => r.ok && r.json()).then((d) => !!d?.steps, () => false)`);
+      if (density) { // half way along, where the change has something to show
+        await read(`(() => { const bar = document.querySelector('#scrub'); bar.value = bar.max / 2;
+          bar.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      }
+      for (const view of density ? DENSITY : []) {
+        await read(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }))`);
+        await sleep(DENSITY_SETTLE); // the first fetches density.bin
+        const { data: shot } = await send('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(out, `${id}-${view}.png`), Buffer.from(shot, 'base64'));
+      }
       await sleep(200); // an error the last frames threw arrives before the verdict
       const problems = [];
       if (!playing) problems.push('drew no animation frame');

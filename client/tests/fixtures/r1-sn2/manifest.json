@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB/ALPB(water)",
     "solvent": "water",
-    "definition_sha256": "500a5901b8a498eaa8d9795f01ca435bd5e77c593d95613b9ee3c67b41cbc957",
+    "definition_sha256": "78c6173b267c22d606956c711dbbc9c01a27224a30e3ebe8df685d4f5fbe23c9",
     "qualitative_energies": true
   },
   "binary": {

@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { read, record } from '../src/exercise/log';
-import { ATTEMPTS, Run, arrowError, energiesOf, exercisesOf, frameOf, settled, type Task } from '../src/exercise/session';
+import {
+  ATTEMPTS, Run, agreement, arrowError, energiesOf, exercisesOf, frameOf, mapError, settled, type CompareKey, type Task,
+} from '../src/exercise/session';
 import {
   approach, arrow, axeq, configuration, dihedral, off, profile, rmsd, turn, type Move,
 } from '../src/exercise/validators';
@@ -386,6 +388,56 @@ describe('approach, endo or exo, and faces', () => {
     const lesson = fixture('r2-sn1');
     const { key } = taskOf(lesson, 'choice');
     expect([key.id, key.answer, key.step]).toEqual(['EX-R2-FACES', 'The same product', 's2']);
+  });
+});
+
+/** A lesson with the exercises of its density.json, as the app joins them. */
+function withDensity(name: string): Lesson {
+  const lesson = fixture(name);
+  const density = JSON.parse(readFileSync(join(FIXTURES, name, 'density.json'), 'utf8'));
+  lesson.manifest.exercises = [...lesson.manifest.exercises!, ...density.exercises];
+  return lesson;
+}
+
+describe('arrows against the density change', () => {
+  const compared = (lesson: Lesson) => exercisesOf(lesson).at(-1)!;
+  const keyOf = (lesson: Lesson) => compared(lesson).tasks[0].key as CompareKey;
+
+  it('comes last, shows a frame on the path, and keeps the arrow exercise\'s sets', () => {
+    for (const name of ['r1-sn2', 'r6-diels-alder']) {
+      const lesson = withDensity(name);
+      const key = keyOf(lesson);
+      const path = lesson.steps[0].manifest.segments.find((segment) => segment.kind === 'path')!;
+      expect(key.id).toBe('EX-D-COMPARE');
+      expect(key.regions.frame).toBeGreaterThan(path.start);
+      expect(key.regions.frame).toBeLessThan(path.end);
+      const drawn = exercisesOf(lesson).find(({ tasks }) => /EX-R\d-ARROWS/.test(tasks[0].key.id))!.tasks[0].key as CompareKey;
+      expect(key.sets).toEqual(drawn.sets);
+      expect(new Run(compared(lesson), lesson).words.prompt).toContain('blue');
+    }
+  });
+
+  it('reads the SN2 as electrons going from the oxygen to the bromine', () => {
+    const lesson = withDensity('r1-sn2');
+    const key = keyOf(lesson);
+    const [step] = lesson.steps;
+    expect(agreement(key, step, lesson.elements)).toMatch(/start, by this frame: O −0\.\d\d.*end: Br \+0\.\d\d.*not blue/);
+    const [breaking, attack] = key.sets[0] as Move[];
+    expect(mapError([breaking, attack], key, step, lesson.elements)).toBeNull();
+    // the arrows drawn backwards: from the bromine, and onto the oxygen
+    expect(mapError([[['lp', 2], ['bond', 1, 2]]], key, step, lesson.elements)).toContain('starts at Br, where electrons have gathered');
+    expect(mapError([[['bond', 1, 5], ['lp', 5]]], key, step, lesson.elements)).toContain('ends on O, which has lost');
+  });
+
+  it('reads the Diels-Alder as three double bonds lost and three bonds gained, whichever way round the ring', () => {
+    const lesson = withDensity('r6-diels-alder');
+    const key = keyOf(lesson);
+    const [step] = lesson.steps;
+    const words = agreement(key, step, lesson.elements);
+    expect(words.match(/C=C −0\.\d\d/g)).toHaveLength(3);
+    expect(words.match(/C[–=]C \+0\.\d\d/g)).toHaveLength(3);
+    for (const set of key.sets as Move[][]) expect(mapError(set, key, step, lesson.elements)).toBeNull();
+    expect(mapError([[['bond', 1, 2], ['bond', 0, 1]]], key, step, lesson.elements)).toContain('where electrons have gathered');
   });
 });
 

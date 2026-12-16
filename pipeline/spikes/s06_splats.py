@@ -74,7 +74,7 @@ def main(name="r1-sn2"):
         axes = [np.arange(a, b + 1e-9, 0.3) for a, b in zip(low, high)]
         points = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
         points = points[~(np.linalg.norm(points[:, None] - positions[k][None], axis=-1) < radii).any(1)]
-        values = density.deformation(elements, positions[k], defn.charge, defn.multiplicity - 1, points, defn.solvent)
+        values = density.solve(elements, positions[k], defn.charge, defn.multiplicity - 1, defn.solvent).deformation(points)
         design = gaussians(points, placed(centres, positions[k]), sigma)
         errors = []
         for part in (np.maximum(values, 0), np.maximum(-values, 0)):

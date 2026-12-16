@@ -10,7 +10,7 @@ Where the build changed the proposal, the diagrams follow the build:
 
 - one three.js/WebXR app for the headset and the desktop, not Unity plus a web version (C3);
 - Sella with GFN2-xTB through tblite, not autodE or pysisyphus;
-- ± isosurfaces for density, not splats ([S06](../build/spikes/s06-density.md)).
+- splats for the total density, but ± isosurfaces for the two signed fields ([ADR-05](../plan/05-decisions.md#adr-05-density-representation-and-fitting)).
 
 ## 1. Use cases
 
@@ -50,8 +50,8 @@ flowchart LR
   lesson --> gates{"gates 1–5"}
   gates -- pass --> pkg["Lesson package<br/>manifest.json + lesson.bin"]
   gates -- fail --> work["work folder only"]
-  pkg --> pyscf["orgoxr density:<br/>PySCF B3LYP/def2-SVP,<br/>deformation density on grids"]
-  pyscf --> dj["density.json"]
+  pkg --> pyscf["orgoxr density:<br/>PySCF B3LYP/def2-SVP,<br/>splats, and isosurface meshes"]
+  pyscf --> dj["density.json + density.bin"]
   pkg --> client["Client (three.js / WebXR)"]
   dj --> client
   client --> log["Attempt log<br/>(local storage, no personal data)"]
@@ -88,8 +88,8 @@ classDiagram
     atomAt(uv), highlight(atom)
   }
   class DensityView {
-    show(on)
-    update(step, frame)
+    show(mode), next
+    update(step, frame, positions)
   }
   class ExerciseController {
     onAction(action)
@@ -120,6 +120,7 @@ classDiagram
   main --> IsomerPanel
   main --> SkeletalPanel
   main --> DensityView
+  DensityView --> SplatCloud
   main --> ExerciseController
   main --> Pointers
   main --> MousePointer
@@ -204,6 +205,15 @@ classDiagram
   class density {
     compute()
     write()
+    validate()
+  }
+  class splats {
+    sequence()
+    check()
+  }
+  class surfaces {
+    surface()
+    distance()
   }
   build --> definitions
   build --> paths
@@ -219,6 +229,9 @@ classDiagram
   definitions --> analysis_arrows
   definitions --> structures
   density --> package
+  density --> splats
+  density --> surfaces
+  density --> exercises
 ```
 
 ## 4. Sequences
@@ -324,10 +337,10 @@ stateDiagram-v2
 
 | Suite | Where | What it covers | Runs |
 |---|---|---|---|
-| Pipeline units and gates | `pipeline/tests` (pytest) | definitions, structures, paths, animation, gates, packages, derived arrows, exercise keys, density grids | CI on every PR (without the xTB build) |
+| Pipeline units and gates | `pipeline/tests` (pytest) | definitions, structures, paths, animation, gates, packages, derived arrows, exercise keys, density fields and splats | CI on every PR (without the xTB build) |
 | Byte-identical rebuild | `test_build_reproduces_the_committed_lesson` | `orgoxr build` of every committed lesson gives the same bytes | in WSL, before each PR (needs tblite and Sella) |
 | Validator parity | `validators/vectors/v1.json` in pytest and vitest | the same verdicts in Python and TypeScript | CI |
-| Client units | `client/tests` (vitest) | decoding, timeline, arrows, labels, exercises, the 2D panel's geometry, density surfaces | CI |
+| Client units | `client/tests` (vitest) | decoding, timeline, arrows, labels, exercises, the 2D panel's geometry, density surfaces and cloud | CI |
 | Schema | `orgoxr validate` | every definition and committed package | CI |
 | In the browser | preview of the dev server | every new feature, by hand, with screenshots in its PR | each PR |
 | On the Quest | OVR Metrics, scripted run | frame rate (NFR-01) | not run yet |

@@ -2,7 +2,9 @@
 
 **Date:** 14 Dec 2026. **Question (ADR-05):** can we compute the electron density along a lesson, and represent it with Gaussian splats the headset can draw?
 
-**Answer:**
+**Update, 16 Dec:** splats whose places and shapes are free do carry the density. The last section, [Free splats](#free-splats-16-dec), has the numbers. The total density is now drawn as splats, and the rest of this page is the state of 14 Dec.
+
+**Answer (14 Dec):**
 
 - **The field, yes.** The deformation density Δρ along the SN2 and Diels–Alder paths comes from PySCF single points on the lesson's own frames. It takes about a minute per keyframe on one thread, and is now `orgoxr density`.
 - **Fixed splats, no.** Fixed isotropic splats fitted by non-negative least squares leave half of Δρ⁺ and nearly all of Δρ⁻ unexplained. The full fit of ADR-05 (anisotropic splats, Adam on a GPU) needs PyTorch, which the environment does not have.
@@ -56,10 +58,22 @@ What the table shows:
   - Moves each vertex with its two nearest atoms at its keyframe (a vertex-shader shift), so a molecule that travels between keyframes carries its cloud instead of leaving a ghost.
   - Blue where bonding gathers electrons, red where it takes them away, as proposal §2.1 colours them.
   - Playback fades between the two keyframes around the frame shown, through four meshes, so nothing is rebuilt per frame.
-- **Not measured: the frame rate on the Quest with density on** (NFR-01).
+
+## Free splats (16 Dec)
+
+ADR-05's fit does not need PyTorch: the environment has JAX on the CPU, for Sella. `orgoxr.splats` fits anisotropic splats with Adam, from the intrinsic bond orbitals' centroids and second moments, one keyframe after another.
+
+- **Total valence density: yes.** 116 splats on SN2 and the whole sequence of keyframes are within the count target of O4 with nothing renormalized. The numbers, keyframe by keyframe, are in [density-fidelity.md](../density-fidelity.md).
+- **Deformation density: also yes, at one frame.** On SN2's TS, outside the atoms' balls, 150 free splats each for Δρ⁺ and Δρ⁻ (`SPACING` 0.2 Å, 3,000 steps from random places) leave these relative L1 errors:
+
+| Part | Fixed splats (14 Dec) | Free splats | Time, one thread |
+|---|---|---|---|
+| Δρ⁺ | 0.52 | 0.08 | 104 s |
+| Δρ⁻ | 0.96 | 0.13 | 126 s |
+
+So the gap of 14 Dec was in the fixed places and shapes, as it said. The two signed fields are still drawn as ± isosurfaces: two colours of cloud do not blend in any order, as one does. Their meshes are now made by the pipeline on the field itself, within about 0.01 Å of it, rather than by marching cubes in the client.
 
 ## Open
 
-- The splats of O4 need a fitter with free positions and covariances (ADR-05). That means PyTorch in the environment, or a scipy L-BFGS fit, and a few hours of fitting per lesson.
-- The frame-difference view (proposal: depletion red, accumulation blue between frames) is not built.
-- The blue/red of the density layer is the opposite of the δ⁺/δ⁻ halos' convention (NFR-10, red δ⁻). The halos are not built yet; the two should be reconciled when they are.
+- Signed splats (Δρ± and the change) along whole steps: not fitted. They would move between keyframes instead of fading, and take about 200 KB in place of 5 MB, but need sorting by depth to be drawn.
+- **Not measured: the frame rate on the Quest with density on** (NFR-01), for any of the three views.
