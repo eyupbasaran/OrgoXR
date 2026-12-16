@@ -208,7 +208,7 @@ Each elementary step is one of three kinds:
 |---|---|---|---|---|
 | FR-U01 | Energy panel: the profile over the reaction coordinate (not time) with R, TS‡, I and P marked; a dot that follows playback; the scrub handle; the step name and the solvent; approach and departure segments shaded and named; a "qualitative" badge on scanned steps | Must | O2(b); UI-02 | Partly: the profile over the reaction coordinate, ‡ with the barrier, reactants and products, the dot, scrubbing and the shaded segments, interpolated frames among them (R7b). Step name, intermediate markers and badges: W4 |
 | FR-U02 | 2D panel: the skeletal formula, drawn by the client from the package's 2D layout. Changing bonds are dashed in step with the 3D view, and the arrows appear in their windows. Hovering an atom in 3D highlights it in 2D, and the reverse | Must | O2(c); ADR-14 | Built (14 Dec) for every lesson that plays: the panel beside the energy panel draws the base SVG, the wedges and charges of the step's start and then of its end (switching at the TS), the changing bonds as the 3D view draws them, and the arrows with the 3D timing. Pointing at an atom in either view rings it in both, by mouse or by hand. Not for the stereochemistry lessons, whose isomer panel stays |
-| FR-U03 | A lesson menu to choose a reaction and a step, and a lesson flow with captions | Must | Roadmap W5 | Partly: links to every lesson; captions name the step playing and the intermediate held. Choosing a step: not yet |
+| FR-U03 | A lesson menu to choose a reaction and a step, and a lesson flow with captions | Must | Roadmap W5 | Partly: links to every lesson; captions name the step playing and the intermediate held. Choosing a step (14 Dec): a Step menu in the desktop's playback bar plays from a step's start and follows playback; in the headset, a press on the profile does |
 | FR-U04 | Panels face the user and stay where they were placed | Must | [Interaction §2](../build/05-interaction-and-ui.md#2-scene-layout-mixed-reality) | Partly: the energy panel sits under the molecule, facing the viewer when the stage is placed; it cannot be moved on its own yet |
 
 ### 5.5 Electron density (FR-D, owners E and K)
@@ -415,6 +415,7 @@ After the sign-off, version 1.0 is frozen at G1. Any later change goes through a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 draft | 14 Dec 2026 | Build status: a step menu (FR-U03). No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: storyboards (FR-P12) as a client page, ?storyboard. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: the arrow review sheet (FR-X07), 130 arrow sets of 94 steps, and its score. No requirement changed |
 | 1.0 draft | 14 Dec 2026 | Build status: view options (FR-L09): hydrogens, arrows, labels, charges (FR-L07, partly), focus (FR-L10) and three drawing styles (FR-L03, partly), changing smoothly (FR-L11). No requirement changed |

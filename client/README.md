@@ -61,6 +61,7 @@ npm --prefix client run typecheck
 - Space plays and pauses;
 - ← and → step a frame;
 - 1–4 pick a speed.
+- on a lesson of several steps, the Step menu plays from the start of the step chosen.
 
 ## What it shows
 
