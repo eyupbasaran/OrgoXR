@@ -44,6 +44,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **The (R,R) Cope, a Diels–Alder with an alkyne, and SN2s with azide, a thiolate and a phosphine** (`r9i-…`,
+  `r6k-…`, `r1m-…`, `r1n-…`, `r1p-…`), and chloroethane beside bromoethane for the leaving group (`r1q-…`).
 - **Selectivity pairs** on the same atoms or under the same conditions: furan Diels–Alder endo and exo (`r6h-…`,
   `r6i-…`), SN2 against E2 (`r1h-…`, `r3h-…`), bromoethane against neopentyl bromide (`r1i-…`, `r1j-…`); and a
   nitrile oxide cycloaddition (`r11g-…`).

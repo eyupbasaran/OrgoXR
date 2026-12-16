@@ -1,0 +1,37 @@
+# R6 — Diels–Alder with an alkyne: s-cis butadiene + acetylene gives cyclohexa-1,4-diene. The alkyne's
+# second π bond stays, so the ring keeps two double bonds, 1,4 to each other. Heavy atoms carry map numbers;
+# hydrogens are numbered by the pipeline. The diene is named s-cis. Gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r6k-diels-alder-alkyne
+module: R6
+title: "Diels–Alder with an alkyne: butadiene + acetylene"
+source: "CHEM 207 textbook, Diels–Alder section (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][CH:3]=[CH2:4].[CH:5]#[CH:6]"
+    name: "buta-1,3-diene + acetylene"
+    dihedrals: [[1, 2, 3, 4, 0]]
+  I1:
+    smiles: "[CH2:1]1[CH:2]=[CH:3][CH2:4][CH:6]=[CH:5]1"
+    name: "cyclohexa-1,4-diene"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 5], [4, 6]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 5] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 6] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+
+exercises: []
