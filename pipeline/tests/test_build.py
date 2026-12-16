@@ -18,7 +18,8 @@ DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
 R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r8-cyanohydrin"]
+LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
+           "r8-cyanohydrin"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -249,6 +250,27 @@ def test_epoxide_opens_at_its_ch2_and_step_1_ends_where_the_irc_still_has_the_al
     end = stored.arrays["s2"]["positions"][-1].astype(float)
     assert length(end, 1, 10) < 1.1 < length(end, 8, 10)
     assert int(np.argmax(stored.arrays["s1"]["energy"])) == first["ts_frame"]
+
+
+def test_acid_opens_the_protonated_epoxide_at_its_tertiary_carbon_through_a_loose_ts():
+    stored = package.read(FIXTURES / "r7b-epoxide-acid")
+    steps = stored.manifest["steps"]
+    assert [step["kind"] for step in steps] == ["scan", "irc", "scan"]
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+
+    def length(frame, a, b):
+        return float(np.linalg.norm(frame[row[a]] - frame[row[b]]))
+
+    opening = stored.arrays["s2"]["positions"].astype(float)
+    ts = opening[steps[1]["ts_frame"]]
+    assert length(ts, 2, 1) > 1.8 and length(ts, 9, 2) > 2.2  # loose: C2-O1 mostly broken, the methanol still far
+    end = opening[-1]
+    assert length(end, 9, 2) < 1.6 < 2.2 < length(end, 9, 3)  # methanol on C2, the tertiary carbon, not on the CH2
+    assert length(end, 2, 1) > 2.2 and length(end, 3, 1) < 1.5  # the ring opened at C2; O1 stays on C3
+    # the irc step starts on the scan's last frame, joined to its IRC by an interpolated bridge
+    assert steps[1]["segments"][0]["interpolated"] and not steps[1]["segments"][-1]["interpolated"]
+    assert np.array_equal(opening[0], stored.arrays["s1"]["positions"][-1].astype(float))
+    assert int(np.argmax(stored.arrays["s2"]["energy"])) == steps[1]["ts_frame"]
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

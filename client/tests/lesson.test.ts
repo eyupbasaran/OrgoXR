@@ -124,6 +124,26 @@ describe('lesson package', () => {
     expect(transfer.energy[0]).toBeCloseTo(opening.energy[179], 4);
   });
 
+  it('decodes the epoxide opening under acid: a scan, an irc step that starts where it ends, and a scan', () => {
+    const lesson = fixture('r7b-epoxide-acid');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.frames, step.atoms]))
+      .toEqual([['scan', 150, 32], ['irc', 150, 32], ['scan', 150, 32]]);
+    const [, opening] = lesson.steps;
+    expect(opening.manifest.segments.map((piece) => [piece.kind, piece.start, piece.end, piece.interpolated]))
+      .toEqual([['path', 0, 64, true], ['path', 65, 149, false]]); // the bridge from the protonation's end
+    const roles = lesson.steps.map((step) =>
+      step.manifest.bonds.filter((bond) => bond.role !== 'spectator').map((bond) => [bond.atoms, bond.role]));
+    expect(roles).toEqual([
+      [[[0, 7], 'forming'], [[5, 7], 'breaking']], // H8 from the acid's O6 to the epoxide's O1
+      [[[0, 1], 'breaking'], [[1, 8], 'forming']], // C2–O1 opens as methanol's O9 bonds to C2, the tertiary carbon
+      [[[8, 10], 'breaking'], [[10, 11], 'forming']]]); // H11 from the oxonium's O9 to the second methanol's O12
+    const size = 32 * 3;
+    lesson.steps.slice(1).forEach((step, k) => {
+      const before = lesson.steps[k];
+      expect(Array.from(step.positions.subarray(0, size))).toEqual(Array.from(before.positions.subarray(149 * size)));
+    });
+  });
+
   it('refuses another major schema version', () => {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
     expect(() => decode({ ...manifest, schema: 'orgoxr.lesson/0.1.0' }, new ArrayBuffer(0))).toThrow(/unsupported/);

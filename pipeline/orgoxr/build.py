@@ -21,7 +21,9 @@ script worked out for SN2, now in one run:
 
 A step of kind `scan` has no TS: a relaxed scan along one reacting bond stands for its path, and
 the lesson labels it qualitative (`scan_step`). In a lesson of several steps each step starts on
-the last frame of the one before, so they join without a jump.
+the last frame of the one before, so they join without a jump. An irc step after another starts
+there too: that frame, minimized, is its reactant complex, and a geodesic bridge, labelled
+interpolated, joins the frame to the IRC (`path_frames`).
 
 Each stage hands its arrays on in the precision the spike scripts stored them in, and makes the
 same tblite calls in the same order (`xtb.SinglePoints` starts each one from the previous
@@ -142,8 +144,9 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     for index, step in enumerate(defn.steps):
         if step.kind == "summary":
             raise BuildError(f"step {step.id} is a summary step: only irc and scan steps can be built so far")
-        if step.kind == "irc" and index:
-            raise BuildError(f"step {step.id}: an irc step after another step cannot be built yet")
+        if step.kind == "irc" and index and step.approach:
+            raise BuildError(f"step {step.id}: an irc step after another step starts where that one ends: "
+                             "it has no approach")
     work = Path(work or WORK / path.stem / "build").expanduser()
     work.mkdir(parents=True, exist_ok=True)
     report: dict = {"definition": str(path), "threads": xtb.THREADS, "steps": {}}
@@ -159,12 +162,12 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
             mode, window, segments = None, None, {}
         else:
             with _timed(section["seconds"], "path"):
-                computed = compute_path(setup, work, section)
+                computed = compute_path(setup, work, section, previous)
             _save(work / f"{step.id}-path.npz", setup, computed.positions, computed.energies, computed.bond_orders,
                   computed.charges, computed.s, computed.ts_index, start_minimum=computed.start_minimum,
                   end_minimum=computed.end_minimum)
             with _timed(section["seconds"], "frames"):
-                raw = path_frames(setup, computed, section)
+                raw = path_frames(setup, computed, section, previous)
             with _timed(section["seconds"], "smoothing"):
                 smoothed, window = smooth_frames(setup, raw, section)
             with _timed(section["seconds"], "segments"):
@@ -204,8 +207,9 @@ def _plain(value):
     raise TypeError(f"{type(value).__name__} is not JSON serializable")
 
 
-def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
-    """Pipeline stages 3–5, as spike S02 ran them with ASE, tblite and Sella."""
+def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | None = None) -> IrcPath:
+    """Pipeline stages 3–5, as spike S02 ran them with ASE, tblite and Sella. A step after another starts
+    from `previous`, that step's last frame: minimized, it is the reactant complex."""
     level, step = setup.level, setup.step
     cyclo = structures.cycloaddition(setup.topology[step.source], step.forming)
     if len(step.collinear) != 3 and not cyclo:
@@ -213,7 +217,9 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
                          "the same two molecules (a cycloaddition)")
     sp = xtb.SinglePoints(setup.numbers, level)
     try:
-        built = {"reactant": engine.minimize(complexes.build(setup.defn, step.source, step), level)}
+        placed = (complexes.build(setup.defn, step.source, step) if previous is None
+                  else Atoms(numbers=setup.numbers, positions=np.asarray(previous, dtype=float)))
+        built = {"reactant": engine.minimize(placed, level)}
         # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
         # product complex is left out: the IRC's product end stands for it. A cycloaddition's product is
         # one molecule, as it embeds.
@@ -236,14 +242,20 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
         scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
     if scan.peak is None:
         raise BuildError(f"step {step.id}: the relaxed scan of the forming bonds has no energy maximum")
-    saddle = ts.search(scan.points[scan.peak], level, logfile=str(work / f"{step.id}-ts.log"))
-    freqs = ts.frequencies(saddle.atoms, engine.hessian(saddle.atoms, level))
-    refined = None
-    if freqs.imaginary > 1:  # a soft group at its own maximum as well: nudge it off and search again
-        first_second = round(float(freqs.values[1]), 1)
-        saddle, freqs, tried = ts.refine(saddle, freqs, level, logfile=str(work / f"{step.id}-ts-refine.log"))
-        refined = {"second_mode_cm1": first_second, "after_nudges_cm1": tried}
+    saddle, freqs, refined = _saddle(setup, scan.points[scan.peak], work / f"{step.id}-ts")
     mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking)
+    across = None
+    if not mode.passed and scan.peak + 1 < len(scan.points):
+        # The scan snapped across the ridge between its peak and the next point (R7b: the ring opens there),
+        # so the peak lies to one side of it, and the search found another saddle: search again from the
+        # highest image of a geodesic bridge across that step.
+        guess, ridge = _across(setup, scan.points[scan.peak].positions, scan.points[scan.peak + 1].positions)
+        second, second_freqs, second_refined = _saddle(setup, guess, work / f"{step.id}-ts-across")
+        second_mode = ts.check(second.atoms, second_freqs, setup.forming, setup.breaking)
+        across = {"first_imaginary_cm1": [round(v, 1) for v in mode.imaginary], "first_overlap": round(mode.overlap, 3),
+                  "bridge_top_kcal_above_peak": round(ridge, 2), "passed": second_mode.passed}
+        if second_mode.passed:
+            saddle, freqs, refined, mode = second, second_freqs, second_refined, second_mode
     distances = {f"{setup.maps[i]}-{setup.maps[j]}": round(float(saddle.atoms.get_distance(i, j)), 3)
                  for i, j in setup.forming + setup.breaking}
     report["ts"] = {"scan_points": len(scan.lengths), "scan_peak_A": round(float(scan.lengths[scan.peak]), 3),
@@ -254,6 +266,8 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
                     "barrier_from_complex_kcal": round((saddle.atoms.get_potential_energy() - e_ref) * EV_KCAL, 2)}
     if refined:
         report["ts"]["refined"] = refined
+    if across:
+        report["ts"]["across_the_snap"] = across
 
     branches = irc.follow(saddle.atoms, level, logfile=str(work / f"{step.id}-irc.log"))
     ends = {name: setup.matches(sp, branch.end.atoms.positions) for name, branch in branches.items()}
@@ -289,6 +303,28 @@ def compute_path(setup: Setup, work: Path, report: dict) -> IrcPath:
                    start_minimum=branches[first].end.atoms.positions, end_minimum=end_minimum, mode=mode)
 
 
+def _saddle(setup: Setup, guess: Atoms, log: Path) -> tuple[engine.Result, ts.Frequencies, dict | None]:
+    """The Sella saddle from `guess`, its frequencies, and, when a second mode was imaginary too (a soft
+    group at its own maximum), the record of nudging it off (`paths.ts.refine`)."""
+    saddle = ts.search(guess, setup.level, logfile=f"{log}.log")
+    freqs = ts.frequencies(saddle.atoms, engine.hessian(saddle.atoms, setup.level))
+    if freqs.imaginary <= 1:
+        return saddle, freqs, None
+    second = round(float(freqs.values[1]), 1)
+    saddle, freqs, tried = ts.refine(saddle, freqs, setup.level, logfile=f"{log}-refine.log")
+    return saddle, freqs, {"second_mode_cm1": second, "after_nudges_cm1": tried}
+
+
+def _across(setup: Setup, start: np.ndarray, end: np.ndarray) -> tuple[Atoms, float]:
+    """The highest image of a geodesic bridge from `start` to `end`, two neighbouring scan points with the
+    ridge between them, as a TS guess; and how far it lies above `start`, kcal/mol."""
+    images = scans.bridge(setup.numbers, start, end)
+    along = xtb.SinglePoints(setup.numbers, setup.level)
+    energies = [along(image).energy for image in images]
+    top = int(np.argmax(energies))
+    return Atoms(numbers=setup.numbers, positions=images[top]), float((energies[top] - energies[0]) * EV_KCAL)
+
+
 def _runs_on(setup: Setup, positions: np.ndarray, points: list, ts_index: int) -> int:
     """Where to end an IRC that runs on past the step's product into the next step's: the last point of the
     first stretch after the TS that has the product's bond graph, just before the next step's bonds change.
@@ -311,8 +347,13 @@ def _next_pairs(setup: Setup) -> list[tuple[int, int]]:
     return [tuple(sorted(setup.row[n] for n in pair)) for pair in later.forming | later.breaking]
 
 
-def path_frames(setup: Setup, path: IrcPath, report: dict) -> lesson.StepFrames:
-    """Animation steps 2–5, as B1.1 ran them: cut, bridge, relabel, align, pin, 150 frames."""
+def path_frames(setup: Setup, path: IrcPath, report: dict, previous: np.ndarray | None = None) -> lesson.StepFrames:
+    """Animation steps 2–5, as B1.1 ran them: cut, bridge, relabel, align, pin, 150 frames.
+
+    A step after another (`previous`, that step's last frame) starts exactly there. That frame ends a scan,
+    so it is no minimum: a geodesic bridge, labelled interpolated, joins it to the IRC in place of the
+    bridge to the reactant minimum. The IRC's hydrogens are labelled as in that frame, and the frames are
+    aligned outward from it, unpinned, so that it stays where the last step left it."""
     step, numbers, masses = setup.step, setup.numbers, setup.masses
     positions, ts_index = path.positions, path.ts_index
     if (bonds.mismatch(setup.graphs[step.source], path.bond_orders[0], numbers, positions[0])
@@ -332,17 +373,29 @@ def path_frames(setup: Setup, path: IrcPath, report: dict) -> lesson.StepFrames:
         tolerance = irc.flat(path.energies[ts_index], bottom)
         kept[side] = points[:irc.settled(points, ts_xyz, masses, energies, bottom, tolerance)]
         bridges[side] = np.empty((0, len(numbers), 3))
-        if energies[len(kept[side]) - 1] - lowest > tolerance:
+        if energies[len(kept[side]) - 1] - lowest > tolerance and not (side == "reactant" and previous is not None):
             minimum = _matched(kept[side][-1], minima[side], setup.groups, masses)
             bridges[side] = scans.bridge(numbers, kept[side][-1], minimum)[1:]  # its first image is the cut point
-    whole = np.concatenate([bridges["reactant"][::-1], kept["reactant"][::-1], ts_xyz[None], kept["product"],
-                            bridges["product"]])
-    whole_ts = len(bridges["reactant"]) + len(kept["reactant"])
-    first_irc, last_irc = len(bridges["reactant"]), whole_ts + len(kept["product"])
-
-    relabelled, _ = align.relabel(whole, setup.groups, whole_ts)
-    aligned = align.align(relabelled, masses, whole_ts)
-    pinned = align.pin(aligned, setup.centre)
+    if previous is None:
+        whole = np.concatenate([bridges["reactant"][::-1], kept["reactant"][::-1], ts_xyz[None], kept["product"],
+                                bridges["product"]])
+        whole_ts = len(bridges["reactant"]) + len(kept["reactant"])
+        first_irc, last_irc = len(bridges["reactant"]), whole_ts + len(kept["product"])
+        relabelled, _ = align.relabel(whole, setup.groups, whole_ts)
+        aligned = align.align(relabelled, masses, whole_ts)
+        pinned = align.pin(aligned, setup.centre)
+    else:
+        start = np.asarray(previous, dtype=float)
+        irc_part = align.onto(np.concatenate([kept["reactant"][::-1], ts_xyz[None], kept["product"], bridges["product"]]),
+                              start, masses)
+        relabelled, _ = align.relabel(np.concatenate([start[None], irc_part]), setup.groups, 0)
+        link = scans.bridge(numbers, start, relabelled[1])[:-1]  # from the last step's end; the IRC's first point follows
+        bridges["reactant"] = link[1:]
+        whole = np.concatenate([link, relabelled[1:]])
+        whole_ts = len(link) + len(kept["reactant"])
+        first_irc, last_irc = len(link), whole_ts + len(kept["product"])
+        aligned = align.align(whole, masses, 0)
+        pinned = aligned
     lengths = timing.visual_arc_length(pinned, setup.weights)
     values, ts_frame = smooth.targets(lengths, whole_ts)
     frames = smooth.resample(pinned, lengths, values)
@@ -455,7 +508,11 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
       (`paths.segments.pull_apart_all`), and played inwards. The step is its own approach;
     - a dissociation, one breaking bond and nothing forming (SN1's ionization): the minimized molecules
       must still be the first intermediate, and the leaving molecule is pulled out along the bond's line
-      to 6.5 Å, held as in a departure.
+      to 6.5 Å, held as in a departure;
+    - a proton transfer, a hydrogen in both a forming and a breaking bond, whose placed molecules stay the
+      first intermediate (R7b: the epoxide takes the acid's proton): scanned forward from that complex,
+      as a step after another is. Any other step whose placed molecules do not react has a barrier, and
+      is refused: it should be an irc step.
 
     A step after another starts on that step's last frame, and its one forming bond is scanned down to a
     bonded length, everything else relaxed at each point (`paths.ts.scan_guess`). Its last point is where
@@ -468,6 +525,7 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
     joining = [pair for pair in setup.forming
                if len({next(k for k, m in enumerate(source_molecules) if setup.maps[i] in m) for i in pair}) == 2]
     inwards = False  # whether the frames run against the order the scan computed them
+    climbs = False  # a transfer that starts the lesson, its placed molecules staying the first intermediate
     if previous is None:
         try:
             placed = complexes.build(setup.defn, step.source, step)
@@ -481,9 +539,14 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
         found = setup.matches(sp, relaxed.atoms.positions)
         report["placed"] = {"converged": relaxed.converged, "steps": relaxed.steps, "matches": found}
         wanted = step.source if dissociation else step.target
-        if found != [wanted]:
+        proton = any(numbers[k] == 1 for a in setup.forming for b in setup.breaking for k in set(a) & set(b))
+        if found == [step.source] and proton:
+            previous = relaxed.atoms.positions  # a proton transfer that climbs: scanned forward from the complex
+            climbs = True
+        elif found != [wanted]:
             raise BuildError(f"step {step.id}: the placed molecules relax to {found or 'neither intermediate'}, not to "
                              f"{wanted}" + ("" if dissociation else ": with a barrier, make it an irc step"))
+    if previous is None:
         joint = relaxed.atoms.positions
         key, pairs = (step.target, setup.breaking) if dissociation else (step.source, setup.forming)
         lines = encounter.lines(setup.topology[key], setup.row, setup.graphs[key], pairs, joint)
@@ -522,7 +585,8 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
         made, _ = align.relabel(made, setup.groups, 0)
         made = align.align(made, masses, 0)
         released = engine.minimize(Atoms(numbers=numbers, positions=points[-1]), level)
-        report["scan"] = {"kind": "relaxed scan of the forming bond from the previous step's end",
+        report["scan"] = {"kind": "relaxed scan of the forming bond from the "
+                                  + ("placed complex: the transfer climbs" if climbs else "previous step's end"),
                           "bond": "-".join(str(setup.maps[k]) for k in pairs[0]), "points": len(points),
                           "lengths_A": [round(float(v), 3) for v in scan.lengths],
                           "kcal": [round(float((e - scan.energies[0]) * EV_KCAL), 2) for e in scan.energies],
