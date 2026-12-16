@@ -10,7 +10,7 @@ export const ELEMENT_COLOURS: Record<string, string> = {
   S: '#F2D23A',
 };
 
-const VAN_DER_WAALS: Record<string, number> = { H: 1.2, C: 1.7, N: 1.55, O: 1.52, B: 1.92, Cl: 1.75, Br: 1.85, S: 1.8 }; // Å
+export const VAN_DER_WAALS: Record<string, number> = { H: 1.2, C: 1.7, N: 1.55, O: 1.52, B: 1.92, Cl: 1.75, Br: 1.85, S: 1.8 }; // Å
 
 export const BALL = 0.3; // ball-and-stick atoms: 0.3 × the van der Waals radius
 export const BOND_RADIUS = 0.17; // Å

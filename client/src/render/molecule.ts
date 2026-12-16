@@ -7,19 +7,26 @@
 // - Bonds that change: floor(b) solid cylinders plus one dashed cylinder for the fraction
 //   f = b − floor(b). The dashes fill as f grows (duty (f − 0.1)/0.8) and grow from nothing in
 //   radius between f = 0.1 and 0.2. Forming and breaking bonds lean 40% towards the arrow colour.
+// - What the view shows (render/display.ts): the drawing style sets the atoms' and bonds' radii; hidden hydrogens
+//   (those that take no part) and their bonds shrink to nothing; focus dims the atoms that take no part.
 import {
   BackSide, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial,
   Quaternion, SphereGeometry, Vector3, type Raycaster,
 } from 'three';
 import type { Step } from '../lesson/package';
 import { sampleSeries } from '../lesson/timeline';
-import { ARROW, BOND_RADIUS, ELEMENT_COLOURS, OUTLINE, atomRadius } from './palette';
+import { display } from './display';
+import { ARROW, BOND_RADIUS, ELEMENT_COLOURS, OUTLINE, VAN_DER_WAALS } from './palette';
 
 const DASHES = 6;
+const BOND = BOND_RADIUS; // Å, in ball-and-stick and stick styles
 const OUTLINE_WIDTH = 0.035; // Å
 const TINT = 0.4;
 const BESIDE = 0.3; // Å between the sticks of a double or triple bond
 const THIN = 0.6; // of the bond radius, for the extra sticks
+const DIM = new Color('#2B2E34'); // what focus dims the atoms that take no part towards
+const DIMMING = 0.72; // how far, for an atom with focus 0
+const FOCUS_SIZE = 0.65; // and how small it draws, of its size
 
 const Y = new Vector3(0, 1, 0);
 const UPRIGHT = new Quaternion();
@@ -46,17 +53,22 @@ export class MoleculeView {
   private readonly atoms: InstancedMesh;
   private readonly outlines: InstancedMesh;
   private readonly sticks: InstancedMesh;
-  private readonly radii: number[];
+  private readonly vdw: number[]; // van der Waals radii, Å
+  private readonly colours: Color[];
+  private readonly spectatorH: boolean[]; // hydrogens that take no part in the step, which may be hidden
+  private shownFocus = false;
   private readonly slots: number[]; // first stick instance of each bond
   private readonly beside: number[]; // a spectator bond's neighbouring atom, which sets the side its extra sticks go, or -1
 
   constructor(private readonly step: Step, elements: string[]) {
     const sphere = new SphereGeometry(1, 40, 28);
     const n = elements.length;
-    this.radii = elements.map(atomRadius);
+    this.vdw = elements.map((e) => VAN_DER_WAALS[e] ?? 1.7);
+    this.spectatorH = elements.map((e, i) => e === 'H' && (step.manifest.focus[i] ?? 0) < 1);
     this.atoms = new InstancedMesh(sphere, new MeshStandardMaterial({ roughness: 0.38, metalness: 0 }), n);
     this.outlines = new InstancedMesh(sphere, new MeshBasicMaterial({ color: OUTLINE, side: BackSide }), n);
     const colours = elements.map((e) => new Color(ELEMENT_COLOURS[e] ?? '#FF00FF'));
+    this.colours = colours;
     colours.forEach((colour, i) => this.atoms.setColorAt(i, colour));
 
     const bonds = step.manifest.bonds;
@@ -119,16 +131,30 @@ export class MoleculeView {
   }
 
   update(positions: Float32Array, frame: number): void {
-    for (let i = 0; i < this.radii.length; i++) {
+    if (display.focus !== this.shownFocus) this.recolour();
+    const gone = (i: number) => !display.hydrogens && this.spectatorH[i];
+    for (let i = 0; i < this.vdw.length; i++) {
+      if (gone(i)) {
+        this.atoms.setMatrixAt(i, hidden);
+        this.outlines.setMatrixAt(i, hidden);
+        continue;
+      }
       a.fromArray(positions, 3 * i);
-      const r = this.radii[i];
+      // focus shrinks the atoms that take no part, as well as dimming them
+      const shrink = display.focus ? FOCUS_SIZE + (1 - FOCUS_SIZE) * Math.min(this.step.manifest.focus[i] ?? 1, 1) : 1;
+      const r = Math.max(display.vdw * this.vdw[i], display.floor) * shrink;
       this.atoms.setMatrixAt(i, matrix.compose(a, UPRIGHT, size.setScalar(r)));
       this.outlines.setMatrixAt(i, matrix.compose(a, UPRIGHT, size.setScalar(r + OUTLINE_WIDTH)));
     }
     const bonds = this.step.manifest.bonds;
+    const BOND_RADIUS = BOND * display.sticks; // the style's bonds
     bonds.forEach((bond, k) => {
       const [i, j] = bond.atoms;
       const slot = this.slots[k];
+      if (gone(i) || gone(j) || BOND_RADIUS <= 1e-4) {
+        for (let s = slot; s < (this.slots[k + 1] ?? this.sticks.count); s++) this.sticks.setMatrixAt(s, hidden);
+        return;
+      }
       a.fromArray(positions, 3 * i);
       b.fromArray(positions, 3 * j);
       mid.addVectors(a, b).multiplyScalar(0.5);
@@ -170,6 +196,25 @@ export class MoleculeView {
     this.sticks.instanceMatrix.needsUpdate = true;
   }
 
+  /** Colour the atoms and their half-bonds: each in its element's colour, dimmed towards DIM in focus mode by how little
+   * it takes part. */
+  private recolour(): void {
+    this.shownFocus = display.focus;
+    const focus = this.step.manifest.focus;
+    const shade = (i: number) => (display.focus ? this.colours[i].clone().lerp(DIM, DIMMING * (1 - (focus[i] ?? 1))) : this.colours[i]);
+    this.colours.forEach((_, i) => this.atoms.setColorAt(i, shade(i)));
+    this.step.manifest.bonds.forEach((bond, k) => {
+      if (bond.role !== 'spectator') return; // a bond that changes takes part, and keeps its tint
+      const [i, j] = bond.atoms;
+      for (let extra = 0; extra < Math.max(bond.order_start, 1); extra++) {
+        this.sticks.setColorAt(this.slots[k] + 2 * extra, shade(i));
+        this.sticks.setColorAt(this.slots[k] + 2 * extra + 1, shade(j));
+      }
+    });
+    if (this.atoms.instanceColor) this.atoms.instanceColor.needsUpdate = true;
+    if (this.sticks.instanceColor) this.sticks.instanceColor.needsUpdate = true;
+  }
+
   /** The second and third sticks of a double or triple bond (a, b and mid set by `update`): beside the
    * first, towards a neighbouring atom's side (a skeletal formula's inner line), or across the view. */
   private extraSticks(slot: number, k: number, order: number, positions: Float32Array): void {
@@ -186,8 +231,8 @@ export class MoleculeView {
       end.copy(b).add(shift).addScaledVector(along, -0.18);
       centre.addVectors(start, end).multiplyScalar(0.5); // cylinder() reuses centre: copy the midpoint first
       side.copy(centre);
-      this.cylinder(slot + 2 * extra, start, side, BOND_RADIUS * THIN);
-      this.cylinder(slot + 2 * extra + 1, side, end, BOND_RADIUS * THIN);
+      this.cylinder(slot + 2 * extra, start, side, BOND * display.sticks * THIN);
+      this.cylinder(slot + 2 * extra + 1, side, end, BOND * display.sticks * THIN);
     }
   }
 
