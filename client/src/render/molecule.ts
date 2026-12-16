@@ -7,6 +7,8 @@
 // - Bonds that change: floor(b) solid cylinders plus one dashed cylinder for the fraction
 //   f = b − floor(b). The dashes fill as f grows (duty (f − 0.1)/0.8) and grow from nothing in
 //   radius between f = 0.1 and 0.2. Forming and breaking bonds lean 40% towards the arrow colour.
+// - Ambient occlusion, worked out each frame: an atom with many atoms close round it is drawn darker, so the
+//   buried middle of a molecule recedes and its rim stands out (FR-L03's depth cue, without a baking pass).
 // - What the view shows (render/display.ts): the drawing style sets the atoms' and bonds' radii; hidden hydrogens
 //   (those that take no part) and their bonds shrink to nothing; focus dims the atoms that take no part.
 import {
@@ -27,6 +29,10 @@ const THIN = 0.6; // of the bond radius, for the extra sticks
 const DIM = new Color('#2B2E34'); // what focus dims the atoms that take no part towards
 const DIMMING = 0.72; // how far, for an atom with focus 0
 const FOCUS_SIZE = 0.65; // and how small it draws, of its size
+const CROWD = 3.2; // Å: atoms this close count towards an atom's occlusion
+const SHADE = 0.32; // how much darker the most crowded atom draws
+const CROWDED = 9; // neighbours within CROWD that make an atom the most crowded
+const shaded = new Color();
 
 const Y = new Vector3(0, 1, 0);
 const UPRIGHT = new Quaternion();
@@ -132,6 +138,7 @@ export class MoleculeView {
 
   update(positions: Float32Array, frame: number): void {
     if (display.focus !== this.shownFocus) this.recolour();
+    this.occlude(positions);
     const gone = (i: number) => !display.hydrogens && this.spectatorH[i];
     for (let i = 0; i < this.vdw.length; i++) {
       if (gone(i)) {
@@ -194,6 +201,26 @@ export class MoleculeView {
     this.atoms.instanceMatrix.needsUpdate = true;
     this.outlines.instanceMatrix.needsUpdate = true;
     this.sticks.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Darken each atom by how crowded it is: the atoms within CROWD Å, the nearer the more. */
+  private occlude(positions: Float32Array): void {
+    const n = this.vdw.length;
+    const focus = this.step.manifest.focus;
+    for (let i = 0; i < n; i++) {
+      let crowd = 0;
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const dx = positions[3 * j] - positions[3 * i];
+        const dy = positions[3 * j + 1] - positions[3 * i + 1];
+        const dz = positions[3 * j + 2] - positions[3 * i + 2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < CROWD) crowd += 1 - d / CROWD;
+      }
+      const base = display.focus ? this.colours[i].clone().lerp(DIM, DIMMING * (1 - (focus[i] ?? 1))) : this.colours[i];
+      this.atoms.setColorAt(i, shaded.copy(base).multiplyScalar(1 - SHADE * Math.min(crowd / (CROWDED * 0.5), 1)));
+    }
+    if (this.atoms.instanceColor) this.atoms.instanceColor.needsUpdate = true;
   }
 
   /** Colour the atoms and their half-bonds: each in its element's colour, dimmed towards DIM in focus mode by how little

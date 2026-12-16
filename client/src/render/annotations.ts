@@ -4,12 +4,16 @@
 // - a partial charge, from the step's per-frame charges (GFN2-xTB): δ+ or δ− below and to the right of the atom once
 //   it reaches DELTA, fading in from there, and a full + or − from FULL. Negative is blue and positive red, as the
 //   electron density draws gains and losses.
+//   Behind the glyph, a soft halo of the same colour round the atom, added as light (render/light.ts), as wide and as
+//   bright as the charge is large (docs/build/03-visual-design.md §6). The colours follow the density map's, not the
+//   design's table (red δ−), so the two views agree.
 // Sprites face the viewer and draw over the atoms, like the stereochemistry badges.
 import { CanvasTexture, Group, SRGBColorSpace, Sprite, SpriteMaterial } from 'three';
 import type { Lesson, Step } from '../lesson/package';
 import { sampleSeries } from '../lesson/timeline';
 import { display } from './display';
-import { INK } from './palette';
+import { addsLight } from './light';
+import { INK, atomRadius } from './palette';
 
 const NAME = 0.46; // Å, a name's height
 const SIGN = 0.62; // Å, a charge's height
@@ -43,9 +47,24 @@ function glyph(text: string, height: number, colour: string, weight = 700): Spri
   return sprite;
 }
 
+/** A soft round glow, white in the middle and clear at the rim, for a charge's halo. */
+function glow(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d')!;
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+  gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.35)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  return new CanvasTexture(canvas);
+}
+
 export class Annotations {
   readonly group = new Group();
   private readonly names: (Sprite | null)[];
+  private readonly halos: Sprite[];
   private readonly signs: Record<'δ+' | 'δ−' | '+' | '−', Sprite>[];
 
   constructor(private readonly lesson: Lesson) {
@@ -53,6 +72,14 @@ export class Annotations {
     this.names = atoms.map((atom) => {
       const sprite = glyph(atom.element === 'H' ? 'H' : `${atom.element}${atom.map}`, NAME, INK, 600);
       sprite.center.set(-0.25, -0.35);
+      this.group.add(sprite);
+      return sprite;
+    });
+    const light = glow();
+    this.halos = atoms.map(() => {
+      const sprite = new Sprite(addsLight(new SpriteMaterial({ map: light, transparent: true, depthWrite: false,
+        toneMapped: false })));
+      sprite.renderOrder = 4;
       this.group.add(sprite);
       return sprite;
     });
@@ -80,6 +107,16 @@ export class Annotations {
       const charge = display.charges && !hidden ? sampleSeries(step.charges, n, i, frame) : 0;
       const size = Math.abs(charge);
       const which = size >= FULL ? (charge > 0 ? '+' : '−') : charge > 0 ? 'δ+' : 'δ−';
+      const halo = this.halos[i];
+      halo.visible = size >= DELTA;
+      if (halo.visible) {
+        const strength = Math.min(1, (size - DELTA) / (FULL - DELTA));
+        halo.position.fromArray(positions, 3 * i);
+        halo.scale.setScalar(atomRadius(element) * (3.2 + 1.6 * strength));
+        const material = halo.material as SpriteMaterial;
+        material.color.set(charge > 0 ? POSITIVE : NEGATIVE);
+        material.opacity = 0.25 + 0.45 * strength;
+      }
       for (const [key, sprite] of Object.entries(this.signs[i])) {
         sprite.visible = size >= DELTA && key === which;
         if (!sprite.visible) continue;
