@@ -1,0 +1,268 @@
+{
+  "schema": "orgoxr.lesson/1.0.0-draft.2",
+  "id": "v-rs-19",
+  "title": "R/S practice 19: H, NH₂, CH₂OH and CN on one carbon",
+  "module": "P",
+  "provenance": {
+    "compiler": "orgoxr 0.1.0",
+    "method": "GFN2-xTB",
+    "solvent": null,
+    "definition_sha256": "864cd5af280aceffdb3c6f0c7766660b8b93c8f4c70a1311e504b0cabe5857a3",
+    "qualitative_energies": true
+  },
+  "binary": {
+    "uri": "lesson.bin",
+    "byte_length": 408,
+    "sha256": "e41d975f84362cf5eac24061eb929002901548b46181a4fddafaf2bddf99d199"
+  },
+  "atoms": [
+    {"element": "C", "map": 1},
+    {"element": "N", "map": 2},
+    {"element": "C", "map": 3},
+    {"element": "O", "map": 4},
+    {"element": "C", "map": 5},
+    {"element": "N", "map": 6},
+    {"element": "H", "map": 7},
+    {"element": "H", "map": 8},
+    {"element": "H", "map": 9},
+    {"element": "H", "map": 10},
+    {"element": "H", "map": 11},
+    {"element": "H", "map": 12}
+  ],
+  "intermediates": [
+    {
+      "id": "I0",
+      "smiles": "[C@H:1]([NH2:2])([CH2:3][OH:4])[C:5]#[N:6]",
+      "name": "the R enantiomer",
+      "formal_charges": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0],
+      "cip": ["R", null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "id": "I1",
+      "smiles": "[C@@H:1]([NH2:2])([CH2:3][OH:4])[C:5]#[N:6]",
+      "name": "the S enantiomer",
+      "formal_charges": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "lone_pairs": [0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0],
+      "cip": ["S", null, null, null, null, null, null, null, null, null, null, null]
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "from": "I0",
+      "to": "I0",
+      "kind": "static",
+      "qualitative": true,
+      "ts_frame": null,
+      "frames": {
+        "count": 1,
+        "positions": {"offset": 0, "dtype": "f32", "shape": [1, 12, 3]},
+        "energy": {"offset": 144, "dtype": "f32", "shape": [1]},
+        "s": {"offset": 148, "dtype": "f32", "shape": [1]},
+        "t": {"offset": 152, "dtype": "f32", "shape": [1]},
+        "bond_orders": {"offset": 156, "dtype": "f16", "shape": [1, 11]},
+        "charges": {"offset": 180, "dtype": "f16", "shape": [1, 12]}
+      },
+      "segments": [{"kind": "hold", "start": 0, "end": 0, "interpolated": false}],
+      "bonds": [
+        {"atoms": [0, 1], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 2], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 4], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 6], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 7], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 8], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 3], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 9], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 10], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [3, 11], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [4, 5], "role": "spectator", "order_start": 3, "order_end": 3}
+      ],
+      "arrows": [],
+      "focus": [1.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "view": {"quaternion": [0.0, 0.0, 0.0, 1.0], "pivot": [0.0, 0.0, 0.0]}
+    },
+    {
+      "id": "s2",
+      "from": "I1",
+      "to": "I1",
+      "kind": "static",
+      "qualitative": true,
+      "ts_frame": null,
+      "frames": {
+        "count": 1,
+        "positions": {"offset": 204, "dtype": "f32", "shape": [1, 12, 3]},
+        "energy": {"offset": 348, "dtype": "f32", "shape": [1]},
+        "s": {"offset": 352, "dtype": "f32", "shape": [1]},
+        "t": {"offset": 356, "dtype": "f32", "shape": [1]},
+        "bond_orders": {"offset": 360, "dtype": "f16", "shape": [1, 11]},
+        "charges": {"offset": 384, "dtype": "f16", "shape": [1, 12]}
+      },
+      "segments": [{"kind": "hold", "start": 0, "end": 0, "interpolated": false}],
+      "bonds": [
+        {"atoms": [0, 1], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 2], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 4], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [0, 6], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 7], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [1, 8], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 3], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 9], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [2, 10], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [3, 11], "role": "spectator", "order_start": 1, "order_end": 1},
+        {"atoms": [4, 5], "role": "spectator", "order_start": 3, "order_end": 3}
+      ],
+      "arrows": [],
+      "focus": [1.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "view": {"quaternion": [0.0, 0.0, 0.0, 1.0], "pivot": [0.0, 0.0, 0.0]}
+    }
+  ],
+  "depiction_2d": {
+    "size": [189.0, 130.0],
+    "coords": {
+      "I0": [
+        [100.88, 61.96],
+        [100.88, 104.85],
+        [57.99, 61.96],
+        [36.55, 24.82],
+        [143.77, 61.96],
+        [165.22, 24.82],
+        [100.88, 19.07],
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "I1": [
+        [100.88, 61.96],
+        [100.88, 104.85],
+        [57.99, 61.96],
+        [36.55, 24.82],
+        [143.77, 61.96],
+        [165.22, 24.82],
+        [100.88, 19.07],
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "stereo": {"I0": [{"atoms": [0, 6], "style": "hash"}], "I1": [{"atoms": [0, 6], "style": "wedge"}]},
+    "base_svg": {
+      "s1": "<?xml version='1.0' encoding='iso-8859-1'?>\n<svg version='1.1' baseProfile='full'\n              xmlns='http://www.w3.org/2000/svg'\n                      xmlns:rdkit='http://www.rdkit.org/xml'\n                      xmlns:xlink='http://www.w3.org/1999/xlink'\n                  xml:space='preserve'\nwidth='189px' height='130px' viewBox='0 0 189 130'>\n<!-- END OF HEADER -->\n<path class='bond-0 atom-0 atom-1' d='M 100.9,62.0 L 100.9,97.4' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-1 atom-0 atom-2' d='M 100.9,62.0 L 58.0,62.0' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-2 atom-0 atom-4' d='M 100.9,62.0 L 143.8,62.0' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-3 atom-2 atom-3' d='M 58.0,62.0 L 41.0,32.6' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 143.8,62.0 L 160.9,32.3' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 138.2,58.7 L 155.3,29.1' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 149.3,65.2 L 166.5,35.5' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path d='M 60.1,62.0 L 58.0,62.0 L 57.1,60.5' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path d='M 141.6,62.0 L 143.8,62.0 L 144.6,60.5' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path class='atom-1' d='M 96.1 98.8\nL 97.8 98.8\nL 97.8 103.9\nL 104.0 103.9\nL 104.0 98.8\nL 105.6 98.8\nL 105.6 110.9\nL 104.0 110.9\nL 104.0 105.3\nL 97.8 105.3\nL 97.8 110.9\nL 96.1 110.9\nL 96.1 98.8\n' fill='#000000'/>\n<path class='atom-1' d='M 108.0 110.5\nQ 108.3 109.7, 109.0 109.3\nQ 109.7 108.9, 110.7 108.9\nQ 111.9 108.9, 112.6 109.5\nQ 113.3 110.2, 113.3 111.4\nQ 113.3 112.6, 112.4 113.7\nQ 111.5 114.8, 109.7 116.1\nL 113.4 116.1\nL 113.4 117.0\nL 108.0 117.0\nL 108.0 116.2\nQ 109.5 115.2, 110.4 114.4\nQ 111.3 113.6, 111.7 112.9\nQ 112.1 112.2, 112.1 111.4\nQ 112.1 110.7, 111.7 110.2\nQ 111.4 109.8, 110.7 109.8\nQ 110.0 109.8, 109.6 110.1\nQ 109.2 110.3, 108.9 110.9\nL 108.0 110.5\n' fill='#000000'/>\n<path class='atom-1' d='M 116.9 98.8\nL 120.9 105.2\nQ 121.3 105.8, 121.9 107.0\nQ 122.5 108.1, 122.6 108.2\nL 122.6 98.8\nL 124.2 98.8\nL 124.2 110.9\nL 122.5 110.9\nL 118.2 103.9\nQ 117.7 103.1, 117.2 102.1\nQ 116.7 101.2, 116.5 100.9\nL 116.5 110.9\nL 115.0 110.9\nL 115.0 98.8\nL 116.9 98.8\n' fill='#000000'/>\n<path class='atom-3' d='M 19.0 18.8\nL 20.6 18.8\nL 20.6 24.0\nL 26.8 24.0\nL 26.8 18.8\nL 28.5 18.8\nL 28.5 31.0\nL 26.8 31.0\nL 26.8 25.4\nL 20.6 25.4\nL 20.6 31.0\nL 19.0 31.0\nL 19.0 18.8\n' fill='#000000'/>\n<path class='atom-3' d='M 31.0 24.9\nQ 31.0 21.9, 32.4 20.3\nQ 33.9 18.7, 36.5 18.7\nQ 39.2 18.7, 40.7 20.3\nQ 42.1 21.9, 42.1 24.9\nQ 42.1 27.8, 40.7 29.5\nQ 39.2 31.2, 36.5 31.2\nQ 33.9 31.2, 32.4 29.5\nQ 31.0 27.8, 31.0 24.9\nM 36.5 29.8\nQ 38.4 29.8, 39.4 28.5\nQ 40.4 27.3, 40.4 24.9\nQ 40.4 22.5, 39.4 21.3\nQ 38.4 20.1, 36.5 20.1\nQ 34.7 20.1, 33.7 21.3\nQ 32.7 22.5, 32.7 24.9\nQ 32.7 27.3, 33.7 28.5\nQ 34.7 29.8, 36.5 29.8\n' fill='#000000'/>\n<path class='atom-5' d='M 162.5 18.7\nL 166.5 25.2\nQ 166.9 25.8, 167.5 27.0\nQ 168.2 28.1, 168.2 28.2\nL 168.2 18.7\nL 169.8 18.7\nL 169.8 30.9\nL 168.2 30.9\nL 163.9 23.9\nQ 163.4 23.0, 162.9 22.1\nQ 162.3 21.1, 162.2 20.9\nL 162.2 30.9\nL 160.6 30.9\nL 160.6 18.7\nL 162.5 18.7\n' fill='#000000'/>\n<path class='atom-6' d='M 96.1 13.0\nL 97.8 13.0\nL 97.8 18.2\nL 104.0 18.2\nL 104.0 13.0\nL 105.6 13.0\nL 105.6 25.1\nL 104.0 25.1\nL 104.0 19.5\nL 97.8 19.5\nL 97.8 25.1\nL 96.1 25.1\nL 96.1 13.0\n' fill='#000000'/>\n</svg>\n",
+      "s2": "<?xml version='1.0' encoding='iso-8859-1'?>\n<svg version='1.1' baseProfile='full'\n              xmlns='http://www.w3.org/2000/svg'\n                      xmlns:rdkit='http://www.rdkit.org/xml'\n                      xmlns:xlink='http://www.w3.org/1999/xlink'\n                  xml:space='preserve'\nwidth='189px' height='130px' viewBox='0 0 189 130'>\n<!-- END OF HEADER -->\n<path class='bond-0 atom-0 atom-1' d='M 100.9,62.0 L 100.9,97.4' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-1 atom-0 atom-2' d='M 100.9,62.0 L 58.0,62.0' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-2 atom-0 atom-4' d='M 100.9,62.0 L 143.8,62.0' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-3 atom-2 atom-3' d='M 58.0,62.0 L 41.0,32.6' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 143.8,62.0 L 160.9,32.3' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 138.2,58.7 L 155.3,29.1' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path class='bond-4 atom-4 atom-5' d='M 149.3,65.2 L 166.5,35.5' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />\n<path d='M 60.1,62.0 L 58.0,62.0 L 57.1,60.5' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path d='M 141.6,62.0 L 143.8,62.0 L 144.6,60.5' style='fill:none;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />\n<path class='atom-1' d='M 96.1 98.8\nL 97.8 98.8\nL 97.8 103.9\nL 104.0 103.9\nL 104.0 98.8\nL 105.6 98.8\nL 105.6 110.9\nL 104.0 110.9\nL 104.0 105.3\nL 97.8 105.3\nL 97.8 110.9\nL 96.1 110.9\nL 96.1 98.8\n' fill='#000000'/>\n<path class='atom-1' d='M 108.0 110.5\nQ 108.3 109.7, 109.0 109.3\nQ 109.7 108.9, 110.7 108.9\nQ 111.9 108.9, 112.6 109.5\nQ 113.3 110.2, 113.3 111.4\nQ 113.3 112.6, 112.4 113.7\nQ 111.5 114.8, 109.7 116.1\nL 113.4 116.1\nL 113.4 117.0\nL 108.0 117.0\nL 108.0 116.2\nQ 109.5 115.2, 110.4 114.4\nQ 111.3 113.6, 111.7 112.9\nQ 112.1 112.2, 112.1 111.4\nQ 112.1 110.7, 111.7 110.2\nQ 111.4 109.8, 110.7 109.8\nQ 110.0 109.8, 109.6 110.1\nQ 109.2 110.3, 108.9 110.9\nL 108.0 110.5\n' fill='#000000'/>\n<path class='atom-1' d='M 116.9 98.8\nL 120.9 105.2\nQ 121.3 105.8, 121.9 107.0\nQ 122.5 108.1, 122.6 108.2\nL 122.6 98.8\nL 124.2 98.8\nL 124.2 110.9\nL 122.5 110.9\nL 118.2 103.9\nQ 117.7 103.1, 117.2 102.1\nQ 116.7 101.2, 116.5 100.9\nL 116.5 110.9\nL 115.0 110.9\nL 115.0 98.8\nL 116.9 98.8\n' fill='#000000'/>\n<path class='atom-3' d='M 19.0 18.8\nL 20.6 18.8\nL 20.6 24.0\nL 26.8 24.0\nL 26.8 18.8\nL 28.5 18.8\nL 28.5 31.0\nL 26.8 31.0\nL 26.8 25.4\nL 20.6 25.4\nL 20.6 31.0\nL 19.0 31.0\nL 19.0 18.8\n' fill='#000000'/>\n<path class='atom-3' d='M 31.0 24.9\nQ 31.0 21.9, 32.4 20.3\nQ 33.9 18.7, 36.5 18.7\nQ 39.2 18.7, 40.7 20.3\nQ 42.1 21.9, 42.1 24.9\nQ 42.1 27.8, 40.7 29.5\nQ 39.2 31.2, 36.5 31.2\nQ 33.9 31.2, 32.4 29.5\nQ 31.0 27.8, 31.0 24.9\nM 36.5 29.8\nQ 38.4 29.8, 39.4 28.5\nQ 40.4 27.3, 40.4 24.9\nQ 40.4 22.5, 39.4 21.3\nQ 38.4 20.1, 36.5 20.1\nQ 34.7 20.1, 33.7 21.3\nQ 32.7 22.5, 32.7 24.9\nQ 32.7 27.3, 33.7 28.5\nQ 34.7 29.8, 36.5 29.8\n' fill='#000000'/>\n<path class='atom-5' d='M 162.5 18.7\nL 166.5 25.2\nQ 166.9 25.8, 167.5 27.0\nQ 168.2 28.1, 168.2 28.2\nL 168.2 18.7\nL 169.8 18.7\nL 169.8 30.9\nL 168.2 30.9\nL 163.9 23.9\nQ 163.4 23.0, 162.9 22.1\nQ 162.3 21.1, 162.2 20.9\nL 162.2 30.9\nL 160.6 30.9\nL 160.6 18.7\nL 162.5 18.7\n' fill='#000000'/>\n<path class='atom-6' d='M 96.1 13.0\nL 97.8 13.0\nL 97.8 18.2\nL 104.0 18.2\nL 104.0 13.0\nL 105.6 13.0\nL 105.6 25.1\nL 104.0 25.1\nL 104.0 19.5\nL 97.8 19.5\nL 97.8 25.1\nL 96.1 25.1\nL 96.1 13.0\n' fill='#000000'/>\n</svg>\n"
+    }
+  },
+  "stereo": {
+    "relations": [{"between": ["I0", "I1"], "relation": "enantiomers"}],
+    "chiral": {"I0": true, "I1": true},
+    "double_bonds": {},
+    "mirrors": [{"between": ["I0", "I1"], "x": 0.0}]
+  },
+  "exercises": [
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s1",
+      "centre": 0,
+      "away": 6,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s1",
+      "centre": 0,
+      "answer": [1, 2, 4, 6]
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 0,
+      "priorities": [1, 2, 4, 6],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S02",
+      "template": "ORI",
+      "validator": "VAL-ORIENT",
+      "step": "s2",
+      "centre": 0,
+      "away": 6,
+      "tolerance": 25.0
+    },
+    {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s2",
+      "centre": 0,
+      "answer": [1, 2, 4, 6]
+    },
+    {
+      "id": "EX-S01",
+      "template": "LAB",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 0,
+      "priorities": [1, 2, 4, 6],
+      "answer": "S"
+    },
+    {
+      "id": "EX-S07",
+      "template": "MOD",
+      "validator": "VAL-CIP",
+      "step": "s1",
+      "centre": 0,
+      "priorities": [1, 2, 4, 6],
+      "groups": [[1, 7, 8], [2, 3, 9, 10, 11], [4, 5], [6]],
+      "answer": "S"
+    },
+    {
+      "id": "EX-S07",
+      "template": "MOD",
+      "validator": "VAL-CIP",
+      "step": "s2",
+      "centre": 0,
+      "priorities": [1, 2, 4, 6],
+      "groups": [[1, 7, 8], [2, 3, 9, 10, 11], [4, 5], [6]],
+      "answer": "R"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s1",
+      "answer": "superimposable"
+    },
+    {
+      "id": "EX-S05",
+      "template": "SUP",
+      "validator": "VAL-RMSD",
+      "step": "s1",
+      "turn": [0.5, 0.5, 0.5, 0.5],
+      "tolerance": 0.5,
+      "other": "s2",
+      "answer": "impossible",
+      "closest": 1.17
+    },
+    {
+      "id": "EX-S06",
+      "template": "PRD",
+      "validator": "VAL-CHOICE",
+      "step": "s1",
+      "other": "s2",
+      "options": ["identical", "enantiomers", "diastereomers"],
+      "answer": "enantiomers"
+    }
+  ]
+}

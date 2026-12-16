@@ -1,5 +1,5 @@
-"""Command line: `orgoxr validate PATH...`, `orgoxr info FILE`, `orgoxr build FILE` and
-`orgoxr package FILE --frames FRAMES`."""
+"""Command line: `orgoxr validate PATH...`, `orgoxr info FILE`, `orgoxr build FILE`,
+`orgoxr package FILE --frames FRAMES` and `orgoxr variants`, among others."""
 
 from __future__ import annotations
 
@@ -34,7 +34,18 @@ def main(argv: list[str] | None = None) -> int:
     dense = commands.add_parser("density", help="add the electron density (density.json) to a built lesson package")
     dense.add_argument("file")
     dense.add_argument("--package", help="package folder (default: client/public/lessons/<definition file name>)")
+    vary = commands.add_parser("variants", help="write the R/S practice variants' definitions (FR-X05)")
+    vary.add_argument("--count", type=int, default=None, help="how many (default: as committed, 20)")
+    vary.add_argument("--seed", type=int, default=None, help="the shuffle's seed (default: as committed)")
+    vary.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "content" / "reactions"),
+                      help="folder for the definitions (default: content/reactions)")
     args = parser.parse_args(argv)
+    if args.command == "variants":
+        from . import variants
+        paths = variants.write(args.out, args.count or variants.COUNT, args.seed if args.seed is not None else variants.SEED)
+        for path in paths:
+            print(path)
+        return 0
     if args.command == "validate":
         return _validate(args.paths)
     if args.command == "info":
