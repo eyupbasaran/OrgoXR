@@ -6,6 +6,8 @@ forming bond step by step, relaxing everything else, and takes the energy
 maximum; `scan_together` does the same with two forming bonds that join the same
 two molecules (Diels–Alder), shortening both at once. `search` refines a guess
 into a first-order saddle with Sella and exact (finite-difference) Hessians.
+When the saddle it finds has a second imaginary mode, such as a methyl caught
+eclipsed, `refine` moves it along that mode and searches again.
 `check` is the frequency test of correctness gate 2: exactly one imaginary
 frequency, below -100 cm⁻¹, whose mode shortens the forming bonds while it
 stretches the breaking ones, all the forming bonds together.
@@ -34,6 +36,7 @@ SCAN_STEP = 0.1  # Å between the points of a relaxed scan
 SCAN_END = 1.05  # a scan stops at 1.05 × the sum of covalent radii
 MAX_IMAGINARY = -100.0  # cm⁻¹: the reaction mode must be at least this imaginary
 NOISE = 30.0  # cm⁻¹: imaginary values smaller than this count as numerical noise
+NUDGE = 0.2  # Å the fastest atom moves along a second imaginary mode before the search is repeated
 MIN_OVERLAP = 0.5  # between the imaginary mode and the stretch of the reacting bonds
 CM1 = units._hbar * 1e10 / np.sqrt(units._e * units._amu) / units.invcm  # √(eV/Å²/amu) in cm⁻¹
 
@@ -118,6 +121,31 @@ def search(atoms: Atoms, level: xtb.Level, fmax: float = 0.01, steps: int = 300,
 class Frequencies:
     values: np.ndarray  # cm⁻¹, ascending; imaginary ones are negative
     modes: np.ndarray  # (modes, atoms, 3) Cartesian displacements, each of unit norm
+
+    @property
+    def imaginary(self) -> int:
+        """How many frequencies are imaginary beyond the noise level."""
+        return int((self.values < -NOISE).sum())
+
+
+def refine(saddle: engine.Result, freqs: Frequencies, level: xtb.Level, nudge: float = NUDGE,
+           logfile: str | None = None) -> tuple[engine.Result, Frequencies, list[float]]:
+    """A saddle whose second mode is imaginary too: a soft group stuck at its own maximum, such as the
+    methoxide's methyl caught eclipsed in R7a's TS. It is moved along that mode, `nudge` Å for the atom
+    that moves most, one way and then the other, and searched again. Returns the first saddle with one
+    imaginary mode and its frequencies, or the given ones when neither way finds it, and the second
+    frequency of each saddle found on the way (cm⁻¹)."""
+    second = freqs.modes[1]
+    tried = []
+    for sign in (1.0, -1.0):
+        start = Atoms(numbers=saddle.atoms.numbers,
+                      positions=saddle.atoms.positions + sign * nudge * second / np.linalg.norm(second, axis=1).max())
+        found = search(start, level, logfile=logfile)
+        found_freqs = frequencies(found.atoms, engine.hessian(found.atoms, level))
+        tried.append(round(float(found_freqs.values[1]), 1))
+        if found.converged and found_freqs.imaginary == 1:
+            return found, found_freqs, tried
+    return saddle, freqs, tried
 
 
 def frequencies(atoms: Atoms, hessian: np.ndarray) -> Frequencies:

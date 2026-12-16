@@ -1,0 +1,59 @@
+# R7a — epoxide opening under basic conditions: methoxide attacks the less hindered carbon, then methanol
+# protonates the alkoxide.
+# Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the pipeline.
+# O1 is the epoxide oxygen, C2 the quaternary carbon with methyls C4 and C5, C3 the CH2 that methoxide
+# (O6, C7) attacks from behind, opposite O1. The methanol (O8, C9) gives up H10 in step 2; step 2's
+# collinear hint places it on O1 before step 1 starts.
+schema: orgoxr.reaction/0.1.0
+id: r7a-epoxide-base-dimethyloxirane-methoxide
+module: R7a
+title: "Epoxide opening, base: 2,2-dimethyloxirane + methoxide"
+source: "CHEM 206 textbook, epoxide section (to confirm with the instructor, T1.1.3)"
+solvent: methanol
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O:1]1[C:2]([CH3:4])([CH3:5])[CH2:3]1.[CH3:7][O-:6].[CH3:9][O:8][H:10]"
+    name: "2,2-dimethyloxirane + methoxide + methanol"
+  I1:
+    smiles: "[O-:1][C:2]([CH3:4])([CH3:5])[CH2:3][O:6][CH3:7].[CH3:9][O:8][H:10]"
+    name: "1-methoxy-2-methylpropan-2-olate + methanol"
+  I2:
+    smiles: "[H:10][O:1][C:2]([CH3:4])([CH3:5])[CH2:3][O:6][CH3:7].[CH3:9][O-:8]"
+    name: "1-methoxy-2-methylpropan-2-ol + methoxide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    # At GFN2-xTB/ALPB(methanol) the alkoxide is no minimum next to the methanol: the IRC runs on from
+    # the ring opening into the proton transfer, with no barrier. The step ends where the IRC last has
+    # I1's bonds, and s2 starts there. The separated reactants lie 11 kcal/mol below the TS, so the
+    # methoxide comes in from 6.5 Å.
+    kind: irc
+    approach: true
+    departure: false
+    hints:
+      forming: [[6, 3]]
+      breaking: [[3, 1]]
+      collinear: [6, 3, 1]
+    arrows:
+      - { from: { lone_pair: 6 }, to: { atom: 3 } }
+      - { from: { bond: [3, 1] }, to: { atom: 1 } }
+  - id: s2
+    from: I1
+    to: I2
+    # A relaxed scan from where s1 ends, the proton already moving: O1-H10 down to a bonded length.
+    # Released, the end stays the alcohol and methoxide; the step is labelled qualitative.
+    kind: scan
+    hints:
+      forming: [[1, 10]]
+      breaking: [[8, 10]]
+      collinear: [1, 10, 8]
+    arrows:
+      - { from: { lone_pair: 1 }, to: { atom: 10 } }
+      - { from: { bond: [8, 10] }, to: { atom: 8 } }
+
+exercises: [EX-R7-REGIO]

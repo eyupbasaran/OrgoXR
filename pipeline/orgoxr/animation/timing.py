@@ -23,6 +23,7 @@ WARP = 2.0  # the slowest frame lasts up to 1 + WARP = 3 times as long as the fa
 WARP_SIGMA = 8.0  # frames; the warp is Gaussian-smoothed, so the slow-down never starts abruptly
 EASE_SECONDS = 0.4  # the speed ramps over this long where playback starts and where it stops, start value
 SEGMENT_SECONDS = (0.6, 2.5)  # an approach or a departure lasts at least and at most this long
+MAX_LAG = 1.4  # at a join, the path's fastest atom moves at most this many times faster than a segment's lead atom
 
 
 def visual_weights(numbers, spectators: list[int]) -> np.ndarray:
@@ -73,11 +74,14 @@ def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: f
 
 def _paced(segment: np.ndarray, join: np.ndarray, join_seconds: float) -> np.ndarray:
     """Seconds for each step of `segment`, so that its most-moving atom keeps the speed it has over
-    `join`, the path's step next to the segment (`join_seconds` long). The segment lasts between the
-    two SEGMENT_SECONDS, whatever the speed."""
+    `join`, the path's step next to the segment (`join_seconds` long). When another atom moves more
+    than MAX_LAG times faster over that step (R7a: the methoxide's methyl turns as the path starts),
+    the segment speeds up until it does not, so the pace still carries across the join. The segment
+    lasts between the two SEGMENT_SECONDS, whatever the speed."""
     moves = np.linalg.norm(np.diff(segment, axis=0), axis=2)  # (steps, atoms)
     lead = int(np.argmax(moves.sum(axis=0)))
-    speed = np.linalg.norm(join[1, lead] - join[0, lead]) / join_seconds
+    fastest = np.linalg.norm(join[1] - join[0], axis=1).max()
+    speed = max(np.linalg.norm(join[1, lead] - join[0, lead]), fastest / MAX_LAG) / join_seconds
     steps = moves[:, lead] / max(speed, 1e-9)
     shortest, longest = SEGMENT_SECONDS
     return steps * min(max(steps.sum(), shortest), longest) / steps.sum()

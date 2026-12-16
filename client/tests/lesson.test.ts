@@ -106,6 +106,24 @@ describe('lesson package', () => {
     expect(ionization.energy[149]).toBeGreaterThan(15); // uphill: the rate-determining step
   });
 
+  it('decodes the epoxide opening under base: the irc step with its approach, then the proton transfer', () => {
+    const lesson = fixture('r7a-epoxide-base');
+    expect(lesson.steps.map((step) => [step.manifest.kind, step.frames, step.atoms]))
+      .toEqual([['irc', 180, 24], ['scan', 150, 24]]);
+    const [opening, transfer] = lesson.steps;
+    expect(opening.manifest.segments.map((piece) => [piece.kind, piece.start, piece.end])).toEqual([
+      ['approach', 0, 29], ['path', 30, 179]]);
+    expect(opening.manifest.ts_frame).toBe(149);
+    const roles = lesson.steps.map((step) =>
+      step.manifest.bonds.filter((bond) => bond.role !== 'spectator').map((bond) => [bond.atoms, bond.role]));
+    expect(roles).toEqual([
+      [[[0, 2], 'breaking'], [[2, 5], 'forming']], // the ring's C3–O1 opens as methoxide's O6 bonds to C3, the CH2
+      [[[0, 9], 'forming'], [[7, 9], 'breaking']]]); // H10 moves from the methanol's O8 to the alkoxide's O1
+    const size = 24 * 3;
+    expect(Array.from(transfer.positions.subarray(0, size))).toEqual(Array.from(opening.positions.subarray(179 * size)));
+    expect(transfer.energy[0]).toBeCloseTo(opening.energy[179], 4);
+  });
+
   it('refuses another major schema version', () => {
     const manifest = JSON.parse(readFileSync(join(FIXTURE, 'manifest.json'), 'utf8')) as Manifest;
     expect(() => decode({ ...manifest, schema: 'orgoxr.lesson/0.1.0' }, new ArrayBuffer(0))).toThrow(/unsupported/);

@@ -18,7 +18,7 @@ DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
 R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r8-cyanohydrin"]
+LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r8-cyanohydrin"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -230,6 +230,25 @@ def test_sn1_ionizes_along_the_c_br_line_and_holds_the_cation_before_the_water_c
     assert angles > 355  # the cation is flat (360 degrees; 328.5 tetrahedral), as it waits for the water
     energy = np.concatenate([stored.arrays[step["id"]]["energy"] for step in steps])
     assert energy.argmax() < 3 * 150 // 2  # the climb is the ionization (the rate-determining step); no spike later
+
+
+def test_epoxide_opens_at_its_ch2_and_step_1_ends_where_the_irc_still_has_the_alkoxide():
+    stored = package.read(FIXTURES / "r7a-epoxide-base")
+    first, second = stored.manifest["steps"]
+    assert [first["kind"], second["kind"]] == ["irc", "scan"]
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+
+    def length(frame, a, b):
+        return float(np.linalg.norm(frame[row[a]] - frame[row[b]]))
+
+    alkoxide = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert length(alkoxide, 6, 3) < 1.5 < 2.3 < length(alkoxide, 6, 2)  # methoxide on the CH2, not the quaternary C2
+    assert length(alkoxide, 3, 1) > 2.2 and length(alkoxide, 1, 2) < 1.5  # the ring opened at C3; O1 stays on C2
+    # The IRC ran on: the proton is moving to the alkoxide, still on the methanol where step 1 ends.
+    assert length(alkoxide, 8, 10) < length(alkoxide, 1, 10) < 1.5
+    end = stored.arrays["s2"]["positions"][-1].astype(float)
+    assert length(end, 1, 10) < 1.1 < length(end, 8, 10)
+    assert int(np.argmax(stored.arrays["s1"]["energy"])) == first["ts_frame"]
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():

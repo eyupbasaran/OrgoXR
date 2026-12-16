@@ -212,6 +212,19 @@ def test_segments_keep_the_lead_atoms_pace_across_the_joins():
     assert speed[29, 1] == pytest.approx(speed[30, 1], rel=0.05)  # atom 1 out of it
 
 
+def test_a_segment_keeps_up_with_a_faster_atom_where_it_joins_the_path():
+    # the lead atom moves 0.5 Å a step in the segment and 0.04 Å over the path's join step (0.05 s long);
+    # another atom, a methyl hydrogen turning, moves 0.08 Å over that step: twice the lead's speed
+    segment = np.zeros((4, 2, 3))
+    segment[:, 0, 0] = [1.5, 1.0, 0.5, 0.0]
+    join = np.zeros((2, 2, 3))
+    join[1, 0, 0], join[1, 1, 1] = 0.04, 0.08
+    steps = timing._paced(segment, join, 0.05)
+    assert 0.08 / 0.05 / (0.5 / steps[-1]) == pytest.approx(timing.MAX_LAG)  # the lead speeds up to within MAX_LAG
+    join[1, 1, 1] = 0.05  # 1.25 times the lead: within MAX_LAG, so the lead keeps its own pace
+    assert np.allclose(timing._paced(segment, join, 0.05), 0.5 / (0.04 / 0.05))
+
+
 FIXTURES = SN2.parents[2] / "client" / "tests" / "fixtures"
 
 
