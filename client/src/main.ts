@@ -255,6 +255,9 @@ async function main(): Promise<void> {
     if (arrowing) exercises.drop(aim(event));
     arrowing = false;
   });
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (arrowing) exercises.aim(aim(event)); // the arrow snaps to the site under the mouse
+  });
   const turner = new MouseTurner(renderer.domElement, camera, spin, (held) => lift(held ? HELD : 0)); // turns the molecule during an exercise
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, -0.085, 0);
@@ -366,7 +369,7 @@ async function main(): Promise<void> {
     down = null;
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
-    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), movable: () => movable, lift }, onPanel);
+    pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray), movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
     lesson, views, molecule, spin, holder, labels, panel, timeline: still ? null : timeline, scale: SCALE,
     camera: () => (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera),

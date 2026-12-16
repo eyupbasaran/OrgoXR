@@ -27,6 +27,7 @@ export interface Targets {
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
   pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
   drop?: (raycaster: Raycaster) => void; // the release of a press pick took (an arrow ends where it is let go)
+  aim?: (raycaster: Raycaster) => void; // each frame while that press is held
   movable?: () => Object3D[]; // the panels that can be carried
   lift?: (level: number) => void; // brighten the molecule: HOVER while a ray could grab it, HELD while it is held
 }
@@ -121,7 +122,13 @@ export class Pointers {
       }
     }
     this.lift(level);
-    for (const hand of this.hands) if (hand.carry) this.carry(hand.controller, hand.carry);
+    for (const hand of this.hands) {
+      if (hand.carry) this.carry(hand.controller, hand.carry);
+      if (hand.press === 'pick' && this.targets.aim) {
+        raycaster.setFromXRController(hand.controller);
+        this.targets.aim(raycaster);
+      }
+    }
     const [one, two] = this.hands; // no array made each frame
     if (one.grab && two.grab) this.scale(one.controller, two.controller);
     else if (one.grab || two.grab) {
