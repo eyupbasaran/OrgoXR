@@ -42,6 +42,7 @@ class Intermediate:
     mol: Chem.Mol
     expected_cip: dict[int, str]
     dihedrals: tuple[tuple[int, int, int, int, float], ...] = ()  # the conformation: (a, b, c, d, degrees)
+    held: tuple[tuple[int, int, float], ...] = ()  # a summary step's structure that is no minimum: (a, b, Å) kept
 
     def dihedral(self, atoms: tuple[int, ...]) -> float | None:
         """The value this conformer declares for the dihedral a–b–c–d (or d–c–b–a), if any."""
@@ -66,6 +67,13 @@ class Step:
     departure: bool
     attack_angle: tuple = ()  # (nucleophile, centre, reference, degrees), or empty
     dihedral: tuple[int, ...] = ()  # (a, b, c, d) a conformation step turns, or empty
+
+    @property
+    def complete(self) -> bool:
+        """Whether the step's two intermediates hold every atom that takes part, so that its arrows can be derived
+        and checked: any irc or scan step, and a summary step that lists its bonds. One that lists none is a
+        sketch, with reagents left out."""
+        return self.kind in ("irc", "scan") or (self.kind == "summary" and bool(self.forming or self.breaking))
 
 
 @dataclass(frozen=True)
@@ -116,7 +124,8 @@ def _build(raw: dict) -> ReactionDefinition:
             raise DefinitionError(f"intermediate {key}: {exc}") from None
         cip = {int(k): v for k, v in (item.get("cip") or {}).items()}
         dihedrals = tuple((*map(int, value[:4]), float(value[4])) for value in item.get("dihedrals") or ())
-        intermediates[key] = Intermediate(key, item["name"], item["smiles"], mol, cip, dihedrals)
+        held = tuple((int(a), int(b), float(length)) for a, b, length in item.get("held") or ())
+        intermediates[key] = Intermediate(key, item["name"], item["smiles"], mol, cip, dihedrals, held)
     steps = []
     for item in raw["steps"]:
         hints = item.get("hints") or {}
@@ -140,7 +149,7 @@ def _with_derived_arrows(defn: ReactionDefinition) -> ReactionDefinition:
     way round), the definition must write one; `check` says so."""
     steps = []
     for step in defn.steps:
-        if (step.arrows or step.kind not in ("irc", "scan") or step.dihedral
+        if (step.arrows or not step.complete or step.dihedral
                 or not {step.source, step.target} <= defn.intermediates.keys()):
             steps.append(step)
             continue
@@ -199,6 +208,11 @@ def check(defn: ReactionDefinition) -> list[str]:
         if (charge := structures.formal_charge(inter.mol)) != defn.charge:
             problems.append(f"{key}: total formal charge is {charge:+d}, but the definition says {defn.charge:+d}")
         problems.extend(f"{key}: {p}" for p in _check_dihedrals(inter.dihedrals, structures.bonds(inter.mol)))
+        if inter.held:
+            if stray := sorted({n for a, b, _ in inter.held for n in (a, b)} - set(structures.atom_maps(inter.mol))):
+                problems.append(f"{key}: held distances use unknown atoms {stray}")
+            if not any(step.kind == "summary" and step.target == key for step in defn.steps):
+                problems.append(f"{key}: held distances are for a structure that a summary step reaches")
         labels = structures.cip_labels(inter.mol)
         for number, expected in sorted(inter.expected_cip.items()):
             if labels.get(number) != expected:
@@ -235,7 +249,8 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
     problems = []
     if step.kind == "static" and step.source != step.target:
         problems.append(f"{where}: a static step shows one stereoisomer, so it goes from {step.source} to itself")
-    if step.kind != "summary":
+    sketch = step.kind == "summary" and not step.complete
+    if not sketch:
         if (after - before) != step.forming:
             problems.append(f"{where}: bonds formed are {_fmt(after - before)}, but hints.forming lists {_fmt(step.forming)}")
         if (before - after) != step.breaking:
@@ -252,7 +267,7 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
                         ("attack_angle", step.attack_angle[:3]), ("dihedral", step.dihedral)):
         if unknown := [n for n in atoms if n not in known]:
             problems.append(f"{where}: hints.{name} uses unknown atoms {unknown}")
-    if not step.arrows and step.kind in ("irc", "scan") and not step.dihedral and before != after and not problems:
+    if not step.arrows and step.complete and not step.dihedral and before != after and not problems:
         found, _ = _derived(defn, step)
         problems.append(f"{where}: writes no arrows, and the intermediates allow "
                         + (f"{len(found)} sets of them (a cyclic step runs either way round): write one" if found
@@ -260,7 +275,7 @@ def _check_step(defn: ReactionDefinition, step: Step) -> list[str]:
     sites = [f"{where}, arrow {index}: {p}" for index, arrow in enumerate(step.arrows, 1)
              for p in _check_arrow(arrow, known, before, after)]
     problems.extend(sites)
-    if step.arrows and not sites and step.kind != "summary" and not problems:
+    if step.arrows and not sites and not sketch and not problems:
         problems.extend(f"{where}, arrows: {p}" for p in _bookkeeping(defn, step))
     return problems
 
@@ -293,8 +308,8 @@ def _check_turn(defn: ReactionDefinition, step: Step, before: set[Pair], after: 
 
 
 def _bookkeeping(defn: ReactionDefinition, step: Step) -> list[str]:
-    """Gate 5: the arrows, applied to the step's first intermediate, give its second. A summary step's
-    arrows only sketch what happens, with reagents the intermediates leave out, so it is not checked."""
+    """Gate 5: the arrows, applied to the step's first intermediate, give its second. A summary step that
+    lists no bonds only sketches what happens, with reagents the intermediates leave out: not checked."""
     before, after = (numbered(defn, key) for key in (step.source, step.target))
     expected = structures.bond_orders(after)
     orders, pairs, problems = arrows.push(structures.bond_orders(before), structures.lone_pairs(before), step.arrows,

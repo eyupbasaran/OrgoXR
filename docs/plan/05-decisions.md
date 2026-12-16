@@ -355,7 +355,7 @@ Hydrogens that move (proton transfers, hydride shifts) must carry their own atom
 - **Lean.** Eight modules as listed in the [reaction catalog](06-reaction-catalog.md):
   - Substrates are chosen to stay small (≤ ~26 atoms).
   - Arrow and stereo conventions follow the CHEM 206/207 textbook.
-  - Steps that are not computed (e.g., hydroboration's oxidation) appear as *summary* steps: arrows and structures, no path, clearly labeled.
+  - Steps that are not computed (e.g., hydroboration's oxidation) appear as *summary* steps: arrows and structures, no path, clearly labeled. Built (16 Dec): the motion between the structures is interpolated, and a summary step has no energies in the package. Bromine addition is made of two.
   - Proton transfers to and from solvent are scans with explicit water if S03 shows that works; otherwise they are summary steps.
 - **Decided with** the CHEM 206/207 instructor (S12).
 

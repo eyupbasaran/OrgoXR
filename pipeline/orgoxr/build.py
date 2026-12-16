@@ -20,6 +20,10 @@ script worked out for SN2, now in one run:
    the package against the schema. Only a lesson that passes all of them goes to the lessons
    folder; otherwise it stays in the work folder.
 
+A step of kind `summary` has no computed path: only its two structures are relaxed, and the motion
+between them is interpolated, with Lewis bond orders and formal charges and no energies; the lesson
+says so (`summary_step`, `paths.schematic`).
+
 A step of kind `scan` has no TS: a relaxed scan along one reacting bond stands for its path, and
 the lesson labels it qualitative (`scan_step`). In a lesson of several steps each step starts on
 the last frame of the one before, so they join without a jump. An irc step after another starts
@@ -48,13 +52,13 @@ from pathlib import Path
 import numpy as np
 from ase import Atoms
 from ase.calculators.calculator import CalculationFailed
-from ase.data import atomic_masses, atomic_numbers
+from ase.data import atomic_masses, atomic_numbers, covalent_radii
 
 from . import definitions, gates, lesson, package, stereo, structures, xtb
 from .analysis import bonds
 from .animation import align, smooth, timing
 from .animation import segments as encounter
-from .paths import complexes, conformers, engine, irc, ts
+from .paths import complexes, conformers, engine, irc, schematic, ts
 from .paths import segments as scans
 
 EV_KCAL = 23.060548
@@ -158,8 +162,9 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
     if problems := definitions.check(defn):
         raise BuildError(f"{path}: " + "; ".join(problems))
     for index, step in enumerate(defn.steps):
-        if step.kind == "summary":
-            raise BuildError(f"step {step.id} is a summary step: only irc, scan and static steps can be built so far")
+        if step.kind == "summary" and not step.complete:
+            raise BuildError(f"step {step.id} is a summary step that lists no bonds: a sketch with reagents left out "
+                             "cannot be built, since a lesson has one atom list")
         if step.kind == "irc" and index and step.approach:
             raise BuildError(f"step {step.id}: an irc step after another step starts where that one ends: "
                              "it has no approach")
@@ -190,6 +195,10 @@ def build(path: str | Path, out: str | Path, work: str | Path | None = None) -> 
         if step.kind == "scan":
             with _timed(section["seconds"], "scan"):
                 frames[step.id] = scan_step(setup, previous, work, section)
+            mode, window, segments = None, None, {}
+        elif step.kind == "summary":
+            with _timed(section["seconds"], "summary"):
+                frames[step.id] = summary_step(setup, previous, section)
             mode, window, segments = None, None, {}
         else:
             with _timed(section["seconds"], "path"):
@@ -696,6 +705,109 @@ def scan_step(setup: Setup, previous: np.ndarray | None, work: Path, report: dic
                              interpolated=np.zeros(len(positions), dtype=bool))
 
 
+def summary_step(setup: Setup, previous: np.ndarray | None, report: dict) -> lesson.StepFrames:
+    """A step of kind `summary`: structures and arrows, with no computed path (FR-P04, `paths.schematic`).
+
+    It starts from its molecules as the hints place them, minimized, or on the last frame of the step
+    before. It goes to its second intermediate: the structure with the definition's `held` distances kept,
+    everything else relaxed; or, when that intermediate is one molecule and names no held distances,
+    the embedded conformer closest to its dihedrals, minimized. Geodesic interpolation joins the two, 150
+    frames by visual arc length, superposed on the carbon skeleton. With `approach`, a single atom that
+    the collinear hint brings in (the bromide) first swings round to GAP beyond bonding distance on the
+    hint's line. Every frame is marked interpolated; there are no energies."""
+    step, numbers, masses, level = setup.step, setup.numbers, setup.masses, setup.level
+    target = setup.defn.intermediates[step.target]
+    if previous is None:
+        try:
+            placed = complexes.build(setup.defn, step.source, step)
+        except ValueError as exc:
+            raise BuildError(f"step {step.id}: {exc}") from exc
+        relaxed = engine.minimize(placed, level)
+        found = setup.matches(xtb.SinglePoints(numbers, level), relaxed.atoms.positions)
+        report["placed"] = {"converged": relaxed.converged, "steps": relaxed.steps, "matches": found}
+        if found != [step.source]:
+            raise BuildError(f"step {step.id}: the placed molecules relax to {found or 'neither intermediate'}, not to "
+                             f"{step.source}")
+        start = relaxed.atoms.positions
+        reacting = {k for pair in setup.forming + setup.breaking for k in pair}
+        middle = [k for k in sorted(reacting) if numbers[k] == 6] or setup.centre  # the carbons that react sit at the origin
+        start = start - start[middle].mean(axis=0)
+    else:
+        start = np.asarray(previous, dtype=float)
+
+    swung = start[None]
+    if step.approach:
+        swung = _swung(setup, start, report)
+    begin = swung[-1]
+    if target.held:
+        held = {tuple(setup.row[n] for n in (a, b)): length for a, b, length in target.held}
+        try:
+            reached = schematic.settle(Atoms(numbers=numbers, positions=begin), held, level)
+        except ValueError as exc:
+            raise BuildError(f"step {step.id}, {step.target}: {exc}") from exc
+        how = "held at " + ", ".join(f"{a}-{b} {length} A" for a, b, length in target.held)
+    elif len(structures.fragments(setup.topology[step.target])) == 1:
+        try:
+            reached = conformers.build(setup.topology[step.target], _named(setup, step.target), level)
+        except ValueError as exc:
+            raise BuildError(f"step {step.id}, {step.target}: {exc}") from exc
+        how = "a minimum"
+    else:
+        raise BuildError(f"step {step.id}: {step.target} is several molecules: name the distances to hold (`held`)")
+    report["target"] = {"structure": how, "converged": reached.converged, "steps": reached.steps}
+    setup.arrived = gates.Check(f"{step.target} is relaxed, {how}", reached.converged,
+                                "converged" if reached.converged else "did not converge")
+
+    carbons = [k for k, number in enumerate(numbers) if number == 6]
+    frame = carbons if len(carbons) > 2 else list(range(len(numbers)))  # what the motion is superposed on
+    end = reached.atoms.positions
+    for _ in range(2):  # equivalent hydrogens first take the nearest places, then the fit to the skeleton is final
+        end = align.held(np.array([begin, end]), masses, frame)[1]
+        end = align.relabel(np.array([begin, end]), setup.groups, 0)[0][1]
+    dense = align.held(scans.bridge(numbers, begin, end), masses, frame)
+    lengths = timing.visual_arc_length(dense, setup.weights)
+    made = smooth.resample(dense, lengths, np.linspace(0.0, lengths[-1], smooth.FRAMES))
+    made[0] = begin
+    positions = np.concatenate([swung[:-1], made]).astype(np.float32)
+
+    ends = [structures.bond_orders(setup.topology[key]) for key in (step.source, step.target)]
+    orders = {tuple(sorted(setup.row[n] for n in pair)): tuple(int(end.get(pair, 0)) for end in ends)
+              for pair in ends[0].keys() | ends[1].keys()}
+    formal = [structures.formal_charges(setup.topology[key]) for key in (step.source, step.target)]
+    path_orders, path_charges = schematic.blend(made, orders, tuple(np.array([f[n] for n in setup.maps], float) for f in formal))
+    before = len(swung) - 1
+    count = len(positions)
+    report["frames"] = {"frames": count, "approach": before, "bridge_images": len(dense)}
+    return lesson.StepFrames(
+        maps=np.array(setup.maps), positions=positions, energies=None,
+        bond_orders=np.concatenate([np.repeat(path_orders[:1], before, axis=0), path_orders]).astype(np.float32),
+        charges=np.concatenate([np.repeat(path_charges[:1], before, axis=0), path_charges]).astype(np.float32),
+        s=np.linspace(0.0, 1.0, count), ts_frame=None, interpolated=np.ones(count, dtype=bool),
+        segments=np.array([lesson.KINDS.index("approach")] * before + [lesson.KINDS.index("path")] * (count - before)))
+
+
+def _swung(setup: Setup, start: np.ndarray, report: dict) -> np.ndarray:
+    """The approach of a summary step: the collinear hint's single atom taken round the molecule, from where it
+    is to the far side of the centre, GAP beyond bonding distance."""
+    step = setup.step
+    if len(step.collinear) != 3:
+        raise BuildError(f"step {step.id}: a summary step's approach needs a collinear hint")
+    ion, centre, opposite = (setup.row[n] for n in step.collinear)
+    if any(ion in pair for pair in setup.graphs[step.source]):
+        raise BuildError(f"step {step.id}: a summary step's approach brings in a single atom, and "
+                         f"{step.collinear[0]} is part of a molecule")
+    line = start[centre] - start[opposite]
+    distance = covalent_radii[setup.numbers[ion]] + covalent_radii[setup.numbers[centre]] + complexes.GAP
+    goal = start[centre] + distance * line / np.linalg.norm(line)
+    try:
+        frames = schematic.swing(start, ion, goal, start[setup.centre].mean(axis=0))
+    except ValueError as exc:
+        raise BuildError(f"step {step.id}: {exc}") from exc
+    report["approach"] = {"atom": step.collinear[0], "frames": len(frames),
+                          "far_A": round(float(np.linalg.norm(goal - start[centre])), 3)}
+    return frames
+
+
 def conformation_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | None = None) -> IrcPath:
     """Pipeline stages 3–5 for a step that turns a dihedral, in a lesson about conformations: no bond
     forms or breaks.
@@ -831,6 +943,9 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
     arrow_problems = [p for p in definitions.check(setup.defn) if p.startswith(f"step {step.id}, arrow")]
     if step.kind == "static":
         saddle = gates.Check("gate 2, transition state: none for a static molecule", True, "one stereoisomer, minimized")
+    elif step.kind == "summary":
+        saddle = gates.Check("gate 2, transition state: none in a summary step", True,
+                             "no path was computed: structures and arrows only, and the lesson says so")
     elif mode is None:
         saddle = gates.Check("gate 2, transition state: none in a scan step", True,
                              "a relaxed scan stands for the path, and the lesson labels the step qualitative")
@@ -848,11 +963,13 @@ def step_checks(setup: Setup, frames: lesson.StepFrames, entry: dict, arrays: di
         gates.contact(numbers, positions, setup.graphs[step.source] | setup.graphs[step.target]),
         gates.steps(positions),
         gates.arrows(arrow_problems),
-        gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays["energy"],
+        gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in entry["arrows"]], arrays.get("energy"),
                       entry["ts_frame"]),
     ]
     if setup.arrived is not None:  # a conformation step: its IRC joins its two conformers; an isomer: a minimum
         checks.append(setup.arrived)
+    if step.kind == "summary" and step.approach:
+        checks.append(gates.pace(positions, t, frames.segments))
     if (off := setup.off_line) is not None:  # a scan along the line of a forming bond: no homing, as in an approach
         checks.append(gates.Check("no homing: the scanned molecule stays on its line", off <= MAX_OFF_LINE,
                                   f"largest step off the line {off:.4f} A"))
@@ -904,8 +1021,9 @@ def _save(file: Path, setup: Setup, positions, energies, orders, charges, s, ts_
 def _save_frames(file: Path, setup: Setup, frames: lesson.StepFrames) -> None:
     """A step's frames in the layout `lesson.StepFrames.load` reads, so `orgoxr package` can rewrite the lesson."""
     extra = {"segments": frames.segments} if frames.segments is not None else {}
-    np.savez_compressed(file, numbers=setup.numbers, maps=frames.maps, positions=frames.positions,
-                        energies_eV=frames.energies, bond_orders=frames.bond_orders, charges=frames.charges, s=frames.s,
+    if frames.energies is not None:
+        extra["energies_eV"] = frames.energies
+    np.savez_compressed(file, numbers=setup.numbers, maps=frames.maps, positions=frames.positions, bond_orders=frames.bond_orders, charges=frames.charges, s=frames.s,
                         ts_frame=frames.ts_frame, interpolated=frames.interpolated, **extra)
 
 

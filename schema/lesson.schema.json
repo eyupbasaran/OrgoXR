@@ -79,16 +79,16 @@
     },
     "frames": {
       "type": "object",
-      "required": ["count", "positions", "energy", "s", "t", "bond_orders", "charges"],
+      "required": ["count", "positions", "s", "t", "bond_orders", "charges"],
       "additionalProperties": false,
       "properties": {
         "count": { "type": "integer", "minimum": 1, "description": "At least 2, except for a static step, which has 1" },
         "positions": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count, atoms, 3], Å" },
-        "energy": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count], kcal/mol relative to the first frame of the first step" },
-        "s": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count], reaction coordinate for the energy plot; for irc steps the mass-weighted path length in Å·√amu, 0 at the TS" },
+        "energy": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count], kcal/mol relative to the first frame of the lesson that has an energy. Every step has it but a summary step, for which no energy is computed" },
+        "s": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count], reaction coordinate for the energy plot; for irc steps the mass-weighted path length in Å·√amu, 0 at the TS; for a summary step, which has none, the share of its frames gone by, 0 to 1" },
         "t": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f32" } }, "description": "[count], playback time at 1× speed in seconds, 0 at the first frame and increasing (the time map)" },
-        "bond_orders": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f16" } }, "description": "[count, bonds], Wiberg bond order of each of the step's bonds" },
-        "charges": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f16" } }, "description": "[count, atoms], partial charges in e" },
+        "bond_orders": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f16" } }, "description": "[count, bonds], Wiberg bond order of each of the step's bonds; in a summary step the Lewis order, blended from the first structure's to the second's" },
+        "charges": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f16" } }, "description": "[count, atoms], partial charges in e; in a summary step the formal charges, blended likewise" },
         "ao": { "$ref": "#/$defs/bufferView", "properties": { "dtype": { "const": "f16" } }, "description": "[representations, count, atoms, 4], baked ambient occlusion as SH coefficients" }
       }
     },
@@ -151,7 +151,7 @@
         "id": { "type": "string", "pattern": "^s[0-9]+$" },
         "from": { "type": "string", "pattern": "^I[0-9]+$" },
         "to": { "type": "string", "pattern": "^I[0-9]+$" },
-        "kind": { "enum": ["irc", "scan", "summary", "static"], "description": "static: one stereoisomer of a stereochemistry lesson, one frame, held; the client shows every static step at once" },
+        "kind": { "enum": ["irc", "scan", "summary", "static"], "description": "summary: structures and arrows only; no path was computed, the motion between the structures is interpolated and there is no energy; the client says so. static: one stereoisomer of a stereochemistry lesson, one frame, held; the client shows every static step at once" },
         "qualitative": { "type": "boolean", "description": "true when the path is a scan or a summary rather than an IRC; the client badges it" },
         "ts_frame": { "type": ["integer", "null"], "minimum": 0, "description": "Frame of the transition state, or null for a step without one" },
         "frames": { "$ref": "#/$defs/frames" },
@@ -179,7 +179,10 @@
           }
         },
         "density": { "type": "object" }
-      }
+      },
+      "if": { "properties": { "kind": { "const": "summary" } } },
+      "then": { "properties": { "frames": { "not": { "required": ["energy"] } }, "ts_frame": { "type": "null" } } },
+      "else": { "properties": { "frames": { "required": ["energy"] } } }
     },
     "stereo": {
       "type": "object",

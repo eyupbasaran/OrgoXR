@@ -127,7 +127,7 @@ Each entry of `steps[]` contains:
 
 | Field | Content |
 |---|---|
-| `id`, `from`, `to`, `kind` | Step id, its two intermediates, and `irc` \| `scan` \| `summary` \| `static`. A static step is one stereoisomer of a stereochemistry lesson, from its intermediate to itself, one frame; the client shows every static step at once |
+| `id`, `from`, `to`, `kind` | Step id, its two intermediates, and `irc` \| `scan` \| `summary` \| `static`. A summary step shows structures and arrows only: no path was computed, every frame is interpolated, `ts_frame` is null and there is no `energy` array. A static step is one stereoisomer of a stereochemistry lesson, from its intermediate to itself, one frame; the client shows every static step at once |
 | `qualitative` | True for scans and summaries; the client badges them |
 | `ts_frame` | Frame of the transition state, or null |
 | `frames` | The frame `count`, and a buffer view (offset, dtype, shape) for each array of the binary layout below |
@@ -146,11 +146,11 @@ The arrays are little-endian and frame-major, one after another for each step. E
 | Array | Type and shape | Unit | SN2 |
 |---|---|---|---|
 | `positions` | f32 [frames, atoms, 3] | Å, with the reactive centre at the origin | 28.8 KB |
-| `energy` | f32 [frames] | kcal/mol | 0.6 KB |
-| `s` | f32 [frames] | Å·√amu for IRC steps, 0 at the TS | 0.6 KB |
+| `energy` | f32 [frames] | kcal/mol; absent in a summary step | 0.6 KB |
+| `s` | f32 [frames] | Å·√amu for IRC steps, 0 at the TS; in a summary step the share of its frames gone by, 0 to 1 | 0.6 KB |
 | `t` | f32 [frames] | seconds at 1× speed, 0 at the first frame: the time map, slower where bonds change and eased at both ends | 0.6 KB |
-| `bond_orders` | f16 [frames, bonds] | Wiberg | 4.5 KB |
-| `charges` | f16 [frames, atoms] | e | 4.8 KB |
+| `bond_orders` | f16 [frames, bonds] | Wiberg; in a summary step the Lewis orders, blended | 4.5 KB |
+| `charges` | f16 [frames, atoms] | e; in a summary step the formal charges, blended | 4.8 KB |
 | `ao` (later) | f16 [representations, frames, atoms, 4] | SH coefficients | — |
 
 The SN2 package (150 frames, 16 atoms, 15 bonds) is 40 KB of binary and a 4 KB manifest. With approach and departure segments and baked AO, a step of 210 frames × 30 atoms comes to about 200 KB, so a whole lesson without density stays around 1–2 MB. Density adds a few MB for SN2 and Diels–Alder.

@@ -151,7 +151,7 @@ def _arrows(paths: list[str]) -> int:
     for path in paths:
         raw = definitions._build(definitions.yaml.safe_load(Path(path).read_text(encoding="utf-8")))
         for step in raw.steps:
-            if step.kind not in ("irc", "scan") or step.dihedral:
+            if not step.complete or step.dihedral:
                 continue
             found, orders = definitions._derived(raw, step)
             after = structures.bond_orders(definitions.numbered(raw, step.target))

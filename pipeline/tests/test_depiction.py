@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 from rdkit import Chem
 
@@ -64,3 +65,20 @@ def test_every_step_shares_one_layout_when_a_label_moves_a_drawing():
     for svg in drawing.base_svg.values():
         assert f"width='{width}px'" in svg and f"viewBox='0 0 {width} {height}'" in svg
     assert all(0 <= point[0] <= drawing.size[0] and 0 <= point[1] <= drawing.size[1] for point in drawing.coords if point)
+
+
+def test_a_bridged_addition_has_the_bromonium_beside_an_upright_double_bond():
+    defn = definitions.load(SN2.with_name("r4-br2-addition.yaml"))
+    drawing = depiction.depict(defn)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    c1, c2, bridge, bromide = (np.array(drawing.coords[row[n]]) for n in (1, 2, 6, 7))
+    assert abs(c1[0] - c2[0]) < 0.5
+    ring = [drawing.coords[row[n]][0] for n in (3, 4, 5)]
+    assert max(ring) < c1[0] < bridge[0] < bromide[0]
+    # each bromine where both its bonds can be drawn: neither much longer than a ring bond
+    bond = np.linalg.norm(c1 - c2)
+    for a, b in ((c1, bridge), (c2, bridge), (bridge, bromide), (c1, bromide)):
+        assert 0.9 * bond < np.linalg.norm(a - b) < 1.4 * bond
+    # trans: the two C-H bonds point to opposite faces in the product, to one face in the bromonium ion
+    styles = {key: [hint["style"] for hint in hints] for key, hints in drawing.stereo.items()}
+    assert styles["I0"] == [] and len(set(styles["I1"])) == 1 and len(set(styles["I2"])) == 2

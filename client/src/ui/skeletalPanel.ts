@@ -17,7 +17,7 @@ import { sampleSeries } from '../lesson/timeline';
 import { arrowTiming, grownAt, trailAt } from '../render/arrows';
 import { ARROW, INK } from '../render/palette';
 import {
-  SIDE, arrowPath, bezier, bondEnds, bondStyle, centreOf, coordsOf, neighboursOf, sideOf, switchFrame, type P,
+  SIDE, arrowPath, bezier, bondEnds, bondStyle, centreOf, coordsOf, neighboursOf, plainBonds, sideOf, switchFrame, type P,
 } from './skeletal';
 
 const PX = 640; // canvas pixels across the panel
@@ -91,7 +91,7 @@ export class SkeletalPanel {
     for (const step of this.lesson.steps) {
       const image = await svgImage(depiction.base_svg[step.manifest.id]);
       this.textures.push([step.manifest.from, step.manifest.to].map((id) => {
-        const texture = new CanvasTexture(this.draw(image, id));
+        const texture = new CanvasTexture(this.draw(image, id, step));
         texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 4;
         renderer.initTexture(texture);
@@ -266,7 +266,7 @@ export class SkeletalPanel {
   }
 
   /** The panel's texture for intermediate `id`: background, base SVG, wedges and charges. */
-  private draw(image: HTMLImageElement, id: string): HTMLCanvasElement {
+  private draw(image: HTMLImageElement, id: string, step: Step): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = PX;
     canvas.height = Math.round((PX * this.height) / this.width);
@@ -281,6 +281,16 @@ export class SkeletalPanel {
     c.drawImage(image, pad, pad, this.size[0] * unitPx, this.size[1] * unitPx);
     const at = ([x, y]: P): P => [pad + x * unitPx, pad + y * unitPx];
     const { manifest, elements } = this.lesson;
+    c.strokeStyle = INK;
+    c.lineWidth = LINE * unitPx;
+    for (const [i, j] of plainBonds(manifest.depiction_2d!, step.manifest, id)) {
+      const ends = bondEnds(this.coords, elements, i, j)?.map(at);
+      if (!ends) continue;
+      c.beginPath();
+      c.moveTo(...(ends[0] as P));
+      c.lineTo(...(ends[1] as P));
+      c.stroke();
+    }
     for (const { atoms: [i, j], style } of manifest.depiction_2d!.stereo[id] ?? []) {
       const ends = bondEnds(this.coords, elements, i, j);
       if (!ends) continue;

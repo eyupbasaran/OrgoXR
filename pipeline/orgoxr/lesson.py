@@ -38,9 +38,9 @@ class StepFrames:
 
     maps: np.ndarray  # (atoms,) map number of each row
     positions: np.ndarray  # (frames, atoms, 3), Å
-    energies: np.ndarray  # (frames,), eV
-    bond_orders: np.ndarray  # (frames, atoms, atoms), Wiberg
-    charges: np.ndarray  # (frames, atoms), e
+    energies: np.ndarray | None  # (frames,), eV; None in a summary step, whose motion is drawn and not computed
+    bond_orders: np.ndarray  # (frames, atoms, atoms), Wiberg; in a summary step Lewis orders, blended
+    charges: np.ndarray  # (frames, atoms), e; in a summary step formal charges, blended
     s: np.ndarray  # (frames,), reaction coordinate
     ts_frame: int | None
     interpolated: np.ndarray  # (frames,), True where geodesic rather than computed
@@ -50,7 +50,8 @@ class StepFrames:
     def load(cls, path: str | Path) -> StepFrames:
         """Frames as the B1.1, B2.1 and stage 7 scripts write them (frames.npz)."""
         data = np.load(Path(path).expanduser())
-        return cls(maps=data["maps"], positions=data["positions"], energies=data["energies_eV"],
+        return cls(maps=data["maps"], positions=data["positions"],
+                   energies=data["energies_eV"] if "energies_eV" in data.files else None,
                    bond_orders=data["bond_orders"], charges=data["charges"], s=data["s"],
                    ts_frame=int(data["ts_frame"]), interpolated=data["interpolated"],
                    segments=data["segments"] if "segments" in data.files else None)
@@ -75,11 +76,14 @@ def assemble(path: str | Path, frames: dict[str, StepFrames]) -> Lesson:
     order = definitions.atom_order(defn)
     maps = [number for number, _ in order]
     numbered = {key: definitions.numbered(defn, key) for key in defn.intermediates}
-    reference = float(frames[defn.steps[0].id].energies[0])  # energies are relative to the lesson's first frame
+    # energies are relative to the first frame of the lesson that has one (a summary step has none)
+    reference = next((float(frames[step.id].energies[0]) for step in defn.steps if frames[step.id].energies is not None), 0.0)
     numbers = [Chem.GetPeriodicTable().GetAtomicNumber(element) for _, element in order]
     steps, arrays = [], {}
     for step in defn.steps:
-        entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference, numbers)
+        # a summary step after another keeps its view: the client shows the whole lesson from the first step's
+        seen = steps[-1]["view"]["quaternion"] if steps and step.kind == "summary" else None
+        entry, arrays[step.id] = _step(step, frames[step.id], maps, numbered, reference, numbers, seen)
         steps.append(entry)
     drawing = depiction.depict(defn)
     still = {"stereo": _stereo(defn, frames, maps)} if all(step.kind == "static" for step in defn.steps) else {}
@@ -148,7 +152,7 @@ def _intermediate(inter: definitions.Intermediate, mol, maps: list[int]) -> dict
 
 
 def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered: dict, reference: float,
-          numbers: list[int]) -> tuple[dict, dict]:
+          numbers: list[int], seen: list[float] | None = None) -> tuple[dict, dict]:
     _check(step, frames, maps)
     count, atoms = frames.positions.shape[:2]
     row = {number: i for i, number in enumerate(maps)}
@@ -184,8 +188,15 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     if joined:
         smaller = next(m for m in structures.fragments(numbered[step.source]) if joined[0][1] in m)
         stack = ([row[a] for a, _ in joined], [row[b] for _, b in joined], sorted(row[n] for n in smaller))
+    bridge = structures.bridging(numbered[step.source], step.forming)  # Br₂ on an alkene: the double bond in front
     if step.kind == "static":
         quaternion = np.array([0.0, 0.0, 0.0, 1.0])  # the isomers are laid out in the view frame already
+    elif seen is not None:
+        quaternion = np.array(seen)
+    elif bridge:
+        atom, ends = bridge
+        own = next(m for m in structures.fragments(numbered[step.source]) if ends[0] in m)
+        quaternion = view.bridged(frames.positions, tuple(row[n] for n in ends), row[atom], sorted(row[n] for n in own - set(ends)))
     elif turning:
         quaternion = (view.chair(frames.positions, ring, *_substituted(numbered[step.source], ring, row)) if ring
                       else view.newman(frames.positions, turning))
@@ -214,10 +225,11 @@ def _step(step: definitions.Step, frames: StepFrames, maps: list[int], numbered:
     }
     data = {
         "positions": frames.positions.astype("<f4"),
-        "energy": ((frames.energies - reference) * EV_KCAL).astype("<f4"),
+        **({"energy": ((frames.energies - reference) * EV_KCAL).astype("<f4")} if frames.energies is not None else {}),
         "s": frames.s.astype("<f4"),
         "t": (np.zeros(1) if count == 1
-              else timing.time_map(orders[:, changing], frames=frames.positions.astype(float), path=paced)).astype("<f4"),
+              else timing.time_map(orders[:, changing], frames=frames.positions.astype(float), path=paced,
+                                   glide=step.kind == "summary")).astype("<f4"),
         "bond_orders": orders.astype("<f2"),
         "charges": frames.charges.astype("<f2"),
     }

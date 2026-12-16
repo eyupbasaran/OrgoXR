@@ -1,14 +1,15 @@
 // The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
 // playback, a caption and three buttons, and Exercise and Density when the lesson has them. Each step gets an equal share of the axis, over its own reaction
 // coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative,
-// and interpolated frames are shaded and labelled interpolated. A lesson about conformations names its
+// and interpolated frames are shaded and labelled interpolated. A summary step has no energies: a dashed level line
+// to scrub along, labelled schematic. A lesson about conformations names its
 // ends and the conformers between its steps instead (anti, gauche, twist-boat).
 // The texture is redrawn only when the play state, the speed or the caption changes, never during playback
 // (uploads mid-frame cause hitches on the Quest).
 import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Vector2,
 } from 'three';
-import type { Step } from '../lesson/package';
+import { schematic, type Step } from '../lesson/package';
 import { STYLE_NAMES, display, type Toggle } from '../render/display';
 import { ARROW, INK } from '../render/palette';
 
@@ -92,7 +93,8 @@ export class EnergyPanel implements Panel {
     this.spans = steps.map((step) => [Math.min(...step.s), Math.max(...step.s)]);
     const e = steps.flatMap((step) => Array.from(step.energy));
     const span = Math.max(...e) - Math.min(...e);
-    this.energies = [Math.min(...e) - 0.08 * span, Math.max(...e) + 0.18 * span];
+    // a lesson with no energies (every step a summary) runs along a level line
+    this.energies = span > 0 ? [Math.min(...e) - 0.08 * span, Math.max(...e) + 0.18 * span] : [e[0] - 1, e[0] + 1];
     this.setState(true, 0.5);
   }
 
@@ -194,8 +196,10 @@ export class EnergyPanel implements Panel {
       // approach and departure are relaxed scans, not the IRC, and a scan step has no TS: shaded and named;
       // so are interpolated frames, such as the bridge from the last step's end onto an IRC (R7b)
       c.font = '18px system-ui, sans-serif';
+      const drawn = schematic(manifest); // no path was computed, so there is no curve: a dashed line to scrub along
       const shaded = manifest.kind === 'scan'
         ? [{ start: 0, end: frames - 1, label: 'scan · qualitative' }]
+        : drawn ? [{ start: 0, end: frames - 1, label: 'schematic · no computed path' }]
         : manifest.segments.filter((piece) => piece.kind === 'approach' || piece.kind === 'departure' || piece.interpolated)
           .map((piece) => ({ start: piece.start, end: piece.end,
             label: piece.kind === 'path' ? 'interpolated' : piece.interpolated ? `${piece.kind} · interpolated` : piece.kind }));
@@ -216,9 +220,11 @@ export class EnergyPanel implements Panel {
         else c.lineTo(x, y);
       }
       c.strokeStyle = INK;
-      c.lineWidth = 5;
+      c.lineWidth = drawn ? 3 : 5;
       c.lineJoin = 'round';
+      if (drawn) c.setLineDash([4, 12]);
       c.stroke();
+      c.setLineDash([]);
 
       if (manifest.ts_frame !== null) {
         const ts = manifest.ts_frame;
@@ -264,7 +270,8 @@ export class EnergyPanel implements Panel {
     // below the last point when it lies low, where the curve does not run (a conformer's name is longer than "products")
     c.fillText(this.labels.end, px, py > (PLOT.top + PLOT.bottom) / 2 ? py + 30 : py - 14);
     c.textAlign = 'left';
-    c.fillText('reaction coordinate →', PLOT.left, PLOT.bottom + 30);
+    c.fillText(this.steps.every((step) => schematic(step.manifest)) ? 'no energies were computed for this reaction'
+      : 'reaction coordinate →', PLOT.left, PLOT.bottom + 30);
   }
 
   /** Show or hide the view options in the plot's place. */

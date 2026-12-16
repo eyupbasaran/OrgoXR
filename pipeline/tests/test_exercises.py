@@ -25,7 +25,7 @@ def _lesson(name: str):
 
 def test_every_lesson_that_lists_a_built_type_has_keys():
     assert WITH_EXERCISES == ["c1-butane", "c1g-butadiene", "c2-chair-flip", "r1-sn2", "r2-sn1", "r3-e2", "r3b-e2-z",
-                              "r5-hydroboration", "r5b-hydroboration-propene", "r6-diels-alder", "r6b-diels-alder-exo",
+                              "r4-br2-addition", "r5-hydroboration", "r5b-hydroboration-propene", "r6-diels-alder", "r6b-diels-alder-exo",
                               "r6h-diels-alder-furan-endo", "r6i-diels-alder-furan-exo", "r7a-epoxide-base",
                               "r7b-epoxide-acid", "r8-cyanohydrin", "s1-bromobutane", "s2-butanol", "s3-alanine",
                               "s4-lactic-acid", "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid",
@@ -196,6 +196,19 @@ def test_the_approach_window_holds_on_the_steps_own_path():
         here = int(np.argmin(np.abs(reach - 2.5)))
         assert validators.approach(p[here], key["nucleophile"], key["centre"], key["reference"], key["low"], key["high"],
                                    key.get("plane"), key.get("normal")).passed
+
+
+def test_bromide_opens_the_bromonium_from_the_back_and_the_dibromide_is_trans():
+    _, stored, _ = _lesson("r4-br2-addition")
+    assert _key(stored, "EX-R4-PRODUCT")["answer"] == "trans"
+    key = _key(stored, "EX-R4-APPROACH")
+    step = next(s for s in stored.manifest["steps"] if s["id"] == key["step"])
+    start = next(s for s in step["segments"] if s["kind"] == "path")["start"]
+    for frame, passes in ((0, False), (start, True)):  # the bromide starts over the first bromine, then goes round
+        assert validators.approach(stored.arrays[key["step"]]["positions"][frame].astype(float), key["nucleophile"],
+                                   key["centre"], key["reference"], key["low"], key["high"]).passed == passes
+    # either carbon may take the bridging bromine's lone pair: both sets are accepted
+    assert len(_key(stored, "EX-R4-ARROWS")["sets"]) == 2
 
 
 def test_both_faces_of_the_tert_butyl_cation_give_one_product():

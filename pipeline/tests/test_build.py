@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from rdkit import Chem
 
 from orgoxr import definitions, gates, package, structures
@@ -15,10 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SN2 = ROOT / "content" / "reactions" / "r1-sn2.yaml"
 E2 = ROOT / "content" / "reactions" / "r3-e2.yaml"
 DA = ROOT / "content" / "reactions" / "r6-diels-alder.yaml"
+BR2 = ROOT / "content" / "reactions" / "r4-br2-addition.yaml"
 R8 = ROOT / "content" / "reactions" / "r8-cyanohydrin.yaml"
 FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
-LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
+LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r4-br2-addition", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
            "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
            "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene",
            "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic",
@@ -551,7 +553,7 @@ def test_committed_arrows_grow_through_the_ts(name):
     stored = package.read(FIXTURES / name)
     step = stored.manifest["steps"][0]
     arrays = stored.arrays[step["id"]]
-    check = gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in step["arrows"]], arrays["energy"],
+    check = gates.windows(arrays["bond_orders"], [arrow["anchor_bond"] for arrow in step["arrows"]], arrays.get("energy"),
                           step["ts_frame"])
     assert check.passed, check.detail
 
@@ -561,15 +563,83 @@ def test_transition_state_gate_shows_how_each_bond_moves_along_the_mode():
     assert check.passed and check.detail == "imaginary -238.1 cm-1, overlap 0.798; along the mode 1-6 +0.793, 4-7 +0.802"
 
 
+def test_the_bromine_lesson_is_schematic_and_says_so():
+    defn = definitions.load(BR2)
+    row = {n: i for i, (n, _) in enumerate(definitions.atom_order(defn))}
+    stored = package.read(FIXTURES / "r4-br2-addition")
+    for step in stored.manifest["steps"]:
+        assert step["kind"] == "summary" and step["qualitative"] and step["ts_frame"] is None
+        assert "energy" not in step["frames"], "a summary step has no energies"
+        assert all(segment["interpolated"] for segment in step["segments"])
+    first, second = (stored.arrays[key]["positions"].astype(float) for key in ("s1", "s2"))
+    c1, c2, bridge, bromide = (row[n] for n in (1, 2, 6, 7))
+
+    def length(frame, i, j):
+        return float(np.linalg.norm(frame[i] - frame[j]))
+
+    # Br2 end-on over the double bond, as GFN2-xTB has it; then the bromonium with both C-Br held at 2.13 A
+    assert length(first[0], c1, bridge) == pytest.approx(length(first[0], c2, bridge), abs=0.02) == pytest.approx(3.01, abs=0.05)
+    assert [length(first[-1], c, bridge) for c in (c1, c2)] == pytest.approx([2.13, 2.13], abs=1e-3)
+    assert np.allclose(first[-1], second[0], atol=1e-4)
+    # the bromide swings round to the far side of C1, in line with the bond it breaks, before anything changes
+    path = next(s for s in stored.manifest["steps"][1]["segments"] if s["kind"] == "path")["start"]
+    a, b = second[path][bromide] - second[path][c1], second[path][bridge] - second[path][c1]
+    assert np.degrees(np.arccos(a @ b / np.linalg.norm(a) / np.linalg.norm(b))) > 179.0
+    still = [k for k in range(len(row)) if k != bromide]
+    assert np.allclose(second[:path + 1, still], second[0, still], atol=1e-5)
+    # and the two bromines end on opposite faces: trans
+    ring = [row[n] for n in (1, 2, 3, 4, 5)]
+    normal = np.linalg.svd(second[-1][ring] - second[-1][ring].mean(axis=0))[2][-1]
+    assert ((second[-1][bromide] - second[-1][c1]) @ normal) * ((second[-1][bridge] - second[-1][c2]) @ normal) < 0
+
+
+def test_the_schematic_motion_keeps_held_lengths_goes_round_and_blends_lewis_orders():
+    from orgoxr.paths import schematic
+
+    # two carbons and a bromine over them, with another on top: the bromines move, the carbons do not
+    numbers = [6, 6, 35, 35]
+    start = np.array([[-0.7, 0.0, 0.0], [0.7, 0.0, 0.0], [0.0, 0.0, 2.9], [0.0, 0.0, 5.2]])
+    tied = schematic.tied(start, numbers, [(0, 2), (1, 2), (2, 3)], [2.13, 2.13, 3.5])
+    assert np.allclose(tied[:2], start[:2])
+    assert [np.linalg.norm(tied[i] - tied[j]) for i, j in ((0, 2), (1, 2), (2, 3))] == pytest.approx([2.13, 2.13, 3.5])
+    assert np.allclose(tied[2:, :2], 0.0), "the bromine comes straight down, and the bromide stays on the line"
+    with pytest.raises(ValueError, match="cannot all be kept"):
+        schematic.tied(start, numbers, [(0, 2), (1, 2), (0, 1)], [0.1, 0.1, 5.0])
+
+    goal = np.array([-1.5, 0.0, -3.2])
+    frames = schematic.swing(tied, 3, goal, np.zeros(3))
+    moves = np.linalg.norm(np.diff(frames[:, 3], axis=0), axis=1)
+    assert np.allclose(frames[-1, 3], goal) and np.allclose(frames[:, :3], tied[:3])
+    assert moves.max() <= schematic.SWING_STEP + 1e-6 and moves.min() > 0.9 * moves.max()
+    assert np.linalg.norm(frames[:, 3], axis=1).min() > 3.4, "round the molecule, not through it"
+    with pytest.raises(ValueError, match="straight through"):
+        schematic.swing(tied, 3, -tied[3], np.zeros(3))
+
+    path = np.array([start + (tied - start) * k / 20 for k in range(21)])
+    charges = (np.zeros(4), np.array([0.0, 0.0, 1.0, -1.0]))
+    orders, blended = schematic.blend(path, {(0, 1): (2, 1), (0, 2): (0, 1), (2, 3): (1, 0), (1, 2): (0, 1)}, charges)
+    assert orders[0, 0, 1] == 2 and orders[-1, 0, 1] == 1 and orders[-1, 2, 3] == pytest.approx(0.0)
+    assert np.all(np.diff(orders[:, 0, 2]) >= 0) and np.allclose(orders, orders.transpose(0, 2, 1))
+    assert np.allclose(blended[0], 0.0) and np.allclose(blended[-1], charges[1]) and np.allclose(blended.sum(axis=1), 0.0)
+
+
 def test_build_refuses_steps_it_cannot_compute_yet(tmp_path):
     pytest.importorskip("tblite")
     pytest.importorskip("sella")
     from orgoxr import build
 
+    # a summary step's approach swings a lone ion round; SN2's hydroxide is a molecule
     summary = tmp_path / "r1-summary.yaml"
     summary.write_text(SN2.read_text(encoding="utf-8").replace("kind: irc", "kind: summary"), encoding="utf-8")
-    with pytest.raises(build.BuildError, match="only irc, scan and static steps"):
+    with pytest.raises(build.BuildError, match="brings in a single atom"):
         build.build(summary, tmp_path / "lesson", tmp_path / "work")
+    # one that lists no bonds is a sketch, whose reagents the lesson's one atom list cannot hold
+    raw = yaml.safe_load(BR2.read_text(encoding="utf-8"))
+    raw["steps"][0]["hints"] = {}
+    sketch = tmp_path / "r4-sketch.yaml"
+    sketch.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(build.BuildError, match="lists no bonds"):
+        build.build(sketch, tmp_path / "lesson", tmp_path / "work")
     # SN2 as a scan: the placed molecules stay apart, so the step has a barrier and needs a TS
     scan = tmp_path / "r1-scan.yaml"
     scan.write_text(SN2.read_text(encoding="utf-8").replace("kind: irc", "kind: scan"), encoding="utf-8")

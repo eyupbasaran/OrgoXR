@@ -9,7 +9,7 @@ import {
   SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Lesson, Step } from './lesson/package';
+import { schematic, type Lesson, type Step } from './lesson/package';
 import { ArrowView, arrowTiming } from './render/arrows';
 import { MoleculeView } from './render/molecule';
 import { ARROW, INK } from './render/palette';
@@ -76,7 +76,8 @@ export async function storyboard(lesson: Lesson, root: HTMLElement): Promise<voi
     const from = lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.from)?.name ?? step.manifest.from;
     const to = lesson.manifest.intermediates.find((inter) => inter.id === step.manifest.to)?.name ?? step.manifest.to;
     section.innerHTML = `<h2>Step ${index + 1} of ${lesson.steps.length}: ${from} → ${to}</h2>
-      <p>${step.manifest.kind}${step.manifest.qualitative ? ' · energies qualitative' : ''} · ${step.frames} frames</p>`;
+      <p>${schematic(step.manifest) ? 'schematic · no computed path, no energies'
+    : `${step.manifest.kind}${step.manifest.qualitative ? ' · energies qualitative' : ''}`} · ${step.frames} frames</p>`;
     const sheet = document.createElement('canvas');
     const picks = keyframes(step);
     sheet.width = picks.length * THUMB.width + (picks.length - 1) * 8;
@@ -98,7 +99,8 @@ export async function storyboard(lesson: Lesson, root: HTMLElement): Promise<voi
       c.fillText(name, x + 8, THUMB.height + 20);
       c.fillStyle = MUTED;
       c.font = '14px system-ui, sans-serif';
-      c.fillText(`frame ${frame} · s ${step.s[frame].toFixed(2)} · ${energy >= 0 ? '+' : ''}${energy.toFixed(1)} kcal/mol`,
+      c.fillText(schematic(step.manifest) ? `frame ${frame} · no energy computed`
+        : `frame ${frame} · s ${step.s[frame].toFixed(2)} · ${energy >= 0 ? '+' : ''}${energy.toFixed(1)} kcal/mol`,
         x + 8, THUMB.height + 38);
     }
     drawProfile(c, step, picks.map((pick) => pick.frame), { top: THUMB.height + 48, width: sheet.width, height: PLOT_HEIGHT - 8 });
@@ -164,8 +166,11 @@ function drawProfile(c: CanvasRenderingContext2D, step: Step, shown: number[],
   }
   c.fillStyle = MUTED;
   c.font = '13px system-ui, sans-serif';
-  c.fillText(`${e1.toFixed(1)}`, 8, box.top + 14);
-  c.fillText(`${e0.toFixed(1)}`, 8, box.top + box.height - 18);
-  c.fillText('kcal/mol', 8, box.top + box.height / 2);
-  c.fillText('reaction coordinate →   (shaded: the arrows draw on)', left, box.top + box.height + 2);
+  if (!schematic(step.manifest)) {
+    c.fillText(`${e1.toFixed(1)}`, 8, box.top + 14);
+    c.fillText(`${e0.toFixed(1)}`, 8, box.top + box.height - 18);
+    c.fillText('kcal/mol', 8, box.top + box.height / 2);
+  }
+  c.fillText(`${schematic(step.manifest) ? 'schematic, no energies' : 'reaction coordinate'} →   (shaded: the arrows draw on)`, left,
+    box.top + box.height + 2);
 }

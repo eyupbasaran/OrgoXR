@@ -23,6 +23,8 @@ WARP = 2.0  # the slowest frame lasts up to 1 + WARP = 3 times as long as the fa
 WARP_SIGMA = 8.0  # frames; the warp is Gaussian-smoothed, so the slow-down never starts abruptly
 EASE_SECONDS = 0.4  # the speed ramps over this long where playback starts and where it stops, start value
 SEGMENT_SECONDS = (0.6, 2.5)  # an approach or a departure lasts at least and at most this long
+GLIDE_SECONDS = 2.5  # how long a summary step's ion takes to swing round to where it attacks from
+GLIDE_EASE = 0.5  # ... over the last half of its way it slows to the pace of the attack
 MAX_LAG = 1.4  # at a join, the path's fastest atom moves at most this many times faster than a segment's lead atom
 
 
@@ -48,7 +50,7 @@ def irc_coordinate(frames: np.ndarray, masses: np.ndarray, ts_index: int) -> np.
 
 
 def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: float = EASE_SECONDS,
-             frames: np.ndarray | None = None, path: tuple[int, int] | None = None) -> np.ndarray:
+             frames: np.ndarray | None = None, path: tuple[int, int] | None = None, glide: bool = False) -> np.ndarray:
     """Playback time of each frame in seconds at 1× speed, from 0.
 
     `changing_orders` holds the Wiberg orders of the bonds that change, one column per bond.
@@ -57,7 +59,9 @@ def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: f
     `path`, its first and last frame, leaves room for an approach before it and a departure after
     it, whose `frames` (positions) play at the pace the path has where they meet it: the atom that
     moves most in a segment keeps its speed across the join. The speed then ramps up linearly over
-    `ease` seconds at the very start, and down over `ease` at the very end.
+    `ease` seconds at the very start, and down over `ease` at the very end. With `glide` (a summary step,
+    whose approach is an ion's long way round the molecule) the approach instead takes GLIDE_SECONDS and
+    slows down to the path's pace as it arrives.
     """
     first, last = path if path is not None else (0, len(changing_orders) - 1)
     inner = changing_orders[first:last + 1]
@@ -65,7 +69,8 @@ def time_map(changing_orders: np.ndarray, seconds: float = PATH_SECONDS, ease: f
     weight = 1 + WARP * change / change.max() if change.max() > 0 else np.ones_like(change)
     steps = seconds * weight / weight.sum()
     if first > 0:
-        steps = np.concatenate([_paced(frames[:first + 1], frames[first:first + 2], steps[0]), steps])
+        arrive = _gliding if glide else _paced
+        steps = np.concatenate([arrive(frames[:first + 1], frames[first:first + 2], steps[0]), steps])
     if last < len(changing_orders) - 1:
         steps = np.concatenate([steps, _paced(frames[last:], frames[last - 1:last + 1], steps[-1])])
     time = np.concatenate([[0.0], np.cumsum(steps)])
@@ -85,6 +90,26 @@ def _paced(segment: np.ndarray, join: np.ndarray, join_seconds: float) -> np.nda
     steps = moves[:, lead] / max(speed, 1e-9)
     shortest, longest = SEGMENT_SECONDS
     return steps * min(max(steps.sum(), shortest), longest) / steps.sum()
+
+
+def _gliding(segment: np.ndarray, join: np.ndarray, join_seconds: float) -> np.ndarray:
+    """Seconds for each step of `segment`, GLIDE_SECONDS in all: its most-moving atom cruises, then slows
+    over the last GLIDE_EASE of its way to the speed of the fastest atom over `join`."""
+    moves = np.linalg.norm(np.diff(segment, axis=0), axis=2)
+    lead = int(np.argmax(moves.sum(axis=0)))
+    way = np.cumsum(moves[:, lead]) / moves[:, lead].sum()
+    arrival = np.linalg.norm(join[1] - join[0], axis=1).max() / join_seconds
+    u = np.clip((1 - way) / GLIDE_EASE, 0.0, 1.0)
+    share = u * u * (3 - 2 * u)  # 1 while cruising, 0 on arrival
+
+    def seconds(cruise: float) -> np.ndarray:
+        return moves[:, lead] / (arrival + (cruise - arrival) * share)
+
+    low, high = arrival, max(arrival, moves[:, lead].sum() / GLIDE_SECONDS) * 100
+    for _ in range(60):  # the cruising speed that makes it GLIDE_SECONDS long; no faster than it arrives when that is long enough
+        middle = (low + high) / 2
+        low, high = (middle, high) if seconds(middle).sum() > GLIDE_SECONDS else (low, middle)
+    return seconds(high)
 
 
 def _eased(progress: np.ndarray, ramp: float) -> np.ndarray:

@@ -77,6 +77,9 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
         nucleophile, centre, reference, angle = step.attack_angle
         positions = attack(positions, numbers, graph, row[nucleophile], row[centre], row[reference], float(angle),
                            definitions.numbered(defn, other))
+    elif found := structures.bridging(mol, step.forming):
+        atom, ends = found
+        positions = over(positions, numbers, graph, row[atom], tuple(row[n] for n in ends), definitions.numbered(defn, other))
     elif pairs := structures.cycloaddition(mol, step.forming):
         positions = stacked(positions, numbers, graph, [(row[a], row[b]) for a, b in pairs],
                             definitions.numbered(defn, other))
@@ -85,6 +88,26 @@ def build(defn: ReactionDefinition, key: str, step: Step, seed: int = 0xC0FFEE) 
                          "give a collinear or attack-angle hint, or two forming bonds between them")
     positions = _untangled(positions, moves, mol, numbers, row, carried)
     return Atoms(numbers=numbers, positions=positions)
+
+
+def over(positions: np.ndarray, numbers, graph: set[frozenset[int]], atom: int, ends: tuple[int, int], product) -> np.ndarray:
+    """`positions` with the molecule of `atom` end-on over the middle of the bond `ends` (rows), GAP beyond the
+    radii along the normal of the bond's plane, the rest of that molecule pointing away: on whichever face
+    gives `product` (the other intermediate, every atom numbered) its labels."""
+    fragment = sorted(_fragment(graph, atom))
+    middle = (positions[ends[0]] + positions[ends[1]]) / 2
+    along = _unit(positions[ends[1]] - positions[ends[0]])
+    normal = _plane_normal(positions, ends, graph, along)
+    distance = covalent_radii[numbers[atom]] + np.mean([covalent_radii[numbers[k]] for k in ends]) + GAP
+    own = positions[fragment] - positions[atom]
+    expected = structures.cip_labels(product)
+    for face in (1.0, -1.0):
+        trial = positions.copy()
+        turned = own if len(fragment) == 1 else own @ _rotation(_unit(own.sum(axis=0)), face * normal).T
+        trial[fragment] = middle + face * distance * normal + turned
+        if structures.cip_labels_from_3d(product, trial) == expected:
+            return trial
+    raise ValueError(f"neither face of the double bond gives the product's stereocentres {expected}")
 
 
 def attack(positions: np.ndarray, numbers, graph: set[frozenset[int]], nucleophile: int, centre: int, reference: int,

@@ -146,6 +146,20 @@ def fragments(mol: Chem.Mol) -> list[set[int]]:
     return [{mol.GetAtomWithIdx(i).GetAtomMapNum() for i in frag} for frag in Chem.GetMolFrags(mol)]
 
 
+def bridging(mol: Chem.Mol, forming) -> tuple[int, tuple[int, int]] | None:
+    """The atom (map number) that bonds to both ends of a bond of another molecule of `mol`, and those two
+    ends: Br₂ on an alkene, on its way to the bromonium ion. None when the bonds in `forming` do nothing of
+    the kind."""
+    if len(forming) != 2:
+        return None
+    first, second = forming
+    if len(first & second) != 1:
+        return None
+    (atom,), ends = first & second, tuple(sorted(first ^ second))
+    apart = not any(atom in m and ends[0] in m for m in fragments(mol))
+    return (atom, ends) if apart and frozenset(ends) in bonds(mol) else None
+
+
 def cycloaddition(mol: Chem.Mol, forming) -> list[tuple[int, int]]:
     """The `forming` bonds (map-number pairs) as (atom in the larger molecule, atom in the smaller), sorted,
     when exactly two of them join the same two molecules of `mol`, as in a Diels–Alder reaction or a
