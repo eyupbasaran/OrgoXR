@@ -56,6 +56,8 @@ npm --prefix client run typecheck
 
 **View options.** The panel's **View** button shows, in the plot's place: Hydrogens (hide those that take no part), Arrows (with a lobe on each lone pair an arrow starts from, fading as the arrow draws on), Labels (each atom's element and map number), Charges (δ+ and δ− from the computed charges, a whole + or − on an ion), Focus (dim and shrink the atoms that take no part) and the drawing style (ball and stick, sticks, space-filling, changing smoothly). On the desktop the keys H, A, L, C, F and S do the same, on every lesson.
 
+**First run.** A card at the top right lists what can be done; each hint is ticked off and goes once done, and the browser remembers it. **Got it** closes the card.
+
 **On the desktop.** Drag to orbit and use the wheel to zoom (during an exercise, dragging turns the molecule instead, and Shift-drag turns it in the screen's plane). Click the panel, or use the bar:
 
 - Space plays and pauses;
