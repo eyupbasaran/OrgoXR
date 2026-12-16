@@ -31,6 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     pack.add_argument("--out", help="package folder (default: client/public/lessons/<definition file name>)")
     derive = commands.add_parser("arrows", help="derive each step's curved arrows from its intermediates and compare them with the written ones")
     derive.add_argument("files", nargs="+")
+    dense = commands.add_parser("density", help="add the electron density (density.json) to a built lesson package")
+    dense.add_argument("file")
+    dense.add_argument("--package", help="package folder (default: client/public/lessons/<definition file name>)")
     args = parser.parse_args(argv)
     if args.command == "validate":
         return _validate(args.paths)
@@ -40,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
         return _build(args.file, args.out, args.work)
     if args.command == "arrows":
         return _arrows(args.files)
+    if args.command == "density":
+        return _density(args.file, args.package)
     return _package(args.file, args.frames, args.out)
 
 
@@ -129,6 +134,15 @@ def _arrows(paths: list[str]) -> int:
 def _site(site: dict) -> str:
     (kind, value), = site.items()
     return f"{kind.replace('_', ' ')} {'-'.join(map(str, value)) if isinstance(value, list) else value}"
+
+
+def _density(path: str, folder: str | None) -> int:
+    from . import density  # needs PySCF, which the other commands do not
+
+    folder = Path(folder) if folder else LESSONS / Path(path).stem
+    result = density.compute(path, folder, log=lambda line: print(line, flush=True))
+    print(f"density written to {density.write(result, folder)}")
+    return 0
 
 
 def _package(path: str, sources: list[str], out: str | None) -> int:

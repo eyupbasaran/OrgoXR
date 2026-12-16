@@ -1,5 +1,5 @@
 // The energy panel under the molecule: the lesson's energy profile, step after step, a dot that follows
-// playback, a caption and three buttons, four when the lesson has exercises. Each step gets an equal share of the axis, over its own reaction
+// playback, a caption and three buttons, and Exercise and Density when the lesson has them. Each step gets an equal share of the axis, over its own reaction
 // coordinate; intermediates between steps are marked I, scanned steps are shaded and labelled qualitative,
 // and interpolated frames are shaded and labelled interpolated. A lesson about conformations names its
 // ends and the conformers between its steps instead (anti, gauche, twist-boat).
@@ -13,6 +13,7 @@ import { ARROW, INK } from '../render/palette';
 
 export type PanelAction = { kind: 'scrub'; index: number; s: number } | { kind: 'play' } | { kind: 'speed' } | { kind: 'recenter' }
   | { kind: 'exercise' } // start the lesson's exercises
+  | { kind: 'density' } // show or hide the electron density
   | { kind: 'ex'; name: ExerciseButton } // a button of the exercise panel
   | { kind: 'turn'; value: number }; // the exercise panel's dial, 0–1
 
@@ -45,10 +46,9 @@ const BUTTONS = {
   play: { left: 40, right: 196, top: 382, bottom: 444 },
   speed: { left: 212, right: 330, top: 382, bottom: 444 },
   recenter: { left: 346, right: 520, top: 382, bottom: 444 },
-  exercise: { left: 536, right: 700, top: 382, bottom: 444 }, // only for a lesson with exercises
 };
+const EXTRA = { left: 536, width: 164, gap: 16, top: 382, bottom: 444 }; // Exercise and Density, when the lesson has them
 const CAPTION = { left: 544, right: 980, middle: 413 };
-const CAPTION_AFTER_EXERCISE = 716; // where the caption starts when the Exercise button is there
 const MUTED = '#B9B8B2';
 
 export class EnergyPanel implements Panel {
@@ -59,9 +59,12 @@ export class EnergyPanel implements Panel {
   private readonly spans: [number, number][]; // each step's reaction coordinate, first to last
   private readonly energies: [number, number];
   private state = '';
+  private density = false;
+  private legend = '';
 
   constructor(private readonly steps: Step[], private readonly title: string, private readonly subtitle: string,
-    private readonly labels: PlotLabels = REACTION(steps.length), private readonly exercise = false) {
+    private readonly labels: PlotLabels = REACTION(steps.length),
+    private readonly extras: ('exercise' | 'density')[] = []) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new CanvasTexture(this.canvas);
@@ -104,7 +107,8 @@ export class EnergyPanel implements Panel {
     if (inside(BUTTONS.play)) return { kind: 'play' };
     if (inside(BUTTONS.speed)) return { kind: 'speed' };
     if (inside(BUTTONS.recenter)) return { kind: 'recenter' };
-    if (this.exercise && inside(BUTTONS.exercise)) return { kind: 'exercise' };
+    const extra = this.extras.find((_, k) => inside(this.extraBox(k)));
+    if (extra) return { kind: extra };
     if (x >= PLOT.left - 20 && x <= PLOT.right + 20 && y >= PLOT.top - 40 && y <= PLOT.bottom + 30) {
       const u = Math.min(Math.max((x - PLOT.left) / (PLOT.right - PLOT.left), 0), 1) * this.steps.length;
       const index = Math.min(Math.floor(u), this.steps.length - 1);
@@ -135,7 +139,7 @@ export class EnergyPanel implements Panel {
     c.fillText(this.title, 40, 62, W - 80);
     c.fillStyle = MUTED;
     c.font = '22px system-ui, sans-serif';
-    c.fillText(this.subtitle, 40, 100, W - 80);
+    c.fillText(this.density && this.legend ? this.legend : this.subtitle, 40, 100, W - 80);
 
     this.steps.forEach((step, index) => {
       const { s, energy, frames, manifest } = step;
@@ -217,7 +221,7 @@ export class EnergyPanel implements Panel {
       c.fillStyle = INK;
       c.font = '22px system-ui, sans-serif';
       c.textBaseline = 'middle';
-      const left = this.exercise ? CAPTION_AFTER_EXERCISE : CAPTION.left;
+      const left = this.extras.length ? this.extraBox(this.extras.length - 1).right + EXTRA.gap : CAPTION.left;
       c.fillText(caption, left, CAPTION.middle, CAPTION.right - left);
       c.textBaseline = 'alphabetic';
     }
@@ -225,7 +229,21 @@ export class EnergyPanel implements Panel {
     button(c, BUTTONS.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
     button(c, BUTTONS.speed, `${speed}×`);
     button(c, BUTTONS.recenter, 'Recenter');
-    if (this.exercise) button(c, BUTTONS.exercise, 'Exercise');
+    this.extras.forEach((extra, k) => button(c, this.extraBox(k),
+      extra === 'exercise' ? 'Exercise' : this.density ? 'Density on' : 'Density'));
+  }
+
+  /** Show the Density button as on or off; while on, `legend` takes the subtitle's place. */
+  setDensity(on: boolean, legend = ''): void {
+    if (on === this.density) return;
+    this.density = on;
+    this.legend = legend;
+    this.state = ''; // redrawn by the next setState
+  }
+
+  private extraBox(k: number) {
+    const left = EXTRA.left + k * (EXTRA.width + EXTRA.gap);
+    return { left, right: left + EXTRA.width, top: EXTRA.top, bottom: EXTRA.bottom };
   }
 }
 

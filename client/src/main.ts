@@ -8,6 +8,7 @@
 //       brackets     ‡ brackets of each step with a TS, facing the default view
 //     panel          the energy profile and buttons
 //     skeletal       the 2D panel: the skeletal formula, in step with the molecule (not for stereoisomers)
+// The electron density, where a lesson has it, is drawn in the molecule's frame and toggled from the panel.
 //
 // A lesson of several steps plays them in turn, holding on each intermediate between them with its
 // name in the caption. Every step starts on the last frame of the one before, so one view serves all.
@@ -28,6 +29,7 @@ import { MousePointer, MouseTurner, Pointers } from './interact/pointers';
 import { load, type Lesson, type Step } from './lesson/package';
 import { LessonTimeline, SPEEDS, samplePositions, sampleSeries, type Place } from './lesson/timeline';
 import { ArrowView } from './render/arrows';
+import { DensityView, loadDensity } from './render/density';
 import { bracketsFor } from './render/brackets';
 import { stereoLabels } from './render/labels';
 import { MoleculeView } from './render/molecule';
@@ -113,8 +115,20 @@ async function main(): Promise<void> {
     active = index;
   };
   const exercisable = (manifest.exercises?.length ?? 0) > 0;
+  const density = still ? null : await loadDensity(`lessons/${id}`);
+  const densityView = density ? new DensityView(density, steps) : null;
+  if (densityView) molecule.add(densityView.group);
+  const extras = [...(exercisable ? ['exercise' as const] : []), ...(density ? ['density' as const] : [])];
   const panel: Panel = still ? new IsomerPanel(lesson, manifest.title, subtitle, exercisable)
-    : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson), exercisable);
+    : new EnergyPanel(steps, manifest.title, subtitle, plotLabels(lesson), extras);
+  const toggleDensity = () => {
+    densityView?.show(!densityView.shown);
+    (panel as EnergyPanel).setDensity(densityView?.shown ?? false, density
+      ? `Deformation density Δρ at ±${density.isovalue} e/Å³ (B3LYP/def2-SVP): blue gains electrons, red loses them` : '');
+  };
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyD' && densityView) toggleDensity();
+  });
   const panels: Panel[] = [panel]; // those the pointers can press; the exercise panel joins them
   panel.mesh.position.copy(PANEL);
   panel.mesh.rotation.x = PANEL_TILT;
@@ -152,6 +166,7 @@ async function main(): Promise<void> {
     if (action.kind === 'play') timeline.playing = !timeline.playing;
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
     else if (action.kind === 'recenter') recenter();
+    else if (action.kind === 'density') toggleDensity();
     else if (action.kind === 'scrub') {
       timeline.playing = !held && timeline.playing;
       timeline.seek(timeline.timeAt(action.index, frameAtS(steps[action.index].s, action.s)));
@@ -278,6 +293,7 @@ async function main(): Promise<void> {
     shown.atoms.update(positions, place.frame);
     shown.arrows.update(positions, place.frame, timeline.time - timeline.starts[place.index]);
     skeletal?.update(place.index, place.frame, timeline.time - timeline.starts[place.index]);
+    densityView?.update(place.index, place.frame, positions);
     if (hovered !== null) halo.position.fromArray(positions, 3 * hovered);
     const energy = sampleSeries(step.energy, 1, 0, place.frame);
     views.forEach((other, k) => other.brackets?.update(k === place.index ? energy : Number.POSITIVE_INFINITY, seconds));
