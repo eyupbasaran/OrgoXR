@@ -57,8 +57,8 @@ export function cip(answer: string, key: string): Verdict {
   return { passed: answer === key, measured: null };
 }
 
-/** VAL-CHOICE: the chosen option is the answer key. */
-export function choice(answer: string, key: string): Verdict {
+/** VAL-CHOICE: the chosen option (a word, or an atom's row) is the answer key. */
+export function choice(answer: string | number, key: string | number): Verdict {
   return { passed: answer === key, measured: null };
 }
 
@@ -69,11 +69,18 @@ export function orient(positions: ArrayLike<number>, centre: number, away: numbe
   return { passed: measured <= tolerance, measured };
 }
 
-/** VAL-DIHEDRAL: the dihedral `quad` lies within `tolerance` degrees of `target`; it measures the dihedral. */
+/** VAL-DIHEDRAL: the dihedral `quad` lies within `tolerance` degrees of `target`, or when `absolute` of ±`target`
+ * (gauche either way round); it measures the dihedral. */
 export function dihedral(positions: ArrayLike<number>, quad: [number, number, number, number], target: number,
-  tolerance: number): Verdict {
+  tolerance: number, absolute = false): Verdict {
   const measured = rounded(dihedralAngle(positions, ...quad));
-  return { passed: off(measured, target) <= tolerance, measured };
+  return { passed: off(absolute ? Math.abs(measured) : measured, target) <= tolerance, measured };
+}
+
+/** VAL-RANK: the items in the key's order; it measures how many sit in their place. */
+export function rank(answer: readonly unknown[], key: readonly unknown[]): Verdict {
+  const placed = key.filter((item, k) => answer[k] === item).length;
+  return { passed: answer.length === key.length && placed === key.length, measured: placed };
 }
 
 /** `positions` with `atoms` turned rigidly by `degrees` about the axis from atom axis[0] to atom axis[1],

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { choice, cip, dihedral, orient, turn, type Verdict } from '../src/exercise/validators';
+import { choice, cip, dihedral, orient, rank, turn, type Verdict } from '../src/exercise/validators';
 
 interface Case {
   name: string;
@@ -21,7 +21,8 @@ function verdict({ validator, input }: Case): Verdict {
   if (validator === 'VAL-CIP') return cip(input.answer, input.key);
   if (validator === 'VAL-CHOICE') return choice(input.answer, input.key);
   if (validator === 'VAL-ORIENT') return orient(flat(input.positions), input.centre, input.away, input.view, input.tolerance);
-  if (validator === 'VAL-DIHEDRAL') return dihedral(flat(input.positions), input.quad, input.target, input.tolerance);
+  if (validator === 'VAL-DIHEDRAL') return dihedral(flat(input.positions), input.quad, input.target, input.tolerance, input.absolute);
+  if (validator === 'VAL-RANK') return rank(input.answer, input.key);
   throw new Error(`no validator ${validator}`);
 }
 

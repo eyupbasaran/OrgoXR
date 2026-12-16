@@ -7,6 +7,8 @@
 // Several panels may exist (the energy panel, the exercise panel); only the visible ones take presses.
 // On the desktop, an exercise turns the molecule itself under the mouse (`MouseTurner`), as a hand does,
 // instead of orbiting the camera.
+// With Touch controllers, a grab and a press on the panel give a short haptic pulse (FR-I05); `buzz` gives one
+// on every controller, for an exercise answered right. Tracked hands have no actuator and feel nothing.
 import {
   BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Matrix4, Mesh, MeshBasicMaterial, Object3D,
   Quaternion, Raycaster, SphereGeometry, Vector2, Vector3, type Camera, type Sphere, type WebGLRenderer,
@@ -21,6 +23,7 @@ export interface Targets {
   holder: Object3D; // carries the molecule's position and scale
   spin: Object3D; // carries its rotation
   hover?: (raycaster: Raycaster | null) => boolean; // point at an atom, to link the 3D view and the 2D panel
+  pick?: (raycaster: Raycaster) => boolean; // press on an atom an exercise asks for; true when it took the press
 }
 
 type Press = 'scrub' | 'grab' | null;
@@ -41,7 +44,8 @@ const inverse = new Quaternion();
 const parentInverse = new Matrix4();
 
 export class Pointers {
-  private readonly hands: { controller: XRTargetRaySpace; ray: Line; cursor: Mesh; press: Press; grab: Grab | null }[] = [];
+  private readonly hands: { controller: XRTargetRaySpace; ray: Line; cursor: Mesh; press: Press; grab: Grab | null;
+    source: XRInputSource | null }[] = [];
   private pair: { distance: number; scale: number; middle: Vector3; holder: Vector3 } | null = null;
 
   constructor(renderer: WebGLRenderer, scene: Object3D, private readonly targets: Targets,
@@ -54,8 +58,10 @@ export class Pointers {
       controller.add(ray, cursor);
       cursor.visible = false;
       scene.add(controller);
-      const hand = { controller, ray, cursor, press: null as Press, grab: null as Grab | null };
+      const hand = { controller, ray, cursor, press: null as Press, grab: null as Grab | null, source: null as XRInputSource | null };
       this.hands.push(hand);
+      controller.addEventListener('connected', (event) => (hand.source = (event as unknown as { data: XRInputSource }).data));
+      controller.addEventListener('disconnected', () => (hand.source = null));
       controller.addEventListener('selectstart', () => this.press(hand));
       controller.addEventListener('selectend', () => this.release(hand));
       controller.addEventListener('squeezestart', () => this.startGrab(hand));
@@ -91,9 +97,11 @@ export class Pointers {
     const action = hit?.uv && panel ? panel.hit(hit.uv) : null;
     if (action) {
       hand.press = dragging(action) ? 'scrub' : null;
+      pulse(hand.source, 0.2, 15);
       this.onPanel(action, dragging(action));
       return;
     }
+    if (this.targets.pick?.(raycaster)) return;
     if (raycaster.ray.intersectsSphere(this.targets.reach())) this.startGrab(hand);
   }
 
@@ -104,8 +112,14 @@ export class Pointers {
     for (const other of this.hands) if (other.grab) this.startGrab(other); // the remaining hand takes over
   }
 
+  /** A pulse on every controller that has an actuator. */
+  buzz(intensity: number, milliseconds: number): void {
+    for (const hand of this.hands) pulse(hand.source, intensity, milliseconds);
+  }
+
   private startGrab(hand: (typeof this.hands)[number]): void {
     const { holder, spin } = this.targets;
+    pulse(hand.source, 0.35, 25);
     hand.press = 'grab';
     hand.grab = {
       position: hand.controller.getWorldPosition(new Vector3()),
@@ -190,6 +204,12 @@ export class MousePointer {
     this.scrubbing = false;
     this.setOrbit(true);
   }
+}
+
+/** A haptic pulse on a controller, where the browser gives it an actuator (Quest Browser does, as `pulse`). */
+function pulse(source: XRInputSource | null, intensity: number, milliseconds: number): void {
+  const actuator = source?.gamepad?.hapticActuators?.[0] as { pulse?: (value: number, ms: number) => unknown } | undefined;
+  void actuator?.pulse?.(intensity, milliseconds);
 }
 
 /** The nearest visible panel under the raycaster's ray, and where it was hit. */

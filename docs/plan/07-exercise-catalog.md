@@ -6,13 +6,27 @@ Definition (ADR-12): an **exercise type** is a unique combination of template, t
 
 Status: **draft v0.1**. Tolerances are starting values and will be tuned in the W7 pilots.
 
-**Built (14 Dec 2026):** EX-S01, EX-S02 and EX-R3-ANTI, with VAL-CIP, VAL-CHOICE, VAL-ORIENT and VAL-DIHEDRAL.
+**Built (14 Dec 2026):** ten types, with VAL-CIP, VAL-CHOICE, VAL-ORIENT, VAL-DIHEDRAL and VAL-RANK.
+
+| Types | On |
+|---|---|
+| EX-S01, EX-S02, EX-S03 | The eight stereochemistry lessons with a stereocentre |
+| EX-C01, EX-C02 | Butane |
+| EX-R1-PRODUCT | SN2 |
+| EX-R3-ANTI, EX-R3-PRODUCT | Both E2 conformers |
+| EX-R5-REGIO | Both hydroborations |
+| EX-R7-REGIO | Both epoxide openings |
 
 - The compiler writes each lesson's answer keys into its manifest (`exercises[]`, `pipeline/orgoxr/exercises.py`), for the types its definition lists that are built.
 - The validators are pure functions in Python (`pipeline/orgoxr/validators.py`) and TypeScript (`client/src/exercise/validators.ts`). Both pass the golden vectors in `validators/vectors/v1.json`.
 - The client runs them with the feedback loop below (`client/src/exercise/`).
 - **EX-S02 and EX-S01** run on every stereocentre of every isomer of the eight stereochemistry lessons with one. The CIP priorities come from rule 1a, worked out in the compiler, and are kept only if, with the 3D structure, they give the label RDKit's new labeler gives. RDKit's legacy ranks failed that check on 2,3-dibromobutane.
 - **EX-R3-ANTI** runs on both E2 conformers (r3-e2, r3b-e2-z). It starts gauche, on the side where the turned atoms keep farther from the base.
+- **EX-S03** comes between orienting and labelling: the student picks the four groups in priority order. The molecule turns so all four are in sight, then back, with the lowest priority away, for the label.
+- **EX-C01 and EX-C02** turn butane's front carbon, from syn to anti (180° ± 15°), or from anti to gauche (60° ± 15°, either way round).
+- **EX-R1-PRODUCT, EX-R3-PRODUCT, EX-R5-REGIO and EX-R7-REGIO** ask for a prediction on the step's first frame: R/S, E/Z, or the atom picked among the highlighted ones. Then the step plays, so the prediction meets the computed path.
+- **The keys** come from the definition: the product's label, the double bond's E/Z label, the carbon a forming bond reaches, and acid or base from the ring oxygen's charge.
+- **Atoms are picked** by clicking on the desktop, or with the trigger or a pinch on the headset.
 - Variants are the isomers of a lesson; the RDKit variant generator (FR-X05) is not built.
 
 ## 1. Templates (proposal §2.1)

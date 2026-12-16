@@ -7,7 +7,7 @@
     "compiler": "orgoxr 0.1.0",
     "method": "GFN2-xTB",
     "solvent": null,
-    "definition_sha256": "5685d2583513f1a09b811f5987ef8922c134c8cce7914c7b922d174d17cacef1",
+    "definition_sha256": "fdf036ce5b26997558786e7b5e6a02d3743aec22733e1b00727f4e71030c78a6",
     "qualitative_energies": true
   },
   "binary": {
@@ -265,6 +265,14 @@
       "tolerance": 25.0
     },
     {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s1",
+      "centre": 1,
+      "answer": [6, 0, 2, 10]
+    },
+    {
       "id": "EX-S01",
       "template": "LAB",
       "validator": "VAL-CIP",
@@ -281,6 +289,14 @@
       "centre": 2,
       "away": 11,
       "tolerance": 25.0
+    },
+    {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s1",
+      "centre": 2,
+      "answer": [7, 3, 1, 11]
     },
     {
       "id": "EX-S01",
@@ -301,6 +317,14 @@
       "tolerance": 25.0
     },
     {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s2",
+      "centre": 1,
+      "answer": [6, 0, 2, 10]
+    },
+    {
       "id": "EX-S01",
       "template": "LAB",
       "validator": "VAL-CIP",
@@ -317,6 +341,14 @@
       "centre": 2,
       "away": 11,
       "tolerance": 25.0
+    },
+    {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s2",
+      "centre": 2,
+      "answer": [7, 3, 1, 11]
     },
     {
       "id": "EX-S01",
@@ -337,6 +369,14 @@
       "tolerance": 25.0
     },
     {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s3",
+      "centre": 1,
+      "answer": [6, 0, 2, 10]
+    },
+    {
       "id": "EX-S01",
       "template": "LAB",
       "validator": "VAL-CIP",
@@ -353,6 +393,14 @@
       "centre": 2,
       "away": 11,
       "tolerance": 25.0
+    },
+    {
+      "id": "EX-S03",
+      "template": "RNK",
+      "validator": "VAL-RANK",
+      "step": "s3",
+      "centre": 2,
+      "answer": [7, 3, 1, 11]
     },
     {
       "id": "EX-S01",

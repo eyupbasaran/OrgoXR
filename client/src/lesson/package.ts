@@ -66,11 +66,14 @@ export interface Manifest {
 
 /** An exercise's answer key (docs/plan/07-exercise-catalog.md): its type, template and validator, the step it
  * is set on, and what the validator needs. Atoms are rows. */
-export type ExerciseKey = { id: string; template: string; step: string } & (
+export type ExerciseKey = { id: string; template: string; step: string; then?: 'play' } & (
   | { validator: 'VAL-ORIENT'; centre: number; away: number; tolerance: number }
   | { validator: 'VAL-CIP'; centre: number; priorities: [number, number, number, number]; answer: 'R' | 'S' }
   | { validator: 'VAL-DIHEDRAL'; dihedral: [number, number, number, number]; target: number; tolerance: number;
-      turn: { axis: [number, number]; atoms: number[]; start: number } }
+      turn: { axis: [number, number]; atoms: number[]; start: number }; absolute?: boolean }
+  | { validator: 'VAL-RANK'; centre: number; answer: number[] }
+  | { validator: 'VAL-CHOICE'; options: (string | number)[]; answer: string | number; atoms?: number[];
+      condition?: 'acid' | 'base' } // number options are atoms to pick
 );
 
 /** The 2D drawing (ADR-14): SVG units, y down. Every atom keeps its place through the lesson; coords are null

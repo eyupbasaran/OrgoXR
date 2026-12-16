@@ -22,7 +22,10 @@ def _verdict(case: dict) -> validators.Verdict:
     if case["validator"] == "VAL-ORIENT":
         return validators.orient(given["positions"], given["centre"], given["away"], given["view"], given["tolerance"])
     if case["validator"] == "VAL-DIHEDRAL":
-        return validators.dihedral(given["positions"], given["quad"], given["target"], given["tolerance"])
+        return validators.dihedral(given["positions"], given["quad"], given["target"], given["tolerance"],
+                                   given.get("absolute", False))
+    if case["validator"] == "VAL-RANK":
+        return validators.rank(given["answer"], given["key"])
     raise AssertionError(f"no validator {case['validator']}")
 
 
