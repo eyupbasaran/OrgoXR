@@ -1,0 +1,45 @@
+# R10 — 8π electrocyclic ring closure: (2E,4Z,6Z,8E)-deca-2,4,6,8-tetraene closes to trans-7,8-dimethyl-
+# cycloocta-1,3,5-triene. With eight electrons a thermal closure is conrotatory again, like four (r10, r10d)
+# and unlike six (r10b): the rule alternates with each pair of electrons. Both outward methyls of the
+# E,Z,Z,E tetraene end trans. Heavy atoms carry map numbers; hydrogens are numbered by the pipeline. The
+# chain is C9–C1=C2–C3=C4–C5=C6–C7=C8–C10, named in a helix; C1 bonds to C8. The ring's three double bonds
+# are Z, which an eight-membered ring lets RDKit label. The product is racemic; the
+# lesson follows one sense of conrotation. The helix that can close is no minimum at GFN2-xTB, so it is held
+# while it relaxes, and the TS lies only 0.6 kcal/mol above it: that number is no barrier (experiment has
+# about 17). Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r10f-electrocyclic-8pi
+module: R10
+title: "8π Electrocyclic ring closure: (2E,4Z,6Z,8E)-decatetraene"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: '[CH3:9]/[CH:1]=[CH:2]/[CH:3]=[CH:4]\[CH:5]=[CH:6]/[CH:7]=[CH:8]/[CH3:10]'
+    name: "(2E,4Z,6Z,8E)-deca-2,4,6,8-tetraene"
+    dihedrals: [[1, 2, 3, 4, 40], [3, 4, 5, 6, 40], [5, 6, 7, 8, 40]]
+  I1:
+    smiles: '[CH3:9][C@@H:1]1/[CH:2]=[CH:3]\[CH:4]=[CH:5]/[CH:6]=[CH:7]\[C@H:8]1[CH3:10]'
+    name: "trans-7,8-dimethylcycloocta-1,3,5-triene"
+    cip: { "1": R, "8": R }
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 8]]
+      breaking: []
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 8] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+      - { from: { bond: [5, 6] }, to: { bond: [4, 5] } }
+      - { from: { bond: [7, 8] }, to: { bond: [6, 7] } }
+
+exercises: []

@@ -1,0 +1,39 @@
+# R1 — an SN2 within one molecule that closes a six-membered ring: 5-bromopentan-1-olate gives
+# tetrahydropyran (6-exo-tet). With the epoxide (r1e, three) and tetrahydrofuran (r1s, five) closures it
+# completes the ring-size series: five closes fastest, six a little slower, as the chain must give up more
+# freedom. At GFN2-xTB the barriers from the folded chains are 4.8 (five), 6.2 (three) and 6.6 kcal/mol (six,
+# here). The chain is named folded so that the oxygen reaches the back of the C–Br bond. Heavy atoms carry
+# map numbers; hydrogens are numbered by the pipeline. Water.
+schema: orgoxr.reaction/0.1.0
+id: r1t-thp-closure
+module: R1
+title: "Intramolecular SN2: 5-bromopentanolate closes to tetrahydropyran"
+source: "CHEM 206 textbook, ethers (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[O-:6][CH2:1][CH2:2][CH2:3][CH2:4][CH2:5][Br:7]"
+    name: "5-bromopentan-1-olate"
+    dihedrals: [[6, 1, 2, 3, 60], [1, 2, 3, 4, -60], [2, 3, 4, 5, 60], [3, 4, 5, 7, 180]]
+  I1:
+    smiles: "[O:6]1[CH2:1][CH2:2][CH2:3][CH2:4][CH2:5]1.[Br-:7]"
+    name: "tetrahydropyran + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    hints:
+      forming: [[6, 5]]
+      breaking: [[5, 7]]
+      collinear: [6, 5, 7]
+    arrows:
+      - { from: { lone_pair: 6 }, to: { bond: [6, 5] } }
+      - { from: { bond: [5, 7] }, to: { atom: 7 } }
+
+exercises: []

@@ -1,0 +1,38 @@
+# R9 — a [2,3]-sigmatropic rearrangement, the Meisenheimer: allyldimethylamine N-oxide gives O-allyl-N,N-
+# dimethylhydroxylamine in one concerted step through a five-membered ring. The oxide's oxygen O7 bonds to
+# the far end of the allyl group, C1, as N4–C3 breaks, and the double bond moves to C2=C3. The nitrogen
+# analogue of the sulfoxide's Mislow–Evans, with the product here the more stable. Heavy atoms carry map
+# numbers; hydrogens are numbered by the pipeline. Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9m-meisenheimer
+module: R9
+title: "[2,3]-Sigmatropic rearrangement: an allylic amine oxide (Meisenheimer)"
+source: "CHEM 207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH2:1]=[CH:2][CH2:3][N+:4]([CH3:5])([CH3:6])[O-:7]"
+    name: "allyldimethylamine N-oxide"
+  I1:
+    smiles: "[CH2:3]=[CH:2][CH2:1][O:7][N:4]([CH3:5])[CH3:6]"
+    name: "O-allyl-N,N-dimethylhydroxylamine"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[1, 7]]
+      breaking: [[3, 4]]
+    arrows:
+      - { from: { lone_pair: 7 }, to: { bond: [1, 7] } }
+      - { from: { bond: [1, 2] }, to: { bond: [2, 3] } }
+      - { from: { bond: [3, 4] }, to: { atom: 4 } }
+
+exercises: []
