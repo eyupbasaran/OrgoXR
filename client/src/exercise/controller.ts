@@ -101,6 +101,7 @@ export class ExerciseController {
   private base = new Float32Array(0); // the step's first frame
   private positions = new Float32Array(0); // what is shown
   private twist = 0; // degrees turned from the compiler's start, in a conformation task
+  private twisting: { from: number; at: number } | null = null; // a hold on the turning bond: the twist and the measure then
   private frame = 0; // the step's frame the exercise shows
   private through = 0; // the frame shown, counted through the lesson's steps, in a task along the lesson
   private readonly total: number; // frames in the whole lesson
@@ -238,6 +239,35 @@ export class ExerciseController {
     if (JSON.stringify(at) === JSON.stringify(this.target)) return; // the marks are redrawn only on a change
     this.target = at;
     this.marksFor();
+  }
+
+  /** A press on the bond a dihedral task turns, or on an atom that turns with it, holds the bond (FR-I07): then
+   * `turnHeld` turns it as the hand rolls about its ray, or the mouse moves across. `measure` is that roll, or the mouse's
+   * x, in degrees, now; the turn follows its change. True if the press took the bond. */
+  holdTwist(ray: Raycaster, measure: number): boolean {
+    const run = this.run;
+    const spec = run && run.outcome === 'open' && !this.animation ? twistOf(run.task) : null;
+    if (!spec) return false;
+    const view = this.scene.views[this.step].atoms;
+    const { axis, atoms } = spec.turn;
+    const bond = view.bondAt(ray);
+    const atom = bond ? null : view.atomNear(ray);
+    const onAxis = bond !== null && axis.includes(bond[0]) && axis.includes(bond[1]);
+    const turning = atom !== null && (atoms.includes(atom) || axis.includes(atom));
+    if (!onAxis && !turning) return false;
+    this.twisting = { from: this.twist, at: measure };
+    return true;
+  }
+
+  /** The held bond turns by the change in `measure` since `holdTwist`. */
+  turnHeld(measure: number): void {
+    if (!this.twisting || this.run?.outcome !== 'open') return;
+    this.setTwist(this.twisting.from + (measure - this.twisting.at));
+  }
+
+  /** The bond is let go. */
+  releaseTwist(): void {
+    this.twisting = null;
   }
 
   /** Whether an arrow exercise is open for drawing. */
