@@ -33,7 +33,7 @@ npm --prefix client run typecheck
 
 ## Controls
 
-**In mixed reality.** The molecule appears 65 cm ahead of you, a little below your eyes, with the energy panel under it.
+**In mixed reality.** The molecule appears 65 cm ahead of you, a little below your eyes, with the energy panel under it. The first time, a small card to the left lists what to try (set the lesson on your desk, hold the molecule, scrub); each line is struck through once done, and the card goes when all are.
 
 - **Panel.** Point with a controller and pull the trigger, or pinch with your hand:
   - Play/Pause, the speed (0.25× to 2×) and Recenter;

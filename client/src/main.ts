@@ -28,6 +28,7 @@ import { ExerciseController } from './exercise/controller';
 import { storyboard } from './storyboard';
 import { Annotations } from './render/annotations';
 import { Onboarding } from './ui/onboarding';
+import { XrHints } from './ui/xrHints';
 import { LonePairs } from './render/lonepairs';
 import { advanceDisplay, display, toggle, type Toggle } from './render/display';
 import { HELD, MousePointer, MouseTurner, Pointers } from './interact/pointers';
@@ -205,6 +206,12 @@ async function main(): Promise<void> {
   if (still) for (let k = 0; k < tops.length; k += 2) tops[k] += LABEL_ROOM * scale;
 
   let desk: DeskFinder | null = null; // finds the real desk in the headset, to set the stage on (FR-I04)
+  // first-run hints in the headset, left of the energy panel (FR-I08)
+  const xrHints = new XrHints(still ? ['desk', 'grab'] : ['desk', 'grab', 'scrub']);
+  xrHints.mesh.position.set(panel.mesh.position.x - PANEL_WIDTH / 2 - 0.13, PANEL.y + 0.02, PANEL.z);
+  xrHints.mesh.rotation.set(PANEL_TILT, 0.22, 0, 'YXZ');
+  xrHints.mesh.visible = false;
+  stage.add(xrHints.mesh);
   let placed = true; // false asks the next XR frame to place the stage in front of the viewer
   const recenter = () => {
     holder.position.copy(HOLDER);
@@ -223,6 +230,7 @@ async function main(): Promise<void> {
   let scrubbed: { index: number; s: number; at: number } | null = null; // where a held scrub handle was, and when
   const onPanel = (action: PanelAction, held: boolean) => {
     if (action.kind === 'scrub' || action.kind === 'view' || action.kind === 'exercise') hints.mark(action.kind);
+    if (action.kind === 'scrub' && renderer.xr.isPresenting) xrHints.mark('scrub');
     if (exercises.onAction(action, held)) return;
     if (action.kind === 'play') timeline.playing = !timeline.playing;
     else if (action.kind === 'speed') timeline.speed = SPEEDS[(SPEEDS.indexOf(timeline.speed) + 1) % SPEEDS.length];
@@ -248,7 +256,10 @@ async function main(): Promise<void> {
   // The mouse pointer first, so a press on the panel can be kept from the orbit controls.
   new MousePointer(renderer.domElement, camera, () => panels, onPanel, (enabled) => (controls.enabled = enabled),
     () => movable);
-  const lift = (level: number) => views.forEach((view) => view.atoms.lift(level)); // brighter while pointed at or held
+  const lift = (level: number) => { // brighter while pointed at or held
+    views.forEach((view) => view.atoms.lift(level));
+    if (level === HELD && renderer.xr.isPresenting) xrHints.mark('grab');
+  };
   // an arrow exercise: a press on a bond or atom starts an arrow, and the release ends it (FR-I06), so the drag does
   // not turn the molecule; registered before the turner so it can keep the press from it
   let arrowing = false; // a press on a bond or atom in an arrow exercise, until its release
@@ -384,7 +395,11 @@ async function main(): Promise<void> {
   });
   const pointers = new Pointers(renderer, scene, { panels: () => panels, reach, holder, spin, hover,
     pick: (ray) => exercises.pick(ray), drop: (ray) => exercises.drop(ray), aim: (ray) => exercises.aim(ray),
-    place: (source) => !!desk && desk.place(source, stage, renderer.xr.getCamera().getWorldPosition(new Vector3())),
+    place: (source) => {
+      if (!desk?.place(source, stage, renderer.xr.getCamera().getWorldPosition(new Vector3()))) return false;
+      xrHints.mark('desk');
+      return true;
+    },
     twist: { hold: (ray, degrees) => exercises.holdTwist(ray, degrees), to: (degrees) => exercises.turnHeld(degrees),
       release: () => exercises.releaseTwist() }, movable: () => movable, lift }, onPanel);
   const exercises = new ExerciseController({
@@ -432,6 +447,7 @@ async function main(): Promise<void> {
     last = now;
     if (frame && !placed) placed = placeInFront(stage, frame, renderer.xr.getReferenceSpace()!);
     if (frame && desk) desk.update(frame, renderer.xr.getReferenceSpace()!);
+    xrHints.mesh.visible = renderer.xr.isPresenting && !xrHints.finished;
     const exercising = exercises.update(seconds); // an exercise shows its own step, so playback waits
     advanceDisplay(seconds);
     if (annotations) annotations.group.visible = !exercising;
