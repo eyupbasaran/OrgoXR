@@ -1,0 +1,38 @@
+# R1 — Williamson ether synthesis, an SN2 at a primary carbon: methoxide + bromoethane gives methyl ethyl
+# ether and bromide. Heavy atoms carry map numbers; hydrogens that stay on their atom are numbered by the
+# pipeline. O1 attacks C2 from the side opposite Br4. Methanol.
+schema: orgoxr.reaction/0.1.0
+id: r1d-williamson-methoxide-bromoethane
+module: R1
+title: "Williamson ether synthesis: methoxide + bromoethane"
+source: "CHEM 206 textbook, ethers (to confirm with the instructor, T1.1.3)"
+solvent: methanol
+charge: -1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:5][O-:1].[CH3:3][CH2:2][Br:4]"
+    name: "methoxide + bromoethane"
+  I1:
+    smiles: "[CH3:5][O:1][CH2:2][CH3:3].[Br-:4]"
+    name: "methyl ethyl ether + bromide"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    # No approach: at GFN2-xTB the separated reactants lie above the TS (the anion and the polar substrate
+    # fall into a complex), so the lesson starts at the complex, as E2's does.
+    approach: false
+    departure: true
+    hints:
+      forming: [[1, 2]]
+      breaking: [[2, 4]]
+      collinear: [1, 2, 4]
+    arrows:
+      - { from: { lone_pair: 1 }, to: { atom: 2 } }
+      - { from: { bond: [2, 4] }, to: { atom: 4 } }
+
+exercises: []

@@ -201,6 +201,9 @@ These need a step within one molecule: nothing is placed, and the molecule, in t
   - Barrier 41.6 kcal/mol (about 34 in experiment).
   - The diene ends 1.4 kcal/mol above the cyclobutene, where experiment has the opening some 10 kcal/mol downhill: GFN2-xTB underrates the ring strain.
 - **Both meso reactants.** Either sense of the chair, or of the conrotation, gives the same product. The definitions number the product as the computed path takes it.
+- **R10, the trans isomer's opening** (`r10c-electrocyclic-trans.yaml`): (3S,4S)-trans-3,4-dimethylcyclobutene → (2E,4E)-hexa-2,4-diene.
+  - Conrotatory, both methyls turning out: gate 3 reads E,E from 3D. Beside the cis lesson's E,Z it shows that the opening is stereospecific.
+  - TS −546.0 cm⁻¹, 38.6 kcal/mol above the reactant. That is 3 below the cis barrier, where experiment has the trans isomer opening about 2 kcal/mol slower.
 - **R10, 6π electrocyclic ring closure** (`r10b-hexatriene.yaml`): (2E,4Z,6E)-octa-2,4,6-triene → cis-5,6-dimethylcyclohexa-1,3-diene.
   - Disrotatory, as Woodward–Hoffmann says for six electrons on heating: gate 3 reads the cis (meso) product's R/S from 3D. Beside the cyclobutene opening it shows the rule's alternation.
   - The triene can only close s-cis,s-cis, which is no minimum (relaxed freely it unfolds). So the build turns the embedding to the named dihedrals and relaxes it with them held. The lesson then starts where the IRC settles, with no bridge to the unfolded minimum.
@@ -232,7 +235,24 @@ Each built at the first try, with no pipeline change:
   - One lesson takes the hydrogen from the CH₂, giving 2-methylbut-2-ene; the other from the methyl, giving 2-methylbut-1-ene.
   - Same atoms, so the energies compare. The Hofmann TS lies 0.36 kcal/mol above the Zaitsev TS, and its alkene 2.2 above: with a small base the more substituted alkene wins, though only just at GFN2-xTB.
   - TSs −335.9 and −328.9 cm⁻¹.
+- **Tried, not built:** nitration of benzene (nitronium + benzene, then a water takes the proton). The water must be in the lesson from the start, and as the complex relaxes it binds the nitronium (O···N 2.33 Å, the hydrated nitronium) while benzene stays in a π complex (C···N 3.05 Å): neither intermediate. A lesson that adds the base only at step 2 would need atoms that join at a step, as R5's oxidation does.
 - **Tried, not built:** a 1,2-methyl shift (Wagner–Meerwein) in the 3,3-dimethylbutan-2-yl cation. Its IRC does not run back to the secondary cation, which is no minimum at GFN2-xTB.
+- **R5, hydroboration regiochemistry** (`r5b-hydroboration-propene.yaml`): BH₃ + propene → propylborane in THF, boron to the CH₂ end (anti-Markovnikov).
+  - Four-centre TS: −627.3 cm⁻¹, mode overlap 0.504.
+  - The Markovnikov path, boron to C2, was computed too. Its TS lies 2.17 kcal/mol higher and its product 1.26 higher, so the regiochemistry comes out right.
+  - It is not a lesson: its mode, mostly the hydrogen moving to C1, overlaps the reacting bonds at 0.494, just under gate 2's 0.5. The gate was not loosened for it.
+- **R1, SN2 in a ring** (`r1c-sn2-ring.yaml`): cis-1-bromo-3-methylcyclohexane + hydroxide → trans-3-methylcyclohexan-1-ol, water.
+  - The back-side attack inverts C1, from R to S, while C3 keeps its S: gate 3 reads both from 3D.
+  - TS −413.5 cm⁻¹ (O···C 2.33, C···Br 2.32 Å), 9.7 kcal/mol above the complex.
+  - No approach: the separated reactants lie above the TS.
+  - The product complex is left out of the report, since the placed bromide's SCF does not converge. The build now leaves out a product complex it cannot build, instead of failing.
+- **R1, Williamson ether synthesis** (`r1d-williamson.yaml`): methoxide + bromoethane → methyl ethyl ether, methanol.
+  - SN2 at a primary carbon, symmetric TS (both 2.20 Å, −418.1 cm⁻¹), 4.5 kcal/mol above the complex.
+  - No approach: the separated reactants lie 8.0 above the complex, above the TS.
+- **R6, Diels–Alder regiochemistry: para and meta** (`r6e-diels-alder-para.yaml`, `r6f-diels-alder-meta.yaml`): 2-methoxybuta-1,3-diene (named s-cis) + acrylonitrile, toluene.
+  - The two orientations of the dienophile give the methoxy and the nitrile 1,4 (para) or 1,3 (meta) on the new ring.
+  - Same atoms, so the energies compare. The meta TS lies 1.42 kcal/mol above the para one, so para wins, as the textbook's "ortho/para rule" says.
+  - Both TSs are asynchronous: the bond to the nitrile-bearing carbon forms later (para C···C 2.10 and 2.72 Å, meta 2.12 and 2.59 Å). TSs −322.2 and −370.3 cm⁻¹.
 
 ### Added beyond the catalog (W7): more cycloadditions and an SN2 with a neutral nucleophile
 

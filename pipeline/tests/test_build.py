@@ -24,7 +24,8 @@ LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r
            "r3b-e2-z", "r6b-diels-alder-exo", "r9-claisen", "r9b-cope", "r10-electrocyclic",
            "r1b-menshutkin", "r6c-diels-alder-butadiene", "r11-dipolar-cycloaddition", "r10b-hexatriene",
            "r9c-hydrogen-shift", "r6d-hetero-diels-alder", "r3c-e2-tertiary", "r9d-ene", "r2b-hydride-shift",
-           "r3d-e2-zaitsev", "r3e-e2-hofmann"]
+           "r3d-e2-zaitsev", "r3e-e2-hofmann", "r5b-hydroboration-propene", "r1c-sn2-ring", "r1d-williamson",
+           "r6e-diels-alder-para", "r6f-diels-alder-meta", "r10c-electrocyclic-trans"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -366,6 +367,10 @@ def test_sigmatropic_shifts_pass_a_chair_and_the_ring_opening_turns_its_ends_one
     defn = definitions.load(ROOT / "content" / "reactions" / "r10-electrocyclic.yaml")
     end = stored.arrays["s1"]["positions"][-1].astype(float)
     assert sorted(structures.bond_labels_from_3d(definitions.numbered(defn, "I1"), end).values()) == ["E", "Z"]
+    stored = package.read(FIXTURES / "r10c-electrocyclic-trans")  # the trans ring opens to E,E
+    defn = definitions.load(ROOT / "content" / "reactions" / "r10c-electrocyclic-trans.yaml")
+    end = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert sorted(structures.bond_labels_from_3d(definitions.numbered(defn, "I1"), end).values()) == ["E", "E"]
 
 
 def test_a_ring_opening_is_judged_by_how_fast_its_bond_breaks_along_the_mode():
@@ -413,6 +418,11 @@ def test_the_six_electron_closure_is_disrotatory_and_the_hydrogen_shifts_across_
     ("r2b-hydride-shift", [(2, 6)], [(3, 6)]),  # the hydride on the former cation centre
     ("r3d-e2-zaitsev", [(8, 7)], [(3, 7), (2, 6)]),  # the hydrogen from the CH2: the more substituted alkene
     ("r3e-e2-hofmann", [(8, 7)], [(1, 7), (2, 6)]),  # the hydrogen from the methyl: the less substituted one
+    ("r5b-hydroboration-propene", [(1, 5), (2, 6)], [(5, 6)]),  # boron on the CH2 end: anti-Markovnikov
+    ("r1c-sn2-ring", [(9, 1)], [(1, 7)]),  # hydroxide on C1, bromide gone (gate 3 checks the inversion)
+    ("r1d-williamson", [(1, 2)], [(2, 4)]),  # the ether formed
+    ("r6e-diels-alder-para", [(1, 7), (4, 8)], [(1, 8), (4, 7)]),  # methoxy and nitrile 1,4 on the ring
+    ("r6f-diels-alder-meta", [(1, 8), (4, 7)], [(1, 7), (4, 8)]),  # and 1,3
 ])
 def test_the_bonds_end_where_the_definitions_say(name, bonded, apart):
     stored = package.read(FIXTURES / name)

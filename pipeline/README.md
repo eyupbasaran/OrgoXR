@@ -44,6 +44,10 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **Hydroboration of propene, an SN2 in a ring, the Williamson ether synthesis and a Diels–Alder regiochemistry pair**
+  (`r5b-…`, `r1c-…`, `r1d-…`, `r6e-…` para, `r6f-…` meta), and the trans-cyclobutene opening to the E,E diene
+  (`r10c-…`). A
+  product complex the build cannot place or converge is left out of the report.
 - **A hetero-Diels–Alder, an E2 at a tertiary carbon, an ene reaction and a carbocation hydride shift**
   (`r6d-…`, `r3c-…`, `r9d-…`, `r2b-…`), and an E2 regiochemistry pair (`r3d-…` Zaitsev, `r3e-…` Hofmann): built with no
   pipeline change.

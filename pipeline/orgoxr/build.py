@@ -47,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 from ase import Atoms
+from ase.calculators.calculator import CalculationFailed
 from ase.data import atomic_masses, atomic_numbers
 
 from . import definitions, gates, lesson, package, stereo, structures, xtb
@@ -290,13 +291,17 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
             setup.held = True
         else:
             built = {"reactant": engine.minimize(placed, level)}
-        # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
-        # product complex is left out: the IRC's product end stands for it. A cycloaddition's product is
-        # one molecule, as it embeds.
-        if len(structures.fragments(setup.topology[step.target])) <= 2:
-            built["product"] = engine.minimize(complexes.build(setup.defn, step.target, step), level)
     except ValueError as exc:
         raise BuildError(f"step {step.id}: {exc}") from exc
+    # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the product
+    # complex is left out: the IRC's product end stands for it. A cycloaddition's product is one molecule, as
+    # it embeds. The product complex goes into the report, and, for a ring closure, into the TS guess; when it
+    # cannot be built (in the ring SN2 the placed bromide's SCF does not converge) it is left out.
+    if len(structures.fragments(setup.topology[step.target])) <= 2:
+        try:
+            built["product"] = engine.minimize(complexes.build(setup.defn, step.target, step), level)
+        except (ValueError, CalculationFailed):
+            report["product_complex"] = "not built"
     reactant = built["reactant"]
     e_ref = reactant.atoms.get_potential_energy()
     report["complexes"] = {
