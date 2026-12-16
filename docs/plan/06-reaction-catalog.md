@@ -64,6 +64,8 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
   - TS hints: H–C3–C2–Br dihedral 180° (anti-periplanar); forming O–H; breaking C3–H and C2–Br.
   - The guess must enforce E2 geometry, because the SN2 TS competes.
 - **Optional.** The Z-forming TS from the other anti-periplanar conformer, for comparison.
+  - **Built (W7)**, `content/reactions/r3b-e2-z.yaml`. The same definition, with (Z)-but-2-ene as the product; the anti-periplanar hint then turns the substrate so that the other C3 hydrogen is anti to Br, the methyls gauche.
+  - One TS, −417.4 cm⁻¹, 6.24 kcal/mol above its own complex. It lies 0.89 kcal/mol above the E TS, and the Z alkene 1.53 above the E one (same atoms, so the energies compare): E2 favours E, as the textbook says, though by less than experiment.
 - **Teaching points.** The anti-periplanar requirement; one concerted step; stereospecificity: which H is anti to Br decides E vs Z.
 - **Exercises.** EX-R3-ANTI (the proposal's demo scenario), EX-R3-PRODUCT, EX-R3-ARROWS.
 - **Built (W3).** `content/reactions/r3-e2.yaml`, from (S)-2-bromobutane; H6 is the hydrogen the base takes.
@@ -126,7 +128,9 @@ Proton transfers to or from solvent (R2 step 3, R7a step 2, R7b steps 1 and 3, R
   - One concerted TS: −238.5 cm⁻¹, mode overlap 0.798. It is synchronous: both new C···C bonds are 2.35 Å at the TS and shorten together along the mode (0.793 and 0.802).
   - Gate 3 reads all four labels of the adduct from 3D: endo, with a cis ring fusion. The three cyclic arrows pass gate 5; the reverse direction passes too.
   - The barrier from the stacked complex (C···C 2.80 Å) is 1.0 kcal/mol, and the complex lies 9.3 kcal/mol below the separated reactants. So the separated reactants are 8.2 kcal/mol above the TS, as for E2: GFN2-xTB overbinds the complex and puts the barrier far below experiment. The reaction energy, −54.7 kcal/mol from the separated reactants, is too large as well.
-  - The lesson starts at the complex, with no approach, and the adduct is one molecule, so there is no departure: 150 frames, the TS at frame 46. The exo TS, an optional second computation, is not built.
+  - The lesson starts at the complex, with no approach, and the adduct is one molecule, so there is no departure: 150 frames, the TS at frame 46.
+- **Built (W7), exo.** `content/reactions/r6b-diels-alder-exo.yaml`: the same cycloaddition, the product labels C6 R, C7 S, so the anhydride stacks over the CH2 bridge. One synchronous TS (both C···C 2.36 Å, −258.6 cm⁻¹), 3.26 kcal/mol above its own complex.
+  - Endo against exo (same atoms): the exo TS lies 3.06 kcal/mol above the endo TS, so endo forms faster, as the endo rule says. The two adducts come out equal (exo 0.04 kcal/mol lower), while experiment has the exo adduct as the more stable one: GFN2-xTB gets the kinetic preference, not the thermodynamic one.
 
 ### R7 — Epoxide ring opening under basic and acidic conditions
 One module, two mechanisms, same substrate. 2,2-Dimethyloxirane is used because its regiochemistry is clean (primary vs tertiary carbon); inversion is already taught in R1.

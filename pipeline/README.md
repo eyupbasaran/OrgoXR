@@ -44,6 +44,8 @@ The mechanism compiler. It turns reaction definitions in [`content/reactions/`](
 - **Epoxide opening under acid** (`content/reactions/r7b-epoxide-acid.yaml`): protonated methanol gives the epoxide
   oxygen its proton (a scan), methanol opens the ring at the tertiary carbon through a loose TS, and a third methanol
   takes the proton (a scan). The methanols are placed before step 1, each moving with the molecule it was placed on.
+- **E2 to the Z alkene** (`r3b-e2-z.yaml`) and **the exo Diels–Alder** (`r6b-diels-alder-exo.yaml`): the catalog's two
+  comparisons. Only the product's labels change; the anti-periplanar hint and the stacked placement follow them.
 - **Butane rotation** (`content/reactions/c1-butane.yaml`) and **the chair flip**
   (`content/reactions/c2-chair-flip.yaml`): three and two irc steps through the eclipsed conformations and the two
   half-chairs, in the gas phase, in 14 and 24 s (catalog §3).

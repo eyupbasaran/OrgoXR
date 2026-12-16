@@ -20,7 +20,8 @@ FIXTURES = ROOT / "client" / "tests" / "fixtures"
 FIXTURE = FIXTURES / "r1-sn2"
 LESSONS = ["r1-sn2", "r2-sn1", "r3-e2", "r5-hydroboration", "r6-diels-alder", "r7a-epoxide-base", "r7b-epoxide-acid",
            "r8-cyanohydrin", "c1-butane", "c2-chair-flip", "s1-bromobutane", "s2-butanol", "s3-alanine", "s4-lactic-acid",
-           "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene"]
+           "s5-glyceraldehyde", "s6-dibromobutane", "s7-tartaric-acid", "s8-dimethylcyclohexane", "s9-butene",
+           "r3b-e2-z", "r6b-diels-alder-exo"]
 
 
 def _committed(definition: Path, fixture: Path):
@@ -332,6 +333,20 @@ def test_a_chiral_pair_stands_as_mirror_images_beside_the_meso_form():
         assert structures.cip_labels_from_3d(definitions.numbered(defn, key), frame) == defn.intermediates[key].expected_cip
     assert stored.manifest["stereo"]["chiral"] == {"I0": True, "I1": True, "I2": False}
     assert stored.manifest["steps"][0]["view"]["quaternion"] == [0.0, 0.0, 0.0, 1.0]  # laid out in the view frame
+
+
+def test_the_other_anti_periplanar_conformer_gives_the_z_alkene_and_exo_gives_the_exo_adduct():
+    stored = package.read(FIXTURES / "r3b-e2-z")
+    row = {atom["map"]: i for i, atom in enumerate(stored.manifest["atoms"])}
+    step = stored.manifest["steps"][0]
+    frames = stored.arrays["s1"]["positions"].astype(float)
+    ts = frames[step["ts_frame"]]
+    assert abs(_dihedral(ts, [row[6], row[3], row[2], row[5]])) > 150  # H6 and Br anti at the TS
+    assert abs(_dihedral(frames[-1], [row[n] for n in (1, 2, 3, 4)])) < 20  # the methyls cis: Z-but-2-ene
+    stored = package.read(FIXTURES / "r6b-diels-alder-exo")
+    defn = definitions.load(ROOT / "content" / "reactions" / "r6b-diels-alder-exo.yaml")
+    end = stored.arrays["s1"]["positions"][-1].astype(float)
+    assert structures.cip_labels_from_3d(definitions.numbered(defn, "I1"), end) == {1: "R", 4: "S", 6: "R", 7: "S"}
 
 
 def test_ts_region_shrinks_to_a_quarter_of_a_small_barrier():
