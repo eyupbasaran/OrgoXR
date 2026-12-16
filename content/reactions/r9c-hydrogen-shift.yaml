@@ -1,0 +1,38 @@
+# R9 — [1,5]-sigmatropic hydrogen shift: 5-methylcyclopenta-1,3-diene gives 1-methylcyclopenta-1,3-diene.
+# Heavy atoms carry map numbers; H7 is the hydrogen that moves.
+# The ring is C1=C2–C3=C4–C5–C1, with H7 and the methyl C6 on C5. H7 moves from C5 to C1 across the same
+# face (suprafacial, as six electrons allow on heating), and the double bonds move to C2=C3 and C4=C5.
+# Within one molecule, gas phase.
+schema: orgoxr.reaction/0.1.0
+id: r9c-hydrogen-shift-methylcyclopentadiene
+module: R9
+title: "[1,5]-Hydrogen shift: 5-methylcyclopentadiene"
+source: "CHEM 206/207 textbook, pericyclic reactions (to confirm with the instructor, T1.1.3)"
+solvent: null
+charge: 0
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH:1]1=[CH:2][CH:3]=[CH:4][C:5]1([H:7])[CH3:6]"
+    name: "5-methylcyclopenta-1,3-diene"
+  I1:
+    smiles: "[CH:1]1([H:7])[CH:2]=[CH:3][CH:4]=[C:5]1[CH3:6]"
+    name: "1-methylcyclopenta-1,3-diene"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[7, 1]]
+      breaking: [[5, 7]]
+    arrows:
+      - { from: { bond: [1, 2] }, to: { bond: [1, 7] } }
+      - { from: { bond: [3, 4] }, to: { bond: [2, 3] } }
+      - { from: { bond: [5, 7] }, to: { bond: [4, 5] } }
+
+exercises: []

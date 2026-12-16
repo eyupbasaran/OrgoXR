@@ -1,0 +1,35 @@
+# R2 — carbocation rearrangement: a 1,2-hydride shift turns the secondary 3-methylbutan-2-yl cation into the
+# tertiary 2-methylbutan-2-yl cation, the step behind rearranged SN1 and E1 products.
+# Heavy atoms carry map numbers; H6 is the hydrogen that moves, with its pair of electrons, from C3 to C2.
+# Within one molecule. Water.
+schema: orgoxr.reaction/0.1.0
+id: r2b-hydride-shift-methylbutyl-cation
+module: R2
+title: "Carbocation rearrangement: a 1,2-hydride shift"
+source: "CHEM 206 textbook, SN1/E1 section (to confirm with the instructor, T1.1.3)"
+solvent: water
+charge: 1
+multiplicity: 1
+
+intermediates:
+  I0:
+    smiles: "[CH3:1][CH+:2][C:3]([H:6])([CH3:4])[CH3:5]"
+    name: "3-methylbutan-2-yl cation (secondary)"
+  I1:
+    smiles: "[CH3:1][CH:2]([H:6])[C+:3]([CH3:4])[CH3:5]"
+    name: "2-methylbutan-2-yl cation (tertiary)"
+
+steps:
+  - id: s1
+    from: I0
+    to: I1
+    kind: irc
+    approach: false
+    departure: false
+    hints:
+      forming: [[6, 2]]
+      breaking: [[3, 6]]
+    arrows:
+      - { from: { bond: [3, 6] }, to: { bond: [2, 6] } }
+
+exercises: []

@@ -99,6 +99,7 @@ class Setup:
         self.weights = timing.visual_weights(self.numbers, self.spectators)
         self.off_line: float | None = None  # how far a scan along a forming bond's line strayed from it, Å
         self.arrived: gates.Check | None = None  # a conformation step: whether its IRC joins its two conformers
+        self.held = False  # a step within one molecule that starts from a conformation held, since it is no minimum
         if step.dihedral:  # a conformation step: no bond changes, and the middle of b–c, or of its ring, stays still
             self.turning = tuple(self.row[n] for n in step.dihedral)
             self.ring = _ring_of(self, self.turning)
@@ -273,10 +274,22 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
         if previous is not None:
             placed = Atoms(numbers=setup.numbers, positions=np.asarray(previous, dtype=float))
         elif within and setup.defn.intermediates[step.source].dihedrals:
-            placed = conformers.build(setup.topology[step.source], _named(setup, step.source), level).atoms
+            try:
+                placed = conformers.build(setup.topology[step.source], _named(setup, step.source), level).atoms
+            except ValueError:
+                placed = None  # the named conformation is no minimum: it is held below instead
         else:
             placed = complexes.build(setup.defn, step.source, step)
-        built = {"reactant": engine.minimize(placed, level)}
+        if placed is None:
+            # A triene can only close s-cis,s-cis, which is no minimum: it unfolds when relaxed freely. The
+            # embedding is turned to the named dihedrals and relaxed with them held; the IRC's own end is the
+            # step's first frame, as for every irc step.
+            built = {"reactant": conformers.held(complexes.build(setup.defn, step.source, step), _named(setup, step.source),
+                                                 level)}
+            report["held_conformation"] = True
+            setup.held = True
+        else:
+            built = {"reactant": engine.minimize(placed, level)}
         # The collinear hint places one partner. With three molecules (E2: alkene, alcohol, bromide) the
         # product complex is left out: the IRC's product end stands for it. A cycloaddition's product is
         # one molecule, as it embeds.
@@ -299,10 +312,17 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
         scan = ts.scan_guess(reactant.atoms, setup.forming[0], setup.graphs[step.source], level)
     else:  # nothing forms (an electrocyclic ring opening): the breaking bond is stretched
         scan = ts.scan_stretch(reactant.atoms, setup.breaking[0], setup.graphs[step.source], level)
+    if scan.peak is None and within and setup.forming and "product" in built:
+        # Closing a ring by its new bond alone can climb without a maximum (a triene's disrotatory closure:
+        # the held scan does not turn the ends). The same TS lies on the way back: the new bond is stretched
+        # from the minimized product, opening the ring.
+        report["ts_guess_from_product"] = True
+        scan = ts.scan_stretch(built["product"].atoms, setup.forming[0], setup.graphs[step.target], level)
     if scan.peak is None:
         raise BuildError(f"step {step.id}: the relaxed scan of the reacting bond has no energy maximum")
     saddle, freqs, refined = _saddle(setup, scan.points[scan.peak], work / f"{step.id}-ts")
-    mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking)
+    electrocyclic = within and len(setup.forming) + len(setup.breaking) == 1  # one bond, within one molecule
+    mode = ts.check(saddle.atoms, freqs, setup.forming, setup.breaking, electrocyclic)
     across = None
     if not mode.passed and scan.peak + 1 < len(scan.points):
         # The scan snapped across the ridge between its peak and the next point (R7b: the ring opens there),
@@ -310,7 +330,7 @@ def compute_path(setup: Setup, work: Path, report: dict, previous: np.ndarray | 
         # highest image of a geodesic bridge across that step.
         guess, ridge = _across(setup, scan.points[scan.peak].positions, scan.points[scan.peak + 1].positions)
         second, second_freqs, second_refined = _saddle(setup, guess, work / f"{step.id}-ts-across")
-        second_mode = ts.check(second.atoms, second_freqs, setup.forming, setup.breaking)
+        second_mode = ts.check(second.atoms, second_freqs, setup.forming, setup.breaking, electrocyclic)
         across = {"first_imaginary_cm1": [round(v, 1) for v in mode.imaginary], "first_overlap": round(mode.overlap, 3),
                   "bridge_top_kcal_above_peak": round(ridge, 2), "passed": second_mode.passed}
         if second_mode.passed:
@@ -434,7 +454,10 @@ def path_frames(setup: Setup, path: IrcPath, report: dict, previous: np.ndarray 
             tolerance = min(tolerance, SETTLED)
         kept[side] = points[:irc.settled(points, ts_xyz, masses, energies, bottom, tolerance)]
         bridges[side] = np.empty((0, len(numbers), 3))
-        if energies[len(kept[side]) - 1] - lowest > tolerance and not (side == "reactant" and previous is not None):
+        # No bridge to the reactant's minimized end after another step (that step's last frame stands for
+        # it), nor from a conformation held because it is no minimum: minimized, it unfolds elsewhere.
+        if energies[len(kept[side]) - 1] - lowest > tolerance and not (side == "reactant" and (previous is not None
+                                                                                               or setup.held)):
             minimum = _matched(kept[side][-1], minima[side], setup.groups, masses)
             bridges[side] = scans.bridge(numbers, kept[side][-1], minimum)[1:]  # its first image is the cut point
     if previous is None:

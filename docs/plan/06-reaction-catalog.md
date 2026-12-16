@@ -201,6 +201,38 @@ These need a step within one molecule: nothing is placed, and the molecule, in t
   - Barrier 41.6 kcal/mol (about 34 in experiment).
   - The diene ends 1.4 kcal/mol above the cyclobutene, where experiment has the opening some 10 kcal/mol downhill: GFN2-xTB underrates the ring strain.
 - **Both meso reactants.** Either sense of the chair, or of the conrotation, gives the same product. The definitions number the product as the computed path takes it.
+- **R10, 6π electrocyclic ring closure** (`r10b-hexatriene.yaml`): (2E,4Z,6E)-octa-2,4,6-triene → cis-5,6-dimethylcyclohexa-1,3-diene.
+  - Disrotatory, as Woodward–Hoffmann says for six electrons on heating: gate 3 reads the cis (meso) product's R/S from 3D. Beside the cyclobutene opening it shows the rule's alternation.
+  - The triene can only close s-cis,s-cis, which is no minimum (relaxed freely it unfolds). So the build turns the embedding to the named dihedrals and relaxes it with them held. The lesson then starts where the IRC settles, with no bridge to the unfolded minimum.
+  - Scanning the new bond shut from the held triene climbs 49 kcal/mol with no maximum, since the relaxation does not turn the ends. The TS guess comes from the other side instead: the same bond stretched from the minimized product.
+  - TS −475.4 cm⁻¹, C1···C6 2.25 Å. Its mode overlaps the bond's stretch at 0.46, so gate 2's electrocyclic rule applies: one bond forming or breaking within one molecule, judged by its rate along the mode (0.65).
+  - 14.2 kcal/mol above the lesson's first frame (experiment: about 29). Product −31.
+- **R9, [1,5]-hydrogen shift** (`r9c-hydrogen-shift.yaml`): 5-methylcyclopenta-1,3-diene → 1-methylcyclopenta-1,3-diene.
+  - Suprafacial: the hydrogen stays over one face of the ring, as a test checks on every frame.
+  - TS −1162.1 cm⁻¹ (C···H 1.30 and 1.28 Å), 25.3 kcal/mol above the reactant. Experiment gives about 24 for such shifts, the closest GFN2-xTB barrier in the library.
+  - Product −4.4: the more substituted alkene.
+
+### Added beyond the catalog (W7): four more one-step lessons
+
+Each built at the first try, with no pipeline change:
+- **R6, hetero-Diels–Alder** (`r6d-hetero-diels-alder.yaml`): butadiene (named s-cis) + formaldehyde → 3,6-dihydro-2H-pyran, gas phase.
+  - The C=O group is the dienophile. The TS is asynchronous (C···C 2.22 Å, C···O 2.29 Å), −235.6 cm⁻¹.
+  - Only 1.0 kcal/mol above the lesson's first frame, far too low; product −58.
+- **R3, E2 at a tertiary carbon** (`r3c-e2-tertiary.yaml`): tert-butyl bromide + ethoxide → 2-methylpropene, ethanol.
+  - The substrate of the SN1 lesson, now with a strong base.
+  - TS −354.5 cm⁻¹ (O–H 1.43, C–H 1.23, C–Br 2.48 Å), 6.1 kcal/mol above the complex; ethanol and bromide leave together.
+- **R9, ene reaction** (`r9d-ene.yaml`): propene + formaldehyde → but-3-en-1-ol, gas phase.
+  - The allylic hydrogen moves to the oxygen as the C–C bond forms: −413.4 cm⁻¹ (C···C 1.91, O···H 1.59, C–H 1.16 Å).
+  - 4.0 kcal/mol above the first frame (too low); product −26.
+- **R2, carbocation rearrangement** (`r2b-hydride-shift.yaml`): the 3-methylbutan-2-yl cation (secondary) → the 2-methylbutan-2-yl cation (tertiary) by a 1,2-hydride shift, water.
+  - TS −458.4 cm⁻¹, C···H 1.56 and 1.18 Å.
+  - The secondary cation is barely a minimum at GFN2-xTB: the TS lies 0.7 kcal/mol above the lesson's first frame and 2.9 above the minimized cation. The tertiary cation is 15.5 lower.
+  - This is why SN1 and E1 products of such substrates rearrange.
+- **R3, E2 regiochemistry: Zaitsev and Hofmann** (`r3d-e2-zaitsev.yaml`, `r3e-e2-hofmann.yaml`): 2-bromo-2-methylbutane + ethoxide, in ethanol.
+  - One lesson takes the hydrogen from the CH₂, giving 2-methylbut-2-ene; the other from the methyl, giving 2-methylbut-1-ene.
+  - Same atoms, so the energies compare. The Hofmann TS lies 0.36 kcal/mol above the Zaitsev TS, and its alkene 2.2 above: with a small base the more substituted alkene wins, though only just at GFN2-xTB.
+  - TSs −335.9 and −328.9 cm⁻¹.
+- **Tried, not built:** a 1,2-methyl shift (Wagner–Meerwein) in the 3,3-dimethylbutan-2-yl cation. Its IRC does not run back to the secondary cation, which is no minimum at GFN2-xTB.
 
 ### Added beyond the catalog (W7): more cycloadditions and an SN2 with a neutral nucleophile
 
