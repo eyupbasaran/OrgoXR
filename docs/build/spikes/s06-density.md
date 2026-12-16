@@ -20,7 +20,7 @@
 - **Size.** Outside the atoms' balls, Δρ ranges from about −0.35 to +0.77 e/Å³ and moves 2.6–2.9 electrons (∫Δρ⁺ on the grid).
   - On the whole 48³ grid of `orgoxr density`, cores included, SN2 moves 3.9–4.2 electrons at its 22 keyframes.
   - There ∫Δρ is +0.94 to +1.10 e. That is hydroxide's extra electron: the free atoms are neutral and the lesson has charge −1.
-  - For the neutral Diels–Alder, ∫Δρ is within ±0.06 e, which is how far the grid falls short of the whole field.
+  - For the neutral Diels–Alder, ∫Δρ is −0.075 to +0.054 e at its 20 keyframes (it has no approach, so its path is the whole step): how far the grid falls short of the whole field. It moves 4.72–4.80 electrons.
 
 ## Fixed splats
 
